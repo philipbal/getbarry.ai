@@ -5,6 +5,7 @@
 
 import Cocoa
 import WebKit
+import UserNotifications
 import Security
 import PDFKit
 import Network
@@ -74,11 +75,16 @@ enum Store {
     }
 
     /// One-time import of keys dropped in by the installer, then the file is deleted.
+    /// They are Barry's shared keys: stored apart from the person's own ("shared:<provider>"),
+    /// so they never replace a key pasted in Settings and are only used when there is none.
     static func importSeedKeys() {
         let seed = dir.appendingPathComponent("seed-keys.json")
         guard let data = try? Data(contentsOf: seed),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return }
-        for (provider, key) in obj where !key.isEmpty { Keychain.set(provider, key) }
+        for (provider, key) in obj where !key.isEmpty {
+            if Providers.sharedCapable.contains(provider) { Keychain.set(Providers.sharedAccount(provider), key) }
+            else if Keychain.get(provider) == nil { Keychain.set(provider, key) }
+        }
         try? FileManager.default.removeItem(at: seed)
     }
 }
@@ -91,7 +97,13 @@ enum Providers {
     static let openAIBase = "https://api.openai.com/v1"
     static let anthropicBase = "https://api.anthropic.com/v1"
 
-    static func key(_ provider: String) -> String? { Keychain.get(provider) }
+    /// The person's own key (pasted in Settings) always wins; Barry's shared key is only a fallback.
+    static func key(_ provider: String) -> String? { Keychain.get(provider) ?? Keychain.get(sharedAccount(provider)) }
+    static let sharedCapable: Set<String> = ["openai", "anthropic"]
+    static func sharedAccount(_ provider: String) -> String { "shared:\(provider)" }
+    static func keySource(_ provider: String) -> String? {
+        Keychain.get(provider) != nil ? "yours" : Keychain.get(sharedAccount(provider)) != nil ? "shared" : nil
+    }
 
     static func barryBase(_ p: [String: Any]) -> String? {
         let raw = (p["baseURL"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -426,7 +438,7 @@ enum Media {
     }
 
     static func generateImage(prompt: String, size: String) async throws -> [String: Any] {
-        guard let k = Keychain.get("openai") else { throw ProviderError(message: "Image creation uses OpenAI. Add your OpenAI key in Settings.", code: "no_key") }
+        guard let k = Providers.key("openai") else { throw ProviderError(message: "Image creation uses OpenAI. Add your OpenAI key in Settings.", code: "no_key") }
         var r = URLRequest(url: URL(string: "\(Providers.openAIBase)/images/generations")!)
         r.httpMethod = "POST"
         r.timeoutInterval = 300
@@ -1168,9 +1180,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "keysStatus":
             var out: [String: Any] = [:]
+            var sources: [String: Any] = [:]
             for prov in ["openai", "anthropic", "barry", "feed"] {
-                if let k = Keychain.get(prov) { out[prov] = "…" + String(k.suffix(4)) } else { out[prov] = NSNull() }
+                if let k = Providers.key(prov) { out[prov] = "…" + String(k.suffix(4)) } else { out[prov] = NSNull() }
+                sources[prov] = Providers.keySource(prov) ?? NSNull()
             }
+            out["sources"] = sources
             replyHandler(out, nil)
 
         case "setKey":
@@ -1273,6 +1288,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                     replyHandler(["ok": true, "path": url.path, "name": url.lastPathComponent], nil)
                 } catch { replyHandler(["ok": false, "message": error.localizedDescription], nil) }
             }
+
+        // Tasks from Barry: a macOS notification, and the open-task count on the Dock icon.
+        case "notify":
+            let title = p["title"] as? String ?? "Barry", text = p["body"] as? String ?? ""
+            let center = UNUserNotificationCenter.current()
+            center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                guard granted else { return }
+                let c = UNMutableNotificationContent(); c.title = title; c.body = text; c.sound = .default
+                center.add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+            }
+            replyHandler(true, nil)
+
+        case "setBadge":
+            let n = (p["count"] as? Int) ?? Int(p["count"] as? Double ?? 0)
+            NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil
+            replyHandler(true, nil)
 
         case "openPath":
             if let path = p["path"] as? String {
@@ -1382,6 +1413,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 } catch let e as ProviderError { NSApp.activate(ignoringOtherApps: true); replyHandler(["ok": false, "message": e.message, "code": e.code], nil) }
                 catch { replyHandler(["ok": false, "message": error.localizedDescription], nil) }
             }
+
+        case "cwStatus":
+            replyHandler(ConnectWise.status(), nil)
+
+        case "cwSave":
+            // Checks the keys before keeping them, so a typo never leaves a broken connector behind.
+            let f = (p["fields"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+            Task { @MainActor in
+                var merged = ConnectWise.stored()
+                for (k, v) in f { let t = v.trimmingCharacters(in: .whitespacesAndNewlines); if k == "private_key" && t.isEmpty { continue }; merged[k] = t }
+                let clientId = (merged["client_id"] ?? "").isEmpty ? (ConnectWise.bundledClientId ?? "") : merged["client_id"]!
+                let c = ConnectWise.Creds(site: merged["site"] ?? "", company: merged["company"] ?? "", publicKey: merged["public_key"] ?? "",
+                                          privateKey: merged["private_key"] ?? "", clientId: clientId)
+                guard !c.site.isEmpty, !c.company.isEmpty, !c.publicKey.isEmpty, !c.privateKey.isEmpty else {
+                    replyHandler(["ok": false, "message": "Fill in the site, company ID, public key and private key."], nil); return
+                }
+                do {
+                    let who = try await ConnectWise.test(c)
+                    ConnectWise.save(f)
+                    replyHandler(["ok": true, "account": who, "tools": Builtin.toolList("connectwise")], nil)
+                } catch let e as ProviderError { replyHandler(["ok": false, "message": e.message, "code": e.code], nil) }
+                catch { replyHandler(["ok": false, "message": error.localizedDescription], nil) }
+            }
+
+        case "cwClear":
+            ConnectWise.clear()
+            replyHandler(true, nil)
 
         case "builtinTools":
             replyHandler(["ok": true, "tools": Builtin.toolList(p["id"] as? String ?? "")], nil)
@@ -1764,6 +1822,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         a.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
+    // Calls with Barry – Task Agent: allow the microphone for the app's own page, never the camera.
+    @available(macOS 12.0, *)
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(type == .microphone && frame.isMainFrame ? .grant : .deny)
+    }
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         let a = NSAlert()
@@ -1931,6 +1996,26 @@ if let i = CommandLine.arguments.firstIndex(of: "--selftest-files"), CommandLine
 
 // --selftest-sso: BARRY_MONITOR_DIR=<dir with settings.json> → starts SSO sign-in and prints the result,
 // then reads the profile (falls back to local without a token).
+// --selftest-cw: ConnectWise addresses, conditions and error handling against the real API host
+// with made-up keys (never stored).
+if CommandLine.arguments.contains("--selftest-cw") {
+    _ = NSApplication.shared
+    var done = false
+    Task { @MainActor in
+        for site in ["na", "eu", "na.myconnectwise.net", "https://cwm.example.com/v4_6_release"] { print("site", site, "→", ConnectWise.baseURL(site)) }
+        print("condition:", "summary like " + ConnectWise.like("printer \"offline\" 50%"))
+        print("tools:", ConnectWise.tools().map(\.name).joined(separator: ", "))
+        let fake = ConnectWise.Creds(site: "na", company: "barrytest", publicKey: "pub0000", privateKey: "priv0000", clientId: "00000000-0000-0000-0000-000000000000")
+        do { print("test:", try await ConnectWise.test(fake)) } catch let e as ProviderError { print("test error:", e.code, "·", e.message) } catch { print("test error:", error) }
+        let noClient = ConnectWise.Creds(site: "na", company: "x", publicKey: "a", privateKey: "b", clientId: "")
+        do { _ = try await ConnectWise.test(noClient) } catch let e as ProviderError { print("no client id:", e.code, "·", e.message) } catch {}
+        print("chat tool with no keys saved:", (try? await Builtin.run(LocalTool(connector: "connectwise", name: "cw_search_tickets", description: "", schema: [:], readOnly: true), [:])) ?? "threw (expected)")
+        done = true
+    }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--selftest-sso") {
     _ = NSApplication.shared
     var done = false

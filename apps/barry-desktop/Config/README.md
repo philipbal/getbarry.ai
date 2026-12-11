@@ -47,3 +47,16 @@ return addresses.)
 
 Some permissions (`ChannelMessage.Read.All`, `Sites.Read.All`, `Files.Read.All`) need a customer's
 admin to consent once for their organisation; Microsoft shows them that prompt at first sign-in.
+
+## ConnectWise PSA (optional)
+
+ConnectWise requires every integration to send a `clientId` header. Barry's is issued at
+https://developer.connectwise.com (sign in → Client IDs → create one for "Barry"). Save it as
+`Config/connectwise.json`:
+
+```json
+{ "clientId": "00000000-0000-0000-0000-000000000000" }
+```
+
+Without it, each company pastes its own Client ID in Settings → ConnectWise. The API keys always
+come from the company (System → Members → API Members → API Keys) and stay in the Keychain.

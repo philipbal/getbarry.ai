@@ -44,6 +44,7 @@
     agent: '<rect x="4" y="6" width="12" height="9" rx="2.5"/><path d="M10 3v3M7.5 10.5v.5M12.5 10.5v.5M2.5 10v2M17.5 10v2"/>',
     flag: '<circle cx="10" cy="10" r="7.2" fill="currentColor" stroke="none"/><path d="M10 6.2v4.6M10 13.4v.2" stroke="#fff" stroke-width="2"/>',
     capture: '<circle cx="10" cy="10" r="7.2" fill="currentColor" stroke="none"/><path d="M6.8 10.2 9 12.4l4.4-4.6" stroke="#fff" stroke-width="1.8"/>',
+    blueprint: '<rect x="3" y="3" width="14" height="14" rx="4"/><path d="M10 6.5v7M7 8.5h6M7 11.5h6"/>',
     lock: '<circle cx="10" cy="10" r="7.2" fill="currentColor" stroke="none"/><rect x="7.2" y="9.4" width="5.6" height="4.2" rx="1" stroke="#fff" stroke-width="1.4"/><path d="M8.3 9.4V8.2a1.7 1.7 0 0 1 3.4 0v1.2" stroke="#fff" stroke-width="1.4"/>'
   };
   const icon = (n, size = 18, extra = "") =>

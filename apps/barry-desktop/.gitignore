@@ -1,4 +1,5 @@
 build/
 Config/google-oauth.json
 Config/microsoft-oauth.json
+Config/connectwise.json
 viz/node_modules/

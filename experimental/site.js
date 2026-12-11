@@ -64,7 +64,7 @@
             </div>
             <div class="mp-col mp-how">
               <span class="label">How Barry works</span>
-              <a href="ember.html" class="mp-ember"><b><img src="assets/logos/ember.svg" alt="" width="18" height="18">Barry Ember<em class="mp-new">New</em></b><span>Custom AI trained on your company&rsquo;s data, workflows and processes</span></a>
+              <a href="ember.html" class="mp-ember"><b><img src="assets/logos/ember.svg?v=2" alt="" width="18" height="18">Barry Ember<em class="mp-new">New</em></b><span>Custom AI trained on your company&rsquo;s data, workflows and processes</span></a>
               <a href="home-v2.html#app"><b>Barry app and Monitor</b><span>On every laptop. Barry Ember and every leading AI model inside</span></a>
               <a href="how-it-works.html"><b>Knowledge Base</b><span>The rulebook, written from observed work</span></a>
               <a href="rl-environments.html#connect"><b>Connect over MCP</b><span>Your company inside Claude, ChatGPT and Cursor</span>${clientRow()}</a>

@@ -9,7 +9,7 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "› Compiling"
 swiftc -O -swift-version 5 -target arm64-apple-macos13.0 \
-  -framework Cocoa -framework WebKit -framework PDFKit -framework Security \
+  -framework Cocoa -framework WebKit -framework PDFKit -framework Security -framework UserNotifications \
   Sources/*.swift -o "$APP/Contents/MacOS/Barry"
 
 echo "› Bundling"
@@ -21,6 +21,8 @@ cp -R web "$APP/Contents/Resources/web"
 for p in google microsoft; do
   if [ -f "Config/$p-oauth.json" ]; then cp "Config/$p-oauth.json" "$APP/Contents/Resources/$p-oauth.json"; echo "  · $p sign-in app included"; fi
 done
+# Barry's ConnectWise developer Client ID (not in git; see Config/README.md).
+if [ -f Config/connectwise.json ]; then cp Config/connectwise.json "$APP/Contents/Resources/connectwise.json"; echo "  · ConnectWise client ID included"; fi
 if [ ! -f "$BUILD/AppIcon.icns" ]; then
   ICONSET="$BUILD/AppIcon.iconset"; mkdir -p "$ICONSET"
   swift scripts/make-icon.swift "$BUILD/icon-1024.png"

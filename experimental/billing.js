@@ -28,7 +28,7 @@
     intelligence: { n: "Barry Monitor", glyph: "blueprint", unit: "seat", rate: () => PR.monitor, qty: () => SEATS, d: "Finds the work AI can take, and what it is worth.", feats: ["Blueprint and process maps", "Team totals, no individual scores", "Knowledge base your AI tools can read"] },
     analytics: { n: "Team insights", hidden: true, rate: () => 0, qty: () => 0, d: "", feats: [""] },
     security: { n: "Barry Shield", glyph: "security", unit: "seat", rate: () => PR.shield, qty: () => SEATS, d: "Protects how people use AI. Also sold on its own.", feats: ["Company data going into AI tools", "AI tools and apps with access", "Your AI policy, checked every hour"] },
-    automation: { n: "Barry RL", glyph: "environment", unit: "live agent", rate: () => PR.agent, qty: () => (ctx && ctx.liveAgents ? ctx.liveAgents() : 0), d: "Proves agents in a test lab, then runs them.", feats: ["Test lab for each process", "Agents compared with your best people", "Approvals wherever people use judgement"], needs: ["env", "ag"] }
+    automation: { n: "Barry RL", glyph: "environment", unit: "live agent", rate: () => PR.agent, qty: () => (ctx && ctx.liveAgents ? ctx.liveAgents() : 0), d: "Proves agents in a simulation, then runs them.", feats: ["Simulation for each process", "Agents compared with your best people", "Approvals wherever people use judgement"], needs: ["env", "ag"] }
   };
   const PKGS = P.packages.map((p) => ({ ...p, ...INFO[p.k] }));
   const ADDONS = PKGS.filter((p) => !p.base);
@@ -42,13 +42,13 @@
     ["bp.generate", "bp", "Generate the blueprint", bySeat(1.5, 500)], ["bp.refresh", "bp", "Refresh the blueprint", bySeat(0.4, 150)], ["bp.update", "bp", "Update the blueprint", 25],
     ["pi.generate", "pi", "Generate Process Intelligence", bySeat(1.2, 400)], ["pi.map", "pi", "Map a new process", 60], ["pi.refresh", "pi", "Refresh a process", 15],
     ["kb.ingest", "kb", "Add a knowledge document", 5],
-    ["env.generate", "env", "Build a test lab", 2000], ["env.build", "env", "Build a test lab", 2000], ["env.rebuild", "env", "Rebuild a test lab", 40],
+    ["env.generate", "env", "Build a simulation", 2000], ["env.build", "env", "Build a simulation", 2000], ["env.rebuild", "env", "Rebuild a simulation", 40],
     ["ag.generate", "ag", "Build an agent", 1000], ["sim.run", "ag", "Run a forecast", 120],
     ["agent.action", "ag", "Agent action", 0.5]
   ].map(([k, cat, n, cr]) => ({ k, cat, n, cr }));
   const R = Object.fromEntries(RATES.map((r) => [r.k, r]));
   const SHOWN = ["mcp.prompt", "mcp.deep", "bp.update", "pi.map", "env.build", "ag.generate", "sim.run", "agent.action"];
-  const CATS = { mcp: "Questions from AI tools", bp: "Blueprint", pi: "Process Intelligence", kb: "Knowledge base", env: "Test lab", ag: "Agents and forecasts" };
+  const CATS = { mcp: "Questions from AI tools", bp: "Blueprint", pi: "Process Intelligence", kb: "Knowledge base", env: "Simulation", ag: "Agents and forecasts" };
   const CLIENTS = ["Claude", "Claude", "ChatGPT", "Cursor", "Claude Code"];
   const DEEP = ["rank_automations", "get_process_map", "get_aop"], LIGHT = ["search_workflows", "query_kb", "field_lookup", "get_employee_stats"];
 
@@ -187,7 +187,7 @@
         <div class="bl-addons" id="bl-addons">${addonsGrid()}</div>
       </section>
       <section class="bl-sec">
-        <div class="bl-sec-head"><h2>Usage credits for ${esc(D.org.name)}</h2><p>Credits pay for the work Barry's AI does: building and updating the Blueprint and process maps, test labs and agents, and answering questions from AI tools. Collecting data never uses credits, and Barry Shield never does. ${esc(D.org.name)} has its own cap, and its usage is billed to ${esc(D.org.name)}.</p></div>
+        <div class="bl-sec-head"><h2>Usage credits for ${esc(D.org.name)}</h2><p>Credits pay for the work Barry's AI does: building and updating the Blueprint and process maps, simulations and agents, and answering questions from AI tools. Collecting data never uses credits, and Barry Shield never does. ${esc(D.org.name)} has its own cap, and its usage is billed to ${esc(D.org.name)}.</p></div>
         <div class="bl-top">
           <div class="card bl-card" id="bl-plan">${planCard()}</div>
           <div class="card bl-card" id="bl-usage">${usageCard()}</div>

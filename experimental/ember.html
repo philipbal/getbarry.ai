@@ -8,13 +8,12 @@
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
-  <link rel="stylesheet" href="nav-v2.css?v=1">
-<link rel="stylesheet" href="home-v2.css?v=7">
+<link rel="stylesheet" href="home-v2.css?v=11">
 </head>
 <body data-page="ember">
 
 <div class="bar">
-  <div class="wrap">Barry Ember v1 is in early access. <a href="demo.html">Request access <span aria-hidden="true">→</span></a></div>
+  <div class="wrap">Barry Ember 1.1 is in early access. <a href="demo.html">Request access <span aria-hidden="true">→</span></a></div>
 </div>
 
 <main id="main">
@@ -22,7 +21,7 @@
   <!-- Hero -->
   <section class="hero">
     <div class="wrap hero-in">
-      <span class="eyebrow-pill fx"><i></i>Barry Ember v1</span>
+      <span class="eyebrow-pill fx"><i></i>Barry Ember 1.1</span>
       <h1 class="fx d1">AI that knows your company</h1>
       <p class="hero-sub fx d2">Barry Ember is a custom model trained on your company&rsquo;s data, workflows and processes. Every answer, agent and automation starts with full context.</p>
       <div class="hero-cta fx d3">
@@ -33,7 +32,7 @@
     <div class="wrap">
       <figure class="ember-stage fx d3" data-play>
         <div class="em-window">
-          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg" alt=""><div><b>Barry Ember</b><small>ember-1 · trained on Acme Corp</small></div><span class="em-live">Live</span></div>
+          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg?v=2" alt=""><div><b>Barry Ember</b><small>ember-1.1 · trained on Acme Corp</small></div><span class="em-live">Live</span></div>
           <div class="em-chat">
             <div class="em-q">What&rsquo;s our approval limit for customer refunds?</div>
             <div class="em-a">
@@ -61,7 +60,7 @@
         <article class="lcard c-paper fx d1"><span class="card-k">2 · Your knowledge</span><h3>The rules your team follows</h3><p>Procedures, playbooks and documents in the Knowledge Base. Your team approves every source.</p>
           <ul class="lmini"><li>Playbook 114 · Ticket updates <em>approved</em></li><li>SLA policy <em>approved</em></li><li>Refund handling <em>approved</em></li></ul></article>
         <article class="lcard c-sage fx d2"><span class="card-k">3 · Your workflows</span><h3>Graded on your results</h3><p>Ember practises in your RL environments and is graded against how your team does the work today.</p>
-          <ul class="lmini"><li>Without your context <em>0.52</em></li><li>With Ember <em>0.90</em></li><li>Your team <em>0.94</em></li></ul></article>
+          <ul class="lmini"><li>Base model, same cases <em>0.61</em></li><li>Barry Ember 1.1 <em>0.89</em></li><li>Cases held back from training <em>300</em></li></ul></article>
       </div>
     </div>
   </section>
@@ -80,7 +79,7 @@
         </a>
         <a class="tile c-ink fx d1" href="agents.html">
           <div class="tile-h"><h3>Agents that start informed</h3><p>Barry RL agents run on Ember, so they follow your procedures from day one.</p><i class="arr">→</i></div>
-          <div class="badges"><span><b>+38</b>pts with your context</span><span><b>0.90</b>test lab score</span></div>
+          <div class="badges"><span><b>+28</b>pts on held-back cases</span><span><b>300</b>cases never trained on</span></div>
         </a>
         <a class="tile c-paper fx" href="home-v2.html#app">
           <div class="tile-h"><h3>Works where you work</h3><p>In the Barry app, inside Claude or ChatGPT over MCP, and through the API.</p><i class="arr">→</i></div>
@@ -95,17 +94,34 @@
             <div class="r head"><span>Source</span><span>Included</span><span>Needs approval</span></div>
             <div class="r"><span>Process maps from Barry Monitor</span><span class="y"></span><span class="n"></span></div>
             <div class="r"><span>Knowledge Base documents</span><span class="y"></span><span class="y"></span></div>
-            <div class="r"><span>Emails, chats and screenshots</span><span class="n"></span><span class="n"></span></div>
+            <div class="r"><span>Emails, chats and screenshots: never collected</span><span class="n"></span><span class="n"></span></div>
           </div>
         </a>
         <a class="tile t-half c-teal fx" href="process-intelligence.html">
           <div class="tile-h"><h3>Keeps learning</h3><p>As your processes change, Ember updates. Every version is kept, so you can compare.</p><i class="arr">→</i></div>
-          <div class="chips"><span>v1 · Dec</span><span>New: refund limits</span><span>New: vendor onboarding</span><span>Updated: SLA policy</span></div>
+          <div class="chips"><span>1.1 · Dec</span><span>New: refund limits</span><span>New: vendor onboarding</span><span>Updated: SLA policy</span></div>
         </a>
-        <a class="tile t-half c-moss fx d1" href="home-v2.html#app">
+        <a class="tile t-half c-moss fx d1" id="models" href="home-v2.html#app">
           <div class="tile-h"><h3>Still model agnostic</h3><p>Use Ember next to Claude and GPT. Pick the right model for each chat.</p><i class="arr">→</i></div>
           <div class="chips"><span>Barry Ember</span><span>Claude Opus 5.5</span><span>Claude Sonnet 5.5</span><span>GPT-5.5</span></div>
         </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it all fits together -->
+  <section class="sec" id="fit">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>How it all fits together.</span> <br class="br"><span class="soft">One flow from real work to proven agents, with one model that learns from every step.</span></h2>
+      <div class="fit fx" data-play>
+        <div class="fit-row"><a class="fit-node" href="data-collection.html"><span class="fit-k">Barry app · data collection</span><b>Monitor on every laptop</b><small>Records apps, windows and timing. Never content.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="blueprint.html"><span class="fit-k">1 · Blueprint</span><b>Where the hours go</b><small>What AI can take, and what it is worth.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="process-intelligence.html"><span class="fit-k">2 · Process Intelligence</span><b>How each process runs</b><small>The usual path, exceptions and workarounds.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="rl-environments.html"><span class="fit-k">3 · RL environments</span><b>A safe copy to practise on</b><small>Agents graded against your team.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="agents.html"><span class="fit-k">4 · Agents</span><b>Only what passed goes live</b><small>With your approvals and limits.</small></a></div>
+        <div class="fit-links" aria-hidden="true"><span>learns from</span><span>learns from</span><span>learns from</span><span>powers</span></div>
+        <a class="fit-ember on" href="ember.html">
+          <img src="assets/logos/ember.svg?v=2" alt="">
+          <div><span class="fit-k">Barry Ember · the model underneath</span><b>Trained on your process maps, approved knowledge and RL results.</b><small>It powers the agents in step 4 and every chat in the Barry app, next to Claude and GPT.</small></div>
+          <i class="arr" aria-hidden="true">→</i>
+        </a>
+        <div class="fit-shield"><b>Barry Shield</b> runs alongside: it checks every AI tool people use against your policy.</div>
       </div>
     </div>
   </section>
@@ -120,7 +136,7 @@
         <details><summary>Is our data used for other companies?</summary><p>No. Each Ember model is trained for one company, and your data is never used to train anyone else&rsquo;s model.</p></details>
         <details><summary>Where do we use it?</summary><p>In the Barry app, where it appears as Barry Ember in the model menu. You can also connect it to Claude, ChatGPT or your own agents over MCP, or call it through the API.</p></details>
         <details><summary>Can we still use Claude and GPT?</summary><p>Yes. Barry stays model agnostic. Ember sits next to the other leading models, and you choose per chat.</p></details>
-        <details><summary>When can we start?</summary><p>Barry Ember v1 is in early access for companies already running Barry Monitor. Request access and we will set up your model.</p></details>
+        <details><summary>When can we start?</summary><p>Barry Ember 1.1 is in early access for companies already running Barry Monitor. Request access and we will set up your model.</p></details>
       </div>
     </div>
   </section>
@@ -130,7 +146,7 @@
     <div class="wrap">
       <div class="cta c-ink fx">
         <h2>Give your AI the full picture.</h2>
-        <p>Barry Ember v1 is in early access.</p>
+        <p>Barry Ember 1.1 is in early access.</p>
         <div class="hero-cta"><a class="pill pill-light pill-lg" href="demo.html">Request early access</a><a class="pill pill-ghost pill-lg" href="home-v2.html">Back to Barry</a></div>
       </div>
     </div>
@@ -147,8 +163,7 @@
   <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
 </footer>
 
-<script src="icons.js?v=16"></script>
-<script src="site.js?v=27"></script>
+<script src="nav2.js?v=1"></script>
 <script src="home-v2.js?v=1"></script>
 </body>
 </html>

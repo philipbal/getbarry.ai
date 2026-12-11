@@ -21,13 +21,14 @@ struct LocalTool {
 
 enum Builtin {
     static let port: UInt16 = 53682
-    static let connectors = ["outlook", "teams", "sharepoint", "salesforce"]
+    static let connectors = ["outlook", "teams", "sharepoint", "salesforce", "connectwise"]
 
     // MARK: Providers and sign-in
 
     static func provider(_ connector: String) -> String {
         switch connector {
         case "salesforce": return "salesforce"
+        case "connectwise": return "connectwise"
         default: return "microsoft"
         }
     }
@@ -104,6 +105,7 @@ enum Builtin {
 
     /// Browser sign-in with PKCE. Stores the token bundle under mcp:<connector>.
     static func signIn(_ connector: String) async throws {
+        if connector == "connectwise" { _ = try await ConnectWise.test(); return }   // API keys, no browser sign-in
         let (bundle, _) = try await authorize(provider(connector), scopes: scopes(connector))
         MCPAuth.store(connector, bundle)
     }
@@ -216,6 +218,8 @@ enum Builtin {
     /// Who is signed in, to show on the connector page.
     static func whoAmI(_ connector: String) async throws -> String {
         switch provider(connector) {
+        case "connectwise":
+            return try await ConnectWise.test()
         case "salesforce":
             let o = try await getJSON(connector, try sfInstance() + "/services/oauth2/userinfo")
             return (o["email"] as? String) ?? (o["preferred_username"] as? String) ?? ""
@@ -361,6 +365,7 @@ enum Builtin {
             t("salesforce_create_record", "Create a Salesforce record (e.g. a Task). Only when the user asks.", obj(["object": str("Object API name"), "fields": ["type": "object", "description": "Field API names and values"]], ["object", "fields"]), ro: false),
             t("salesforce_update_record", "Update fields on a Salesforce record. Only when the user asks.", obj(["object": str("Object API name"), "id": str("Record id"), "fields": ["type": "object", "description": "Field API names and new values"]], ["object", "id", "fields"]), ro: false),
         ]
+        case "connectwise": return ConnectWise.tools()
         default: return []
         }
     }
@@ -373,6 +378,7 @@ enum Builtin {
 
     static func run(_ tool: LocalTool, _ a: [String: Any]) async throws -> String {
         let c = tool.connector
+        if c == "connectwise" { return try await ConnectWise.run(tool.name, a) }
         func s(_ k: String) -> String { (a[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         func n(_ k: String, _ def: Int, _ maxv: Int) -> Int {
             let v = (a[k] as? Int) ?? (a[k] as? Double).map { Int($0) } ?? Int(a[k] as? String ?? "") ?? def

@@ -8,8 +8,7 @@
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
-  <link rel="stylesheet" href="nav-v2.css?v=1">
-<link rel="stylesheet" href="home-v2.css?v=7">
+<link rel="stylesheet" href="home-v2.css?v=17">
 </head>
 <body data-page="home-v2">
 
@@ -22,8 +21,9 @@
   <!-- Hero -->
   <section class="hero">
     <div class="wrap hero-in">
-      <h1 class="fx">The platform for proven AI agents</h1>
-      <p class="hero-sub fx d1">Barry finds the work AI can take over, tests agents on a safe copy of it, and runs only the ones that pass.</p>
+      <span class="barry-orb hero-orb fx" data-orb aria-hidden="true"></span>
+      <h1 class="fx hero-2l">The AI that understands<br> how your company works</h1>
+      <p class="hero-sub fx d1">A custom AI model trained on your company&rsquo;s data. Barry learns how work really runs from the Barry app on every laptop, shows what AI can take, proves agents on a safe copy, and runs only the ones that pass.</p>
       <div class="hero-cta fx d2">
         <a class="pill pill-dark pill-lg" href="demo.html">Start a 30-day pilot</a>
         <a class="pill pill-line pill-lg" href="dashboard.html">Open the live dashboard</a>
@@ -41,7 +41,7 @@
   <!-- Apps strip -->
   <section class="apps">
     <div class="wrap apps-in fx">
-      <p>Barry reads work across the apps your teams already use. No integration project.</p>
+      <p>Barry learns your work from the apps your teams already use, so nobody has to explain the backstory.</p>
       <ul class="logos" aria-label="Apps Barry works across">
         <li><img src="assets/logos/salesforce.svg" alt="Salesforce"></li><li><img src="assets/logos/sap.svg" alt="SAP"></li>
         <li><img src="assets/logos/microsoft.svg" alt="Microsoft 365"></li><li><img src="assets/logos/zendesk.svg" alt="Zendesk"></li>
@@ -55,10 +55,28 @@
   <section class="sec" id="app">
     <div class="wrap">
       <h2 class="h2 fx"><span>Meet the Barry app.</span> <br class="br"><span class="soft">The Barry Ember model and every leading AI model inside.</span></h2>
-      <figure class="app-shot fx"><img src="assets/img/barry-app.jpg" alt="The Barry app: a chat with Claude Sonnet 5.5 that wrote an invoice tracker spreadsheet, shown in a preview beside the chat" loading="lazy"></figure>
+      <figure class="app-shot appm fx" data-play aria-label="The Barry app: Barry Ember answers from company data, then builds an agent for Harry in Finance">
+        <aside class="appm-side"><b class="appm-logo">Barry<i>.</i></b><span>New chat</span><span>Search chats</span><span class="on">Chat</span><span>My Work</span><span>Agents</span><span>Prompts</span><span>Connectors</span></aside>
+        <div class="appm-chat">
+          <div class="appm-u appm-st">Make me a spreadsheet of this week&rsquo;s invoices, with status</div>
+          <div class="appm-a appm-st"><div class="appm-who"><img src="assets/logos/ember.svg?v=2" alt=""><b>Barry Ember 1.1</b><span>trained on Acme Corp</span></div>
+            <p>Based on your company data and Harry from Finance&rsquo;s weekly AP report, here it is.</p>
+            <div class="em-src"><span>Harry&rsquo;s AP report · Monday</span><span>SAP invoice log</span><span>Process map · Invoice reconciliation</span></div>
+            <div class="appm-file"><span class="appm-x">X</span><div><b>Invoice tracker.xlsx</b><small>Excel spreadsheet · 3 rows</small></div><em>Download</em></div></div>
+          <div class="appm-u appm-st">Build me an agent for Harry</div>
+          <div class="appm-a appm-st"><div class="appm-who"><img src="assets/logos/ember.svg?v=2" alt=""><b>Barry Ember 1.1</b><span>building an agent</span></div>
+            <div class="appm-agent"><span class="appm-ic">AP</span><div><b>AP follow-up agent · for Harry</b><small>Finance · learned from Harry&rsquo;s weekly report and 212 SAP entries a week</small>
+              <div class="em-src"><span>Chases missing order numbers</span><span>Flags variance above 2%</span><span>Sends Harry a Monday summary</span></div></div></div>
+            <div class="appm-btns"><em class="dark">Test in RL environment</em><em>Share with Harry</em></div></div>
+          <div class="appm-ask"><span class="barry-orb" data-orb></span><span>Ask Barry about your company&hellip;</span><i aria-hidden="true">&uarr;</i></div>
+        </div>
+        <div class="appm-pane"><div class="appm-ph"><span class="appm-x">X</span><b>Invoice tracker.xlsx</b><em class="dark">Download</em></div>
+          <table><tr><th>Invoice</th><th>Supplier</th><th>Amount</th><th>Status</th></tr><tr><td>INV-1041</td><td>Acme Ltd</td><td>1,250.00</td><td>Approved</td></tr><tr><td>INV-1042</td><td>Northwind, Inc</td><td>980.50</td><td>Pending</td></tr><tr><td>INV-1043</td><td>Contoso</td><td>4,310.00</td><td>Over limit</td></tr></table>
+          <p class="appm-note">Source: Harry&rsquo;s AP report and the SAP invoice log</p></div>
+      </figure>
       <div class="feat4">
         <a class="fcard c-paper fx" href="how-it-works.html"><span class="card-k">Barry Monitor, built in</span><h3>Deploy it to every laptop.</h3><p>One install through your device management tool. It maps how work gets done, from app usage only.</p></a>
-        <a class="fcard c-indigo fx d1" href="ember.html"><span class="card-k">Model agnostic</span><h3>Every leading model in one place.</h3><p>Barry Ember, Claude and GPT. Pick one per chat. No lock-in.</p><div class="mchips"><span><img src="assets/logos/ember.svg" alt="">Barry Ember</span><span><img src="assets/logos/claude.svg" alt="">Claude Opus 5.5</span><span><img src="assets/logos/openai.svg" alt="">GPT-5.5</span></div></a>
+        <a class="fcard c-indigo fx d1" href="ember.html"><span class="card-k">Model agnostic</span><h3>Every leading model in one place.</h3><p>Barry Ember, Claude and GPT. Pick one per chat. No lock-in.</p><div class="mchips"><span><img src="assets/logos/ember.svg?v=2" alt="">Barry Ember</span><span><img src="assets/logos/claude.svg" alt="">Claude Opus 5.5</span><span><img src="assets/logos/openai.svg" alt="">GPT-5.5</span></div></a>
         <a class="fcard c-sage fx d2" href="agents.html"><span class="card-k">Files and agents</span><h3>Real work, not just answers.</h3><p>Spreadsheets, documents and agents your whole team can use and share.</p></a>
         <a class="fcard c-sand fx d3" href="trust.html"><span class="card-k">Safe by default</span><h3>Company data stays in approved tools.</h3><p>Barry Shield checks AI use against your policy. Admins choose the models and connectors.</p></a>
       </div>
@@ -68,7 +86,7 @@
   <!-- The four steps -->
   <section class="sec" id="steps">
     <div class="wrap">
-      <h2 class="h2 fx"><span>Four steps from busywork to AI agents.</span> <br class="br"><span class="soft">Simple to start. Proven before anything goes live.</span></h2>
+      <h2 class="h2 fx"><span>From how work really runs to agents that follow through.</span> <br class="br"><span class="soft">Simple to start. Proven before anything goes live.</span></h2>
     </div>
     <div class="rail" data-rail>
       <div class="rail-track">
@@ -109,7 +127,7 @@
               <div class="ms-row"><span>With your rules</span><i style="--w:90%"></i><em>0.90</em></div>
               <div class="ms-row"><span>Your team</span><i class="t" style="--w:94%"></i><em>0.94</em></div>
               <div class="ms-mark" style="--x:85%"><span>pass mark 0.85</span></div>
-              <div class="ms-pass"><span class="ok-dot"></span>Passed · 27 of 30 practice tasks checked</div>
+              <div class="ms-pass"><span class="ok-dot"></span>Passed · 268 of 290 practice cases</div>
             </div>
           </div>
         </article>
@@ -128,7 +146,7 @@
           <a class="card-link" href="trust.html"><span class="card-k">Barry Shield</span><h3>See which AI tools people use. Keep company data in safe ones.</h3><i class="arr" aria-hidden="true">→</i></a>
           <div class="mock mock-shield">
             <div class="sh-alert"><span class="rec"></span><b>New alert</b><em>09:12</em></div>
-            <div class="sh-row"><img src="assets/logos/openai.svg" alt=""><div><b>ChatGPT, personal account</b><small>37 people · customer data pasted</small></div><span class="bad">Not approved</span></div>
+            <div class="sh-row"><img src="assets/logos/openai.svg" alt=""><div><b>ChatGPT, personal account</b><small>37 people · personal accounts</small></div><span class="bad">Not approved</span></div>
             <div class="sh-row"><img src="assets/logos/claude.svg" alt=""><div><b>Claude Team</b><small>96 people · company sign-in</small></div><span class="good">Approved</span></div>
             <div class="sh-row"><img src="assets/logos/microsoft.svg" alt=""><div><b>Microsoft Copilot</b><small>180 people · company sign-in</small></div><span class="good">Approved</span></div>
           </div>
@@ -158,13 +176,30 @@
     </div>
   </section>
 
+  <!-- How it all fits together -->
+  <section class="sec" id="fit">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>How it all fits together.</span> <br class="br"><span class="soft">One flow from real work to proven agents, with one model that learns from every step.</span></h2>
+      <div class="fit fx" data-play>
+        <div class="fit-row"><a class="fit-node" href="data-collection.html"><span class="fit-k">Barry app · data collection</span><b>Monitor on every laptop</b><small>Records apps, windows and timing. Never content.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="blueprint.html"><span class="fit-k">1 · Blueprint</span><b>Where the hours go</b><small>What AI can take, and what it is worth.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="process-intelligence.html"><span class="fit-k">2 · Process Intelligence</span><b>How each process runs</b><small>The usual path, exceptions and workarounds.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="rl-environments.html"><span class="fit-k">3 · RL environments</span><b>A safe copy to practise on</b><small>Agents graded against your team.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="agents.html"><span class="fit-k">4 · Agents</span><b>Only what passed goes live</b><small>With your approvals and limits.</small></a></div>
+        <div class="fit-links" aria-hidden="true"><span>learns from</span><span>learns from</span><span>learns from</span><span>powers</span></div>
+        <a class="fit-ember" href="ember.html">
+          <img src="assets/logos/ember.svg?v=2" alt="">
+          <div><span class="fit-k">Barry Ember · the model underneath</span><b>Trained on your process maps, approved knowledge and RL results.</b><small>It powers the agents in step 4 and every chat in the Barry app, next to Claude and GPT.</small></div>
+          <i class="arr" aria-hidden="true">→</i>
+        </a>
+        <div class="fit-shield"><b>Barry Shield</b> runs alongside: it checks every AI tool people use against your policy.</div>
+      </div>
+    </div>
+  </section>
+
   <!-- Barry Ember -->
   <section class="sec">
     <div class="wrap">
       <a class="ember-band fx" href="ember.html">
-        <div class="eb-copy"><span class="card-k">New · Barry Ember v1</span><h2>AI that knows your company.</h2><p>A custom model trained on your company&rsquo;s data, workflows and processes. Full intelligence across the board.</p><span class="pill pill-light">Meet Barry Ember</span></div>
+        <div class="eb-copy"><span class="card-k">New · Barry Ember 1.1</span><h2>AI that knows your company.</h2><p>A custom model trained on your company&rsquo;s data, workflows and processes. Full intelligence across the board.</p><span class="pill pill-light">Meet Barry Ember</span></div>
         <div class="eb-art" aria-hidden="true">
-          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg" alt=""><div><b>Barry Ember</b><small>trained on Acme Corp</small></div><span class="em-live">Live</span></div>
+          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg?v=2" alt=""><div><b>Barry Ember</b><small>trained on Acme Corp</small></div><span class="em-live">Live</span></div>
           <div class="em-q">What&rsquo;s our refund approval limit?</div>
           <div class="em-a"><p><b>€250.</b> Above that, a service lead approves.</p><div class="em-src"><span>Playbook 131</span><span>Process map</span></div></div>
         </div>
@@ -175,7 +210,7 @@
   <!-- Bento -->
   <section class="sec">
     <div class="wrap">
-      <h2 class="h2 fx"><span>The safe way to bring AI agents into your company.</span></h2>
+      <h2 class="h2 fx"><span>Your company&rsquo;s data stays yours.</span> <br class="br"><span class="soft">You decide what Barry sees, keeps and forgets.</span></h2>
       <div class="bento">
 
         <a class="tile t-wide c-stone fx" href="trust.html">
@@ -243,7 +278,7 @@
     <div class="wrap faq-in">
       <h2 class="h2 fx">Questions? Answers.</h2>
       <div class="faq fx d1">
-        <details open><summary>What is Barry?</summary><p>Barry helps companies bring in AI agents safely. It finds the work AI can take over, tests agents on a safe copy of that work, and runs only the ones that pass. It comes as two products, Barry Monitor and Barry RL, with Barry Shield on the side.</p></details>
+        <details open><summary>What is Barry?</summary><p>Barry is the AI that understands how your company works, and follows through. It learns from the Barry app on every laptop, shows which work AI can take, proves agents on a safe copy of that work, and runs only the ones that pass, with your people in charge.</p></details>
         <details><summary>What is the Barry app?</summary><p>The app your teams install on their laptops. It includes Barry Monitor, which maps how work gets done, and a workspace to chat with the leading AI models, including Barry Ember, make files and use agents.</p></details>
         <details><summary>What does the sensor record?</summary><p>App and window names, clicks and timing. Window titles can be hashed. It never records screenshots, keystrokes, or email and message content. Results are shown by team, never by person.</p></details>
         <details><summary>What is an RL environment?</summary><p>A safe copy of one of your processes. RL stands for reinforcement learning: agents practise on past cases you choose to share, are graded on every try, and pass only when they match your team. Nothing touches your real systems.</p></details>
@@ -259,8 +294,8 @@
   <section class="sec">
     <div class="wrap">
       <div class="cta c-ink fx">
-        <h2>See which work is ready for AI agents.</h2>
-        <p>Before you commit the budget.</p>
+        <h2>Try Barry on one team first.</h2>
+        <p>A 30-day pilot. Your first Blueprint at the end of it.</p>
         <div class="hero-cta"><a class="pill pill-light pill-lg" href="demo.html">Start a 30-day pilot</a><a class="pill pill-ghost pill-lg" href="dashboard.html">Open the live dashboard</a></div>
       </div>
     </div>
@@ -278,8 +313,8 @@
   <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
 </footer>
 
-<script src="icons.js?v=16"></script>
-<script src="site.js?v=27"></script>
+<script src="nav2.js?v=1"></script>
+<script src="barry-orb.js?v=5"></script>
 <script src="home-v2.js?v=1"></script>
 <script src="version-switch.js?v=4"></script>
 </body>

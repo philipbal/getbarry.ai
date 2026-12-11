@@ -42,7 +42,7 @@ h3, h4 { font-weight: 500; }
 .btn-coral { background: var(--ink-900); border-color: var(--ink-900); color: var(--cream); }
 .btn-coral:hover { background: var(--ink-700); border-color: var(--ink-700); }
 .connect-btn .pulse { background: var(--sage-500); box-shadow: 0 0 0 3px rgba(78,138,108,.18); }
-.seg, .tabs { border-radius: var(--radius-pill); }
+.seg { border-radius: var(--radius-pill); }
 .tabs button { font-weight: 450; }
 .tabs button.on { color: var(--ink-900); }
 .pill { border-radius: var(--radius-pill); height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 500; }

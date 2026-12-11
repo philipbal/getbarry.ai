@@ -25,12 +25,12 @@
     { label: "Process Intelligence", product: "monitor", href: "#/process", pages: ["process"], gen: "piGenerated", approve: "Approve process maps",
       out: "Each process mapped from real work: the usual path, the exceptions and the hours behind it.",
       why: "maps the processes behind the value the Blueprint found" },
-    { label: "Test lab", product: "rl", href: "#/environments", pages: ["environments"], gen: "envGenerated", approve: "Approve test lab",
+    { label: "Simulation", product: "rl", href: "#/environments", pages: ["environments"], gen: "envGenerated", approve: "Approve simulation",
       out: "A safe copy of each process, with practice tasks and the checks a good result must pass.",
-      why: "builds the test lab from the processes you approved" },
+      why: "builds the simulation from the processes you approved" },
     { label: "Agents", product: "rl", href: "#/agents", pages: ["agents", "forecast"], gen: "agGenerated", approve: "Approve go-live plan",
-      out: "Agents that practised in the test lab, a forecast of what they will do, and a go-live plan.",
-      why: "trains agents in the test lab you approved" }
+      out: "Agents that practised in the simulation, a forecast of what they will do, and a go-live plan.",
+      why: "trains agents in the simulation you approved" }
   ];
   const PRODUCTS = {
     monitor: { name: "Barry Monitor", line: "Find the work AI can take", glyph: "blueprint" },
@@ -89,16 +89,12 @@
     return `<div class="acct">
       <div class="acct-menu" id="acct-menu" role="menu" aria-label="Account" hidden>
         <div class="am-mail">${esc(u.email)}</div>
-        <button class="am-item am-toggle" data-act="acct-settings" aria-expanded="${acctSettingsOpen}">${icon("gear", 16)}<span>Settings</span>${icon("chevron", 14)}</button>
-        <div class="am-settings"${acctSettingsOpen ? "" : " hidden"}>
-          <div class="proc-card">
-            <div class="pc-top"><strong>${done} of ${STEPS.length} steps complete</strong><button class="pc-reset po" data-act="reset-process" title="Take this demo back to day one">Restart demo</button></div>
-            <div class="bar"><span style="width:${(done / STEPS.length) * 100}%"></span></div>
-            <small>${currentStep() < STEPS.length ? `Next: ${STEPS[currentStep()].label} · day ${o.pilotDay} of the ${o.pilotDays}-day start` : liveAgents() ? `${liveAgents()} agents live` : "Ready to go live"}</small>
-          </div>
-        </div>
-        <a class="am-item po" role="menuitem" href="#/billing">${icon("coins", 16)}<span>Plan and billing</span></a>
-        <a class="am-item" role="menuitem" href="#/privacy">${icon("eyeoff", 16)}<span>Privacy: what Barry collects</span></a>
+        <a class="am-item" role="menuitem" href="#/settings">${icon("gear", 16)}<span>Settings</span></a>
+        <a class="am-item po" role="menuitem" href="#/rollout">${icon("download", 16)}<span>Rollout</span>${(() => { const n = D.employees.filter((e) => e.monitor[1] !== "connected").length; return n && (!window.BARRY_WS || window.BARRY_WS.has("m")) ? `<span class="count alert" title="People with a Monitor issue">${n}</span>` : ""; })()}</a>
+        <a class="am-item" role="menuitem" href="#/plan">${icon("coins", 16)}<span>Billing</span></a>
+        <a class="am-item po" role="menuitem" href="#/billing">${icon("coins", 16)}<span>Partner pricing</span></a>
+        <a class="am-item" role="menuitem" href="#/privacy">${icon("eyeoff", 16)}<span>Privacy</span></a>
+        <div class="am-sep"></div>
         <a class="am-item" role="menuitem" href="trust.html">${icon("shield", 16)}<span>Trust center</span></a>
         <a class="am-item" role="menuitem" href="resources.html">${icon("help", 16)}<span>Get help</span></a>
         <div class="am-sep"></div>
@@ -123,30 +119,35 @@
         <span class="step-n">${st === "done" ? icon("check", 11) : i + 1}</span><span>${s.label}</span>${st === "locked" ? `<span class="ns-tag">${LOCK()}</span>` : st === "current" ? '<span class="ns-tag now">Now</span>' : ""}</a></li>`; };
     const link = (href, label, ic, tail = "", cls = "") => `<a href="${href}" data-nav="${href}"${cls ? ` class="${cls}"` : ""}>${icon(ic)}<span>${label}</span>${tail}</a>`;
     const count = (n, alert) => `<span class="count${alert ? " alert" : ""}"${n ? "" : " hidden"}${alert ? ' title="Open alerts"' : ""}>${n}</span>`;
-    const head = (k) => `<div class="nav-prod">${mod(PRODUCTS[k].glyph, "np-ico")}<span><b>${PRODUCTS[k].name}</b><small>${PRODUCTS[k].line}</small></span></div>`;
-    $("#sidebar").innerHTML = `
-      <a class="org" href="${isClient() ? "#/home" : "#/partner"}" aria-label="${isClient() ? esc(o.name) : "Switch client"}">
+    const W = window.BARRY_WS, allMode = W && W.isAll() && !isClient();
+    const notIn = (k) => W && !W.has({ monitor: "m", rl: "r", shield: "s" }[k]);
+    const head = (k) => `<div class="nav-prod${notIn(k) ? " off" : ""}">${mod(PRODUCTS[k].glyph, "np-ico")}<span><b>${PRODUCTS[k].name}</b><small>${notIn(k) ? "Not in plan" : PRODUCTS[k].line}</small></span></div>`;
+    const workspace = `${link("#/reports", "Reports", "doc")}
+        ${window.BARRY_TASKS ? link("#/tasks", "Tasks", "check", count(window.BARRY_TASKS.openCount(), true)) : ""}`;
+    const orgBlock = isClient() || !W ? `<a class="org" href="#/home" aria-label="${esc(o.name)}">
         <span class="org-mark">${o.initials}</span>
-        <span><span class="org-name">${o.name}</span><br><span class="org-sub">${isClient() ? `${fmt(o.seats)} seats · run by <span class="msp-logo xs" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span> ${esc(D.partner.name)}` : `Client of ${esc(D.partner.name)} · ${fmt(o.seats)} seats`}</span></span>
-        ${isClient() ? "" : icon("updown", 16)}
-      </a>
+        <span><span class="org-name">${o.name}</span><br><span class="org-sub">${fmt(o.seats)} seats · run by <span class="msp-logo xs" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span> ${esc(D.partner.name)}</span></span>
+      </a>` : W.switcherButton();
+    $("#sidebar").innerHTML = `
+      ${orgBlock}
       <nav class="nav" aria-label="Main">
-        ${isClient() ? "" : `<div class="nav-prod msp"><span class="msp-logo sm" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span><span><b>${esc(D.partner.name)}</b><small>Partner</small></span></div>${link("#/partner", "All clients", "people", count(D.clients.length))}<div class="nav-client"><span>${esc(o.name)}</span></div>`}
-        ${link("#/home", "Home", "home")}
+        ${isClient() ? "" : `<div class="nav-prod msp"><span class="msp-logo sm" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span><span><b>${esc(D.partner.name)}</b><small>Partner</small></span></div>${link("#/partner", "All clients", "people", count(D.clients.length))}${allMode ? "" : `<div class="nav-client"><span>${esc(o.name)}</span></div>`}`}
+        ${allMode ? workspace : `${link("#/home", "Home", "home")}
+        ${workspace}
         ${head("monitor")}
-        <ol class="nav-steps">${step(0)}${step(1)}</ol>
-        ${link("#/teams", "Teams", "people", count(D.employees.filter((e) => e.monitor[1] !== "connected").length, true))}
-        ${link("#/knowledge", "Knowledge Base", "book")}
+        ${notIn("monitor") ? "" : `<ol class="nav-steps">${step(0)}${step(1)}</ol>
+        ${link("#/knowledge", "Knowledge Base", "book")}`}
         ${head("rl")}
-        <ol class="nav-steps">${step(2)}${step(3)}</ol>
+        ${notIn("rl") ? "" : `<ol class="nav-steps">${step(2)}${step(3)}</ol>`}
         ${head("shield")}
-        ${link("#/security", "Alerts and AI tools", "shield", count(secOpen(), true))}
-        ${link("#/security/install", "Install Shield", "download", "", "po")}
-        <div class="nav-sep"></div>
-        ${link("#/billing", "Plan and billing", "coins", "", "po")}
-        ${link("#/privacy", "Privacy", "eyeoff")}
+        ${notIn("shield") ? "" : `${link("#/security", "Alerts and AI tools", "shield", count(secOpen(), true))}
+        ${link("#/security/install", "Install Shield", "download", "", "po")}`}`}
       </nav>
       <div class="sidebar-foot">
+        <div class="view-seg side-view" role="radiogroup" aria-label="Whose view">
+          <button role="radio" aria-checked="${!isClient()}" class="${isClient() ? "" : "on"}" data-act="view" data-v="partner" title="What you, the partner, see">Partner view</button>
+          <button role="radio" aria-checked="${isClient()}" class="${isClient() ? "on" : ""}" data-act="view" data-v="client" title="What ${esc(D.org.name)}'s own people see">Client view</button>
+        </div>
         ${window.BARRY_CREDITS && !isClient() ? window.BARRY_CREDITS.side() : ""}
         ${acctBlock()}
       </div>`;
@@ -157,14 +158,14 @@
   /* Step bar: where you are in the process, and the one action that moves it forward. */
   function stepBar(i) {
     const s = STEPS[i], st = stepState(i), next = STEPS[i + 1], cur = currentStep();
-    const cta = st === "locked" ? `<a class="btn btn-sm" href="${STEPS[cur].href}">Go to step ${cur + 1} ${icon("arrow", 14)}</a>`
-      : st === "done" ? (next ? `<a class="btn btn-primary btn-sm" href="${next.href}">Continue to ${next.label} ${icon("arrow", 14)}</a>` : (deployPending().length ? `<button class="btn btn-coral btn-sm" data-act="goto-deploy">${icon("upload", 14)} Put proven agents live</button>` : `<span class="sb-final">${icon("check", 14)} ${liveAgents()} agents at work in ${esc(D.org.name)}</span>`))
+    // Done and locked steps need no button: the steps themselves are links. Only approving a step stays here.
+    const cta = st === "locked" || st === "done" ? ""
       : !state[s.gen] ? `<span class="sb-hint">Build ${s.label} to finish this step</span>`
       : `${next ? `<span class="sb-hint">Unlocks ${next.label}</span>` : ""}<button class="btn btn-coral btn-sm" data-act="complete-step" data-i="${i}">${icon("check", 14)} ${s.approve}</button>`;
     return `<div class="stepbar"><nav aria-label="Process steps"><ol>${STEPS.map((x, k) => { const xs = stepState(k); return `
       <li class="sb sb-${xs}${k === i ? " here" : ""}"><a href="${x.href}"${k === i ? ' aria-current="step"' : ""}${xs === "locked" ? ' aria-disabled="true"' : ""}>
         <span class="step-n">${xs === "done" ? icon("check", 11) : k + 1}</span><span class="sb-l">${x.label}</span>${xs === "locked" ? LOCK(12) : ""}</a></li>`; }).join("")}</ol></nav>
-      <div class="sb-cta">${cta}</div></div>`;
+      ${cta ? `<div class="sb-cta">${cta}</div>` : ""}</div>`;
   }
 
   function lockedView(i) {
@@ -215,10 +216,6 @@
         ? `<a href="${c[1]}">${esc(c[0])}</a><span class="sep">/</span>`
         : `<span class="here">${esc(c[0])}</span>`)).join("")}</div>
       <div class="spacer"></div>
-      <div class="view-seg" role="radiogroup" aria-label="Whose view">
-        <button role="radio" aria-checked="${!isClient()}" class="${isClient() ? "" : "on"}" data-act="view" data-v="partner" title="What you, the partner, see">Partner view</button>
-        <button role="radio" aria-checked="${isClient()}" class="${isClient() ? "on" : ""}" data-act="view" data-v="client" title="What ${esc(D.org.name)}'s own people see">Client view</button>
-      </div>
       ${window.BARRY_CREDITS && !isClient() ? window.BARRY_CREDITS.chip() : ""}
       <span class="demo-tag">Demo data</span>
       <button class="btn btn-primary connect-btn po" data-act="connect" aria-haspopup="dialog" title="Let Claude, ChatGPT or Copilot read what Barry knows about how this company works">${icon("plug")} Connect AI tools <span class="pulse" title="Live"></span></button>
@@ -228,50 +225,55 @@
   /* ── Pages ─────────────────────────────────────────── */
   const pages = {};
 
+  /* Home: one orb, one question box, and a door into each service. */
+  const HOME_ORB = (tone, size, live = true) => `<span class="barry-orb" data-orb${live ? ' data-orb-state="live"' : ""} data-orb-tone="${tone}" style="width:${size}px"></span>`;
+  function homeTiles() {
+    const W = window.BARRY_WS, has = (k) => !W || W.has(k), T = window.BARRY_TASKS;
+    const stepTile = (i, tone, stat) => { const s = STEPS[i], st = stepState(i);
+      return { href: s.href, name: s.label, tone, stat: st === "locked" ? `Opens after ${STEPS[i - 1].label}` : stat, locked: st === "locked", tag: st === "current" ? (state[s.gen] ? "Ready to approve" : "Now") : "" }; };
+    const tiles = [];
+    if (T) tiles.push({ href: "#/tasks", name: "Tasks", tone: "barry", stat: T.openCount() ? `${T.openCount()} waiting on your people` : "Nothing waiting", tag: T.openCount() ? String(T.openCount()) : "" });
+    tiles.push({ href: "#/reports", name: "Reports", tone: "amber", stat: "Run, export or schedule a report" });
+    if (has("m")) {
+      tiles.push(stepTile(0, "sky", state.bpGenerated ? `${fmt(N.ready())} h/wk could go to AI` : `Learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`));
+      tiles.push(stepTile(1, "sea", state.piGenerated ? `${fmt(Math.round(autoCeil()))} h/wk in mapped processes` : "Map each process from real work"));
+      tiles.push({ href: "#/knowledge", name: "Knowledge Base", tone: "amber", stat: "Documents, answers and call transcripts" });
+    }
+    if (has("r")) {
+      tiles.push(stepTile(2, "violet", state.envGenerated ? `${crewMembers()} agents practising` : "A safe copy of each process"));
+      tiles.push(stepTile(3, "sage", liveAgents() ? `${liveAgents()} agents at work` : state.agGenerated ? `${provenAgents()} agents proven` : "Agents, forecast and go-live"));
+    }
+    if (has("s")) tiles.push({ href: "#/security", name: "Alerts and AI tools", tone: "barry", stat: `${secOpen()} open alert${secOpen() === 1 ? "" : "s"} · ${D.security.tools.length} AI tools`, tag: secOpen() ? String(secOpen()) : "", alert: true });
+    return tiles;
+  }
   pages.home = () => {
-    const cur = currentStep(), sh = D.shield;
-    return `${topbar([["Home"]])}
-    <div class="page">
-      <section class="hero">
-        <div class="hero-top">
-          <span class="eyebrow"><span class="live-dot"></span> ${esc(D.org.name)} · Barry Monitor on ${D.org.seatsLive} of ${fmt(D.org.seats)} laptops · Barry Shield on ${sh.devices}</span>
-          <h1>Find the work AI can take.<br>Prove it. Run it safely.</h1>
-          <p>Barry learns how work really gets done at ${esc(D.org.name)}: which apps people use, in what order and for how long, never what they type. It shows which work AI can take, tests agents on a safe copy before they touch real systems, and keeps everyday AI use safe.</p>
-          <div class="hero-actions">
-            ${cur < STEPS.length ? `<a class="btn btn-primary" href="${STEPS[cur].href}">${state.done.some(Boolean) ? "Continue" : "Start"} with step ${cur + 1}: ${STEPS[cur].label} ${icon("arrow")}</a>`
-              : `<a class="btn btn-primary" href="#/agents">${deployPending().length ? "Put proven agents live" : "See your agents at work"} ${icon("arrow")}</a>`}
-          </div>
-        </div>
-        <div class="hero-stats">
-          ${heroStats().map(([v, l, off]) => `<div class="hero-stat${off ? " off" : ""}"><div class="v num">${v}</div><div class="l">${l}</div></div>`).join("")}
-        </div>
+    const cur = currentStep(), u = isClient() ? D.clientUser : D.partnerUser, h = new Date().getHours();
+    const hello = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    const W = window.BARRY_WS, emberOff = isClient() && W && W.ws().portal && W.ws().portal.sections.ember === false;
+    const next = cur < STEPS.length ? `<a class="hm-next" href="${STEPS[cur].href}"><span>Next</span>Step ${cur + 1} · ${STEPS[cur].label}${state[STEPS[cur].gen] ? " is ready to approve" : ""} ${icon("arrow", 14)}</a>`
+      : deployPending().length ? `<a class="hm-next" href="#/agents"><span>Next</span>Put proven agents live ${icon("arrow", 14)}</a>` : "";
+    return `<header class="topbar hm-topbar"><button class="burger" data-act="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="${document.body.classList.contains("menu-open")}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></svg></button></header>
+    <div class="page hm">
+      <section class="hm-hero">
+        <span class="eyebrow">${esc(D.org.name)} · Barry Monitor on ${D.org.seatsLive} of ${fmt(D.org.seats)} laptops</span>
+        <h1>${hello}, ${esc(u.name.split(" ")[0])}</h1>
+        ${emberOff ? "" : `<div class="hm-box" id="hm-box">
+          <form class="hm-ask" id="hm-ask" autocomplete="off">
+            <button type="button" class="hm-ask-orb" aria-label="Ask Barry Ember">${HOME_ORB("barry", 30)}</button>
+            <textarea id="hm-in" rows="1" placeholder="Ask Barry anything about ${esc(D.org.name)}" aria-label="Ask Barry Ember"></textarea>
+            <button class="hm-send" type="submit" aria-label="Ask">${icon("arrow", 16)}</button>
+          </form>
+          <div class="hm-sugs">${[["Summary for leadership", "doc"], ["What can AI take first?", "spark"], ["Where does the week go?", "clock"], ["Review our security feed", "shield"]].map(([q, ic]) => `<button type="button" class="hm-sug" data-ember-ask="${esc(q)}">${icon(ic, 14)}${esc(q)}</button>`).join("")}</div>
+        </div>`}
+        ${next}
       </section>
-
-      <section class="section">
-        <div class="section-head"><h2>Three products, one line</h2><p>Each one works on its own. Together they take ${esc(D.org.name)} from "where could AI help?" to agents at work, safely.</p></div>
-        <div class="grid g-3 prod-grid">${["monitor", "rl", "shield"].map(prodCard).join("")}</div>
+      <section class="hm-stats">${heroStats().map(([v, l, off]) => `<div class="hm-stat${off ? " off" : ""}"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</section>
+      <section class="hm-go">
+        <h2>Jump in</h2>
+        <div class="hm-grid">${homeTiles().map((t) => `<a class="hm-tile${t.locked ? " hm-off" : ""}" href="${t.href}"${t.locked ? ' aria-disabled="true"' : ""}>
+          ${HOME_ORB(t.tone, 40, false)}<span class="hm-t"><b>${esc(t.name)}</b><small>${esc(t.stat)}</small></span>
+          ${t.tag ? `<em class="hm-tag${t.alert || /^\d+$/.test(t.tag) ? " n" : ""}">${esc(t.tag)}</em>` : ""}${t.locked ? `<span class="hm-lock">${LOCK(13)}</span>` : `<span class="hm-arr">${icon("arrow", 15)}</span>`}</a>`).join("")}</div>
       </section>
-
-      <section class="section">
-        <div class="section-head"><h2>From hours observed to hours back</h2><p>One chain of numbers. Each figure is part of the one before it, and every page uses the same ones. Money values use €${D.blueprint.hourCost} an hour, set by ${esc(D.partner.name)} for ${esc(D.org.name)}.</p></div>
-        ${valueChain()}
-      </section>
-
-      <section class="section">
-        <div class="section-head"><h2>How Monitor and RL get you to agents at work</h2><p>Barry Monitor runs steps 1 and 2, Barry RL runs steps 3 and 4. Each step opens when you approve the one before. Shield runs alongside from day one.</p></div>
-        <ol class="path">${STEPS.map((s, i) => { const st = stepState(i), ready = state[s.gen]; return `
-          <li class="path-step ps-${st}">
-            <div class="ps-top"><span class="step-n">${st === "done" ? icon("check", 13) : i + 1}</span>
-              ${st === "done" ? pill("live", "Approved") : st === "current" ? pill(ready ? "new" : "building", ready ? "Ready to approve" : "In progress") : `<span class="ps-lock">${LOCK(12)} Opens later</span>`}</div>
-            <span class="ps-prod">${PRODUCTS[s.product].name}</span>
-            <h3>${s.label}</h3>
-            <p>${esc(s.out)}</p>
-            ${st === "locked" ? `<span class="ps-foot">Opens when ${STEPS[i - 1].label} is approved</span>`
-              : `<a class="btn btn-sm${st === "current" ? " btn-primary" : ""}" href="${s.href}">${st === "done" ? "Open" : ready ? "Review and approve" : "Start"} ${icon("arrow", 14)}</a>`}
-          </li>`; }).join("")}</ol>
-      </section>
-
-
     </div>`;
   };
 
@@ -298,7 +300,7 @@
       ["Work observed", N.observed(), "Every hour Barry Monitor saw last week, across all teams", true, "#/teams"],
       ["Could go to AI", N.ready(), "Work that follows rules or patterns, from the Blueprint", state.bpGenerated, "#/blueprint"],
       ["In mapped processes", N.mapped(), "The part inside the processes mapped so far", state.piGenerated, "#/process"],
-      ["Forecast from agents", N.forecast(), "What agents are expected to take, from test lab results", state.agGenerated, "#/forecast"],
+      ["Forecast from agents", N.forecast(), "What agents are expected to take, from simulation results", state.agGenerated, "#/forecast"],
       ["Back today", N.liveHours(), "What live agents gave back last week", liveAgents() > 0, "#/agents"]];
     return `<div class="vchain">${steps.map(([l, h, d, on, href]) => `<a class="vc${on ? "" : " off"}" href="${href}">
       <span class="eyebrow">${l}</span><b class="num">${on ? hrs(h) : "—"}</b><small>${on && (l === "Forecast from agents" || l === "Back today") ? `${eurY(h)} a year · ${d}` : d}</small></a>`).join(`<span class="vc-arrow">${icon("arrow", 16)}</span>`)}</div>`;
@@ -332,7 +334,7 @@
 
   function envTable(list, compact) {
     return `<table class="table"><thead><tr>
-      <th>Test lab</th><th>Status</th>${compact ? "" : "<th>App copies</th>"}<th class="right">Tasks</th><th>Verified</th>${compact ? "" : "<th>Last build</th>"}
+      <th>Simulation</th><th>Status</th>${compact ? "" : "<th>App copies</th>"}<th class="right">Tasks</th><th>Verified</th>${compact ? "" : "<th>Last build</th>"}
     </tr></thead><tbody>${list.map((e) => `
       <tr class="clickable" data-href="#/environments/${e.id}" tabindex="0">
         <td><div class="env-name"><span class="env-cube">${icon("cube", 16)}</span><span><b>${e.id}</b><small>${e.title} · ${e.version}</small></span></div></td>
@@ -360,17 +362,17 @@
       body: "Each click and app switch is recorded without names. Map the processes to join those events into whole pieces of work: the usual path, every exception, the documents and systems involved, and the hours behind each one.",
       steps: ["Joining events into whole pieces of work", "Finding each process and its exceptions", "Listing the systems, roles and documents each one touches", "Counting the people and hours behind each one", "Ranking by hours you can get back"],
       ghosts: ["All processes", "Process maps", "What each process touches", "Who does the work"] },
-    env: { key: "envGenerated", label: "Test lab", href: "#/environments", btn: "Build the test lab", gen: "your test lab",
+    env: { key: "envGenerated", label: "Simulation", href: "#/environments", btn: "Build the simulation", gen: "your simulation",
       eyebrow: "ready to build", ready: "Ready · built from the processes you approved",
       title: "Build a safe copy of your approved processes",
-      body: "Barry RL copies each process you approved into a test lab: look-alike versions of the apps your people use, practice tasks taken from real work, and checks that say what a good result looks like. Agents practise here. Nothing touches your real systems.",
+      body: "Barry RL copies each process you approved into a simulation: look-alike versions of the apps your people use, practice tasks taken from real work, and checks that say what a good result looks like. Agents practise here. Nothing touches your real systems.",
       steps: ["Turning approved processes into practice tasks", "Building look-alike versions of the apps", "Writing checks from real outcomes", "Loading your knowledge base", "Recording how your best people score"],
-      ghosts: ["Team test labs", "Process copies", "Practice tasks and checks", "Versions"] },
+      ghosts: ["Team simulations", "Process copies", "Practice tasks and checks", "Versions"] },
     ag: { key: "agGenerated", label: "Agents", href: "#/agents", btn: "Train and test the agents", gen: "agents and the forecast",
-      eyebrow: "ready to train", ready: "Ready · test lab approved",
+      eyebrow: "ready to train", ready: "Ready · simulation approved",
       title: "Train agents and forecast what they will do",
-      body: "Barry RL drafts an agent for each repeated piece of work, trains it in the test lab, and grades it against your best people. Dry runs in your real systems, where nothing is sent, check the forecast before anything goes live.",
-      steps: ["Drafting agents from the paths your best people take", "Practising in the test lab", "Grading each agent against your best people", "Dry runs in your real systems, nothing sent", "Forecasting the go-live"],
+      body: "Barry RL drafts an agent for each repeated piece of work, trains it in the simulation, and grades it against your best people. Dry runs in your real systems, where nothing is sent, check the forecast before anything goes live.",
+      steps: ["Drafting agents from the paths your best people take", "Practising in the simulation", "Grading each agent against your best people", "Dry runs in your real systems, nothing sent", "Forecasting the go-live"],
       ghosts: ["Agents", "Test results", "Go-live plan"] }
   };
   const genState = { events: 2318442, flows: 131, apps: 21, building: false };
@@ -541,7 +543,7 @@
     if (wave.size) window.removeEventListener("resize", wave.size);
   }
 
-  /* test labs and agents are charged per item built: 2,000 credits an environment, 1,000 an agent (billing.js). */
+  /* simulations and agents are charged per item built: 2,000 credits an environment, 1,000 an agent (billing.js). */
   const buildCount = (kind) => kind === "env" ? D.environments.length : kind === "ag" ? D.agents.length : 1;
   const buildCost = (kind) => {
     const r = window.BARRY_CREDITS && window.BARRY_CREDITS.rate(`${kind}.generate`), n = buildCount(kind);
@@ -550,7 +552,7 @@
   function runGenerate(kind) {
     const g = GEN[kind]; if (genState.building) return;
     const built = buildCount(kind);
-    if (!charge(`${kind}.generate`, { qty: built, note: built > 1 ? `${built} ${kind === "env" ? "test lab copies" : "agents"}` : g.label })) return;
+    if (!charge(`${kind}.generate`, { qty: built, note: built > 1 ? `${built} ${kind === "env" ? "simulation copies" : "agents"}` : g.label })) return;
     genState.building = true;
     $("#gen-btn").disabled = true;
     $("#gen-btn").innerHTML = `<span class="spin"></span> Building`;
@@ -625,8 +627,8 @@
     remove: ["Remove the step", "#837A70", 1, "Work that can be simplified or dropped entirely"]
   };
   const PHASES = [["Quick wins", "High-value, low-risk work, ready now"], ["Scale the repeatable", "Routine processes across teams, after dry runs"],
-    ["Exception-heavy work", "Agents on judgement-heavy work, once the test lab has proven them"], ["Run the company on it", "The blueprint becomes how Acme plans and runs work"]];
-  const BP_TABS = [["overview", "Overview"], ["work", "Where the hours go"], ["recommendations", "What AI can take"], ["roadmap", "Plan and return"], ["graph", "Company map", true], ["method", "How it's built", true]];
+    ["Exception-heavy work", "Agents on judgement-heavy work, once the simulation has proven them"], ["Run the company on it", "The blueprint becomes how Acme plans and runs work"]];
+  const BP_TABS = [["overview", "Overview"], ["work", "Where the hours go"], ["flow", "How work flows"], ["focus", "Focus and meetings"], ["capacity", "Capacity and people"], ["tools", "Tools and cost"], ["recommendations", "What AI can take"], ["roadmap", "Plan and return"], ["graph", "Company map", true], ["method", "How it's built", true]];
   const BP_OLD = { current: "work", how: "method" };
   const postureIdx = () => POSTURES.findIndex((p) => p[0] === (state.posture || "balanced"));
   const endOf = (a) => a[4][postureIdx()];
@@ -670,7 +672,11 @@
     overview: () => window.BARRY_BP.tabs.overview(),
     graph: () => window.BARRY_BP.tabs.graph(),
     work: () => window.BARRY_BP.tabs.work(),
-    method: () => `${window.BARRY_BP.tabs.method()}<section class="section"><div class="section-head"><h2>How it's built</h2><p>From observed work to test labs agents practise in</p></div>${bpTabs.how()}</section>`,
+    flow: () => window.BARRY_BP.tabs.flow(),
+    focus: () => window.BARRY_BP.tabs.focus(),
+    capacity: () => window.BARRY_BP.tabs.capacity(),
+    tools: () => window.BARRY_BP.tabs.tools(),
+    method: () => `${window.BARRY_BP.tabs.method()}<section class="section"><div class="section-head"><h2>How it's built</h2><p>From observed work to simulations agents practise in</p></div>${bpTabs.how()}</section>`,
     current: () => {
       const B = D.blueprint, maxApp = B.apps[0][1];
       return `<div class="grid g-main-side">
@@ -698,7 +704,7 @@
       const by = Object.keys(END_STATES).map((k) => [k, B.activities.filter((a) => endOf(a) === k).reduce((s, a) => s + a[3], 0)]);
       const kind = (k) => B.kinds.find((x) => x[0] === k);
       const rows = [...B.activities].sort((a, b) => actBack(b) - actBack(a));
-      return `<div class="card card-pad">
+      return `${window.BARRY_BP.aiPanel()}<div class="card card-pad">
         <div class="fc-head"><h3>Where each hour should go</h3><span class="muted" style="font-size:13px">${total} h/wk of activity the Blueprint can place · ${POSTURES[postureIdx()][1]} posture</span></div>
         <div class="end-bar">${by.filter((b) => b[1]).map(([k, h]) => `<i style="flex:${h};background:${END_STATES[k][1]}" title="${END_STATES[k][0]}: ${h} h/wk"></i>`).join("")}</div>
         <div class="end-key">${by.map(([k, h]) => `<div><i style="background:${END_STATES[k][1]}"></i><b>${END_STATES[k][0]}</b><span>${Math.round((h / total) * 100)}% · ${h} h/wk</span><small>${END_STATES[k][3]}</small></div>`).join("")}</div>
@@ -724,7 +730,7 @@
       let cum = 0;
       const procRows = [...new Set(B.activities.map((a) => a[1]))].map(procById).filter(Boolean).map((p) => {
         const acts = B.activities.filter((a) => a[1] === p.id), back = acts.reduce((s, a) => s + actBack(a), 0);
-        const f = fcOf(p), status = p.env && p.env.status === "live" && f && f.shadow ? ["building", "In dry runs"] : p.env ? ["draft", "Tracks from go-live"] : ["draft", "Needs a test lab"];
+        const f = fcOf(p), status = p.env && p.env.status === "live" && f && f.shadow ? ["building", "In dry runs"] : p.env ? ["draft", "Tracks from go-live"] : ["draft", "Needs a simulation"];
         return { p, back, base: procHours(p), f, status };
       }).sort((a, b) => b.back - a.back);
       return `<div class="phases">${phases.map((x, i) => { cum += x.back; return `
@@ -735,7 +741,7 @@
           <ul class="phase-list">${x.procs.map((p) => `<li><a href="#/process/${p.id}">${esc(p.name)}</a>${fcOf(p) && p.env ? `<span class="num">${pct(fcOf(p).real)}%</span>` : '<span class="muted">no env</span>'}</li>`).join("") || '<li class="muted">Nothing at this posture</li>'}
           ${i === 0 && x.acts.some((a) => endOf(a) === "remove") ? `<li class="muted">+ ${x.acts.filter((a) => endOf(a) === "remove").length} steps removed outright</li>` : ""}</ul>`
           : `<ul class="phase-list plain"><li>Every team mapped and re-observed each month</li><li>Agents connected over MCP with company context</li><li>New work goes through the blueprint first</li></ul>`}
-          <div class="phase-next">${["Process Intelligence", "test lab", "Agents"].map((t, j) => `<span class="${j <= Math.min(i, 2) ? "on" : ""}">${t}</span>`).join("")}</div>
+          <div class="phase-next">${["Process Intelligence", "simulation", "Agents"].map((t, j) => `<span class="${j <= Math.min(i, 2) ? "on" : ""}">${t}</span>`).join("")}</div>
         </div>`; }).join("")}</div>
       <p class="hint">Phases follow the <a href="#/forecast">forecast</a>: predicted success in live systems decides when a process moves. Percentages are predicted real success.</p>
 
@@ -746,7 +752,8 @@
             <td class="right num">${r.base.toFixed(1)}</td><td class="right num">${r.back.toFixed(1)}</td><td class="right num">${eurK(eur(r.back))}</td>
             <td class="right num">${r.f && r.p.env ? `${pct(r.f.real)}%` : "—"}</td><td>${pill(r.status[0], r.status[1])}</td></tr>`).join("")}
         </tbody></table></div>
-      </section>`;
+      </section>
+      ${window.BARRY_BP.returnPanel(N.liveHours())}`;
     },
 
     how: () => {
@@ -782,7 +789,7 @@
       </section>
 
       <section class="section">
-        <div class="section-head"><h2>What goes into a test lab</h2><p>The central knowledge base is pushed into every environment Barry builds</p></div>
+        <div class="section-head"><h2>What goes into a simulation</h2><p>The central knowledge base is pushed into every environment Barry builds</p></div>
         ${anatomy(D.environments[0])}
       </section>`;
     }
@@ -796,7 +803,7 @@
       </div>
       <div class="arrow">${icon("arrow", 22)}</div>
       <div class="col core bracketed"><span class="br-b"></span>
-        <span class="eyebrow">test lab · ${e.id}</span><h4>Your apps, as safe copies</h4>
+        <span class="eyebrow">simulation · ${e.id}</span><h4>Your apps, as safe copies</h4>
         <div class="sim-apps">${e.apps.map((a) => `<div class="sim-app">${logoFor(a[0], a[2], a[1])}${esc(a[0])}</div>`).join("")}</div>
         <ul>
           <li>${icon("ticket", 15)} Tasks from observed runs <span class="k">${e.tasks}</span></li>
@@ -808,7 +815,7 @@
       <div class="col">
         <span class="eyebrow">Agents</span><h4>Connect and run</h4>
         <ul>
-          <li>${icon("agent", 15)} Practise and get tested inside the test lab</li>
+          <li>${icon("agent", 15)} Practise and get tested inside the simulation</li>
           <li>${icon("plug", 15)} Works with Claude, ChatGPT and Copilot</li>
           <li>${icon("shield", 15)} Approvals and limits set in settings, not code</li>
           <li>${icon("spark", 15)} Improves as Barry Monitor keeps observing</li>
@@ -820,7 +827,7 @@
 
   /* Process Intelligence ─────────────────────────────── */
   // Every analysed process has: a process map, a knowledge map, the employee data it was
-  // built from, and its own test lab, which links into a team test lab.
+  // built from, and its own simulation, which links into a team simulation.
   const procHours = (p) => (p.runs * p.avg) / 60;
   const procBack = (p) => procHours(p) * (p.auto / 100);
   const kmCount = (p) => (p.km ? Object.values(p.km).reduce((a, l) => a + l.length, 0) : 0);
@@ -846,14 +853,14 @@
       <div class="page-head"><div>
         <span class="eyebrow">Process Intelligence</span>
         <h1>All processes</h1>
-        <p>Every process Barry has analysed. Each one gets a process map, a knowledge map, team totals for the work, and its own test lab that links into your team test lab.</p>
+        <p>Every process Barry has analysed. Each one gets a process map, a knowledge map, team totals for the work, and its own simulation that links into your team simulation.</p>
       </div><div class="actions"><button class="btn btn-ghost" data-act="replay" data-kind="pi" title="Reset to the listening state">${icon("back")} Replay</button><button class="btn btn-primary" data-act="upload">${icon("upload")} Upload analysis</button></div></div>
 
       <div class="grid g-4">
         ${kpi("Processes analysed", done.length, `${D.processes.length - done.length} analysing now`)}
         ${kpi("Hands-on hours", `${fmt(Math.round(hours))}<small> h/wk</small>`, `in the analysed processes · ${fmt(Math.round(autoCeil()))} h/wk could go to AI`)}
         ${kpi("Automatable share", `${auto}<small>%</small>`, `${Math.round(autoCeil())} h/wk, weighted by hours`)}
-        ${kpi("With a test lab", `${withEnv}<small> / ${done.length}</small>`, `linked into ${D.environments.length} team test labs`)}
+        ${kpi("With a simulation", `${withEnv}<small> / ${done.length}</small>`, `linked into ${D.environments.length} team simulations`)}
       </div>
 
       <section class="section">
@@ -862,7 +869,7 @@
           <span class="spacer"></span><span class="muted" style="font-size:13px">Ranked by hours you can get back</span>
         </div>
         <div class="card"><table class="table proc-table"><thead><tr>
-          <th>Process</th><th class="right">Runs / wk</th><th class="right">Hours / wk</th><th>Automatable</th><th>Knowledge map</th><th>Employee data</th><th>test lab</th>
+          <th>Process</th><th class="right">Runs / wk</th><th class="right">Hours / wk</th><th>Automatable</th><th>Knowledge map</th><th>Employee data</th><th>simulation</th>
         </tr></thead><tbody>${list.map(procRow).join("")}</tbody></table></div>
       </section>
     </div>`;
@@ -881,13 +888,13 @@
       <td>${meter(p.auto)}</td>
       <td><a class="cell-link" href="#/process/${p.id}/knowledge">${icon("share", 14)} ${kmCount(p)} items</a></td>
       <td><a class="cell-link" href="#/teams">${icon("people", 14)} ${p.people} people</a></td>
-      <td>${p.env ? `<a class="cell-link" href="#/process/${p.id}/environment"><span class="mono po">${p.env.id}</span><span class="co">Test lab</span></a> ${pill(p.env.status)}`
-        : `<button class="btn btn-sm" data-act="create-env" data-id="${p.id}">${icon("cube", 14)} Create test lab</button>`}</td>
+      <td>${p.env ? `<a class="cell-link" href="#/process/${p.id}/environment"><span class="mono po">${p.env.id}</span><span class="co">Simulation</span></a> ${pill(p.env.status)}`
+        : `<button class="btn btn-sm" data-act="create-env" data-id="${p.id}">${icon("cube", 14)} Create simulation</button>`}</td>
     </tr>`;
   }
   const analysingBar = (p) => `<span class="pill pill-building"><span class="dot"></span>Analysing</span><div class="track"><span style="width:${p.progress}%"></span></div><span class="mono">${p.progress}%</span><span class="muted">Building the process map, knowledge map and team totals</span>`;
 
-  const PROC_TABS = [["overview", "Process map"], ["knowledge", "Knowledge map"], ["environment", "Test lab"]];
+  const PROC_TABS = [["overview", "Process map"], ["knowledge", "Knowledge map"], ["environment", "Simulation"]];
 
   function procDetail(p, tab) {
     const counts = { knowledge: kmCount(p), employees: p.people, environment: p.env ? p.env.tasks : null };
@@ -897,7 +904,7 @@
         <span class="env-cube">${icon("branch", 22)}</span>
         <div><h1>${esc(p.name)}</h1>
           <div class="sub">${pill("live", "Analysed")}<span>${esc(p.team)}</span><span>·</span><span>analysed ${p.analysed}</span><span>·</span><span>Barry Monitor, last ${D.org.pilotDay} days</span>${p.env ? `<span>·</span><a class="mono" href="#/process/${p.id}/environment">${p.env.id}</a>` : ""}</div></div>
-        <div class="actions">${bpBtn("process", p.id)}${p.env ? `<button class="btn btn-primary po" data-act="connect" data-scope="${p.company}">${icon("plug")} Use in your AI tools</button>` : `<button class="btn btn-primary" data-act="create-env" data-id="${p.id}">${icon("cube")} Create test lab</button>`}</div>
+        <div class="actions">${bpBtn("process", p.id)}${p.env ? `<button class="btn btn-primary po" data-act="connect" data-scope="${p.company}">${icon("plug")} Use in your AI tools</button>` : `<button class="btn btn-primary" data-act="create-env" data-id="${p.id}">${icon("cube")} Create simulation</button>`}</div>
       </div>
       <nav class="tabs" role="tablist">${PROC_TABS.map(([k, l, po]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? "on" : ""}${po ? " po" : ""}" data-href="#/process/${p.id}/${k}">${l}${counts[k] != null ? `<span class="c">${counts[k]}</span>` : ""}</button>`).join("")}</nav>
       ${(procTabs[tab] || procTabs.overview)(p)}
@@ -938,20 +945,21 @@
               ${i < p.variants.length - 1 ? '<div class="connector dashed"></div>' : ""}`).join("")}
           </div>
           <div class="flow-col po">
-            <span class="eyebrow col-label">Becomes test lab tasks</span>
+            <span class="eyebrow col-label">Becomes simulation tasks</span>
             <div style="height:8px"></div>
             ${p.tasks.map((t, i) => `<div class="env-task" data-task="${i}"><span class="eyebrow">task · ${t[0]}</span><code>${esc(t[1])}</code></div>`).join("")}
-            <a class="btn btn-sm" href="#/process/${p.id}/environment" style="margin-top:12px;align-self:flex-start">${p.env ? `See all ${p.env.tasks} tasks` : "Create the test lab"} ${icon("arrow", 14)}</a>
+            <a class="btn btn-sm" href="#/process/${p.id}/environment" style="margin-top:12px;align-self:flex-start">${p.env ? `See all ${p.env.tasks} tasks` : "Create the simulation"} ${icon("arrow", 14)}</a>
           </div>
         </div>
-      </div>`;
+      </div>
+      ${window.BARRY_TASKS ? window.BARRY_TASKS.askCard(p) : ""}`;
     },
 
     knowledge: (p) => `
       <div class="grid g-main-side">
         <div class="card card-pad">
           <div class="km-head"><h3>Knowledge map</h3><span class="muted">Everything this process touches, from observed work and the documents people opened</span></div>
-          ${kmSvg(p)}
+          ${kmSvg(window.BARRY_TASKS ? window.BARRY_TASKS.withDocs(p) : p)}
           <div class="km-legend">${KM_KINDS.map((k) => `<span><i style="background:${k[2]}"></i>${k[1]}</span>`).join("")}</div>
         </div>
         <div class="card card-pad">
@@ -965,6 +973,7 @@
           <a class="btn btn-sm" href="#/teams" style="margin-top:6px">${icon("people", 14)} See team totals</a>
         </div>
       </div>
+      ${window.BARRY_TASKS ? window.BARRY_TASKS.docsCard(p) : ""}
       <div class="grid g-2" style="margin-top:16px">${bpCard("process", p.id)}${ctxDocs("process", p.id)}</div>`,
 
     employees: (p) => `<div class="card card-pad"><p>Barry shows work by team, never by person. ${p.people} people do this work. <a class="link" href="#/teams">See team totals</a>.</p></div>`,
@@ -972,9 +981,9 @@
     environment: (p) => {
       if (!p.env) {
         return `<div class="card card-pad"><div class="empty" style="min-height:300px"><div>${icon("cube", 40)}
-          <h3 style="color:var(--ink-900);margin:4px 0 6px">No test lab for this process yet</h3>
+          <h3 style="color:var(--ink-900);margin:4px 0 6px">No simulation for this process yet</h3>
           <p style="max-width:460px;margin:0 auto 16px">Barry builds one from the process map, the knowledge map and team totals: ${p.tasks.length * 6} tasks to start with, checks based on real outcomes, and ${p.km.systems.join(", ")} simulated.</p>
-          <button class="btn btn-primary" data-act="create-env" data-id="${p.id}">${icon("cube")} Create test lab</button></div></div></div>`;
+          <button class="btn btn-primary" data-act="create-env" data-id="${p.id}">${icon("cube")} Create simulation</button></div></div></div>`;
       }
       const e = p.env, company = D.environments.find((x) => x.id === p.company), siblings = procsOf(p.company);
       return `<div class="grid g-2">
@@ -993,7 +1002,7 @@
         <div class="card card-pad">
           <span class="eyebrow">Linked inside the company</span>
           <div class="link-box">
-            <div class="link-head"><span class="env-cube">${icon("cube", 16)}</span><div><b class="mono">${company.id}</b><small>${company.title} · team test lab · ${company.version}</small></div>${pill(company.status, company.status === "building" ? `Building ${company.progress}%` : null)}</div>
+            <div class="link-head"><span class="env-cube">${icon("cube", 16)}</span><div><b class="mono">${company.id}</b><small>${company.title} · team simulation · ${company.version}</small></div>${pill(company.status, company.status === "building" ? `Building ${company.progress}%` : null)}</div>
             <ol class="chain">${siblings.map((s, i) => `
               <li class="${s.id === p.id ? "here" : ""}">
                 <a href="#/process/${s.id}/environment"><span class="mono">${s.env ? s.env.id : "no environment"}</span><span class="nm">${esc(s.name)}</span>${s.env ? pill(s.env.status) : ""}</a>
@@ -1068,7 +1077,7 @@
       </div>
       <div class="grid g-main-side">
         <div class="card">
-          <div class="card-pad emp-head"><div><h3>Who does the work</h3><p class="muted">The people whose observed work this ${many ? "test lab" : "process"} was built from</p></div>
+          <div class="card-pad emp-head"><div><h3>Who does the work</h3><p class="muted">The people whose observed work this ${many ? "simulation" : "process"} was built from</p></div>
             ${namesToggle()}</div>
           <table class="table"><thead><tr><th>Employee</th><th>Team</th><th>${many ? "Processes" : "Apps observed here"}</th><th class="right">Share of runs</th><th>Used for</th>${many ? "" : '<th class="right">Knowledge base</th>'}</tr></thead><tbody>
             ${rows.map(({ e, share }) => `<tr>
@@ -1128,7 +1137,7 @@
   }
 
   /* Rollout forecast ─────────────────────────────────── */
-  // Agents run on the simulated work inside each process test lab. The same agent runs with
+  // Agents run on the simulated work inside each process simulation. The same agent runs with
   // and without Barry's company context, and dry runs in the live systems calibrate sim to real.
   const fcOf = (p) => D.forecast.byProcess[p.id];
   // One chain of hours: hands-on → automatable (ceiling) → what the blueprint recommends at your
@@ -1159,29 +1168,29 @@
       <div class="page-head"><div>
         <span class="eyebrow">Barry RL · step 4 · Forecast</span>
         <h1>Know what agents will do before they go live</h1>
-        <p>Barry runs your agents on the practice tasks inside every test lab, once with your company context and once without. Dry runs in your live systems check the test lab against reality, so the forecast tells you how effective AI will really be across ${esc(D.org.name)}.</p>
+        <p>Barry runs your agents on the practice tasks inside every simulation, once with your company context and once without. Dry runs in your live systems check the simulation against reality, so the forecast tells you how effective AI will really be across ${esc(D.org.name)}.</p>
       </div><div class="actions"><button class="btn po" data-act="connect" data-scope="company">${icon("plug")} Use in your AI tools</button><button class="btn btn-primary" data-act="simulate">${icon("spark")} Run forecast</button></div></div>
       ${agTabs("forecast")}
 
       <div class="card card-pad fc-run" id="fc-run">
         <span class="live-dot"></span>
-        <span><b>Last Forecast ${esc(F.ran)}</b> · ${fmt(F.episodes)} practice runs across ${list.length} process test labs · calibrated on ${fmt(F.shadowRuns)} dry runs</span>
+        <span><b>Last Forecast ${esc(F.ran)}</b> · ${fmt(F.episodes)} practice runs across ${list.length} process simulations · calibrated on ${fmt(F.shadowRuns)} dry runs</span>
         <div class="track"><span></span></div>
       </div>
 
       <div class="grid g-4" style="margin-top:20px">
         ${kpi("Forecast hours back", `${fmt(Math.round(hours))}<small> h/wk</small>`, `of ${Math.round(bpBackHours())} h/wk the blueprint recommends · ≈ ${(hours / F.hoursPerFte).toFixed(1)} FTE`)}
-        ${kpi("Predicted real success", `${pct(w("real"))}<small>%</small>`, `test lab ${pct(w("sim"))}%, calibrated to live systems`)}
+        ${kpi("Predicted real success", `${pct(w("real"))}<small>%</small>`, `simulation ${pct(w("sim"))}%, calibrated to live systems`)}
         ${kpi("Lift from company context", `+${lift}<small> pts</small>`, `${pct(w("sim0"))}% without Barry → ${pct(w("sim"))}% with it`)}
-        ${kpi("Test lab vs reality", `±${F.gap}<small> pts</small>`, `average gap over ${fmt(F.shadowRuns)} dry runs`)}
+        ${kpi("Simulation vs reality", `±${F.gap}<small> pts</small>`, `average gap over ${fmt(F.shadowRuns)} dry runs`)}
       </div>
 
       <section class="section">
         <div class="section-head"><h2>How the forecast is made</h2></div>
         <ol class="fc-steps">
-          <li><span class="eyebrow">01 · Practise</span><b>Run agents on practice tasks</b><p>Every task in every process test lab, replayed with the real variants and exceptions people handle.</p></li>
+          <li><span class="eyebrow">01 · Practise</span><b>Run agents on practice tasks</b><p>Every task in every process simulation, replayed with the real variants and exceptions people handle.</p></li>
           <li><span class="eyebrow">02 · Compare</span><b>With and without context</b><p>The same model runs twice: once alone, once with the blueprint, knowledge base and guardrails.</p></li>
-          <li><span class="eyebrow">03 · Calibrate</span><b>Check against reality</b><p>Dry runs in your live systems, never sent, show how far the test lab sits from real outcomes.</p></li>
+          <li><span class="eyebrow">03 · Calibrate</span><b>Check against reality</b><p>Dry runs in your live systems, never sent, show how far the simulation sits from real outcomes.</p></li>
           <li><span class="eyebrow">04 · Forecast</span><b>Plan the go-live</b><p>Predicted success, hours back and a wave for each process, rolled up across the organisation.</p></li>
         </ol>
       </section>
@@ -1189,7 +1198,7 @@
       <section class="section grid g-main-side">
         <div class="card card-pad">
           <div class="fc-head"><h3>Success by process</h3>
-            <div class="fc-legend"><span><i class="m0"></i>Agent alone, in the test lab</span><span><i class="m1"></i>With your company knowledge, in the test lab</span><span><i class="m2"></i>Predicted in live systems</span></div></div>
+            <div class="fc-legend"><span><i class="m0"></i>Agent alone, in the simulation</span><span><i class="m1"></i>With your company knowledge, in the simulation</span><span><i class="m2"></i>Predicted in live systems</span></div></div>
           <div class="fc-chart" role="img" aria-label="Agent success by process: without context, with context, and predicted real">
             ${rows.map((p) => { const f = fcOf(p); return `
               <a class="fc-row" href="#/process/${p.id}/environment" title="${esc(p.name)}: alone ${pct(f.sim0)}%, with context ${pct(f.sim)}%, predicted real ${pct(f.real)}% ±${pct(f.band)}">
@@ -1205,19 +1214,19 @@
           </div>
         </div>
         <div class="card card-pad">
-          <span class="eyebrow">Test lab vs reality</span>
-          <p class="muted" style="margin:8px 0 14px">Where dry runs exist, the test lab result next to what really happened in the live system.</p>
+          <span class="eyebrow">Simulation vs reality</span>
+          <p class="muted" style="margin:8px 0 14px">Where dry runs exist, the simulation result next to what really happened in the live system.</p>
           <table class="table fc-cal"><thead><tr><th>Process</th><th class="right">Sim</th><th class="right">Real</th><th class="right">Runs</th></tr></thead><tbody>
             ${list.filter((p) => fcOf(p).shadow).map((p) => { const f = fcOf(p); return `<tr><td>${esc(p.name)}</td><td class="right num">${pct(f.sim)}%</td><td class="right num">${pct(f.seen)}%</td><td class="right num muted">${fmt(f.shadow)}</td></tr>`; }).join("")}
           </tbody></table>
-          <p class="hint">Processes without dry runs get a wider range. Dry runs start once a test lab is live.</p>
+          <p class="hint">Processes without dry runs get a wider range. Dry runs start once a simulation is live.</p>
         </div>
       </section>
 
       <section class="section">
         <div class="section-head"><h2>Go-live plan</h2><p>Ordered by wave, then by hours you get back</p></div>
         <div class="card"><table class="table clickable"><thead><tr>
-          <th>Process</th><th>Test lab</th><th class="right">Alone</th><th class="right">With context</th><th class="right">Predicted real</th><th class="right">Hours back / wk</th><th>Wave</th><th>Human checkpoint</th>
+          <th>Process</th><th>Simulation</th><th class="right">Alone</th><th class="right">With context</th><th class="right">Predicted real</th><th class="right">Hours back / wk</th><th>Wave</th><th>Human checkpoint</th>
         </tr></thead><tbody>
           ${rows.map((p) => { const f = fcOf(p), wv = WAVES[fcWave(f)]; return `<tr data-href="#/process/${p.id}/environment" tabindex="0">
             <td><b>${esc(p.name)}</b><div class="muted" style="font-size:12.5px">${esc(p.team)}</div></td>
@@ -1228,7 +1237,7 @@
             <td class="right num">${fcHours(p).toFixed(1)}</td>
             <td>${pill(wv[0], wv[1])}</td>
             <td class="muted" style="font-size:12.5px">${esc(f.check)}</td></tr>`; }).join("")}
-          ${missing.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:12.5px">${esc(p.team)}</div></td>${p.env ? `<td><span class="mono" style="font-size:12.5px">${p.env.id}</span> ${pill(p.env.status)}</td><td colspan="5" class="muted">First practice runs start when the test lab finishes building</td><td></td></tr>` : `<td colspan="6" class="muted">No test lab yet, so nothing to forecast</td><td><button class="btn btn-sm" data-act="create-env" data-id="${p.id}">${icon("cube", 14)} Create test lab</button></td></tr>`}`).join("")}
+          ${missing.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:12.5px">${esc(p.team)}</div></td>${p.env ? `<td><span class="mono" style="font-size:12.5px">${p.env.id}</span> ${pill(p.env.status)}</td><td colspan="5" class="muted">First practice runs start when the simulation finishes building</td><td></td></tr>` : `<td colspan="6" class="muted">No simulation yet, so nothing to forecast</td><td><button class="btn btn-sm" data-act="create-env" data-id="${p.id}">${icon("cube", 14)} Create simulation</button></td></tr>`}`).join("")}
         </tbody></table></div>
       </section>
 
@@ -1264,7 +1273,7 @@
   }
 
   /* Central knowledge base ───────────────────────────── */
-  // One source of truth for how the company works. Every test lab is built from a version
+  // One source of truth for how the company works. Every simulation is built from a version
   // of it; pushing a new version rebuilds the environments that are behind. Any change (a new
   // document, a retag) opens the next draft version; a push makes it live everywhere.
   const kbBehind = (e) => D.kb.envKb[e.id] !== D.kb.draft;
@@ -1314,7 +1323,7 @@
   const TAG_KINDS = [
     ["process", "Processes", () => D.processes.filter((p) => p.status === "analysed").map((p) => [p.id, p.name, p.team])],
     ["agent", "Agents", () => D.agents.map((a) => [a.id, a.name, a.id])],
-    ["env", "test labs", () => D.environments.map((e) => [e.id, e.id, e.title + " · " + e.version])]
+    ["env", "simulations", () => D.environments.map((e) => [e.id, e.id, e.title + " · " + e.version])]
   ];
   const tagLabel = (kind, id) => {
     if (kind === "process") { const p = procById(id); return p ? p.name : id; }
@@ -1324,14 +1333,14 @@
   const tagIco = { process: "process", agent: "agent", env: "cube" };
   const tagChip = (kind, id) => `<span class="ctag ctag-${kind}">${icon(tagIco[kind], 12)}${esc(tagLabel(kind, id))}</span>`;
   const BUILT = { process: () => state.piGenerated, env: () => state.envGenerated, agent: () => state.agGenerated };
-  const BUILT_AT = { process: "Process Intelligence (step 2)", env: "Test lab (step 3)", agent: "Agents (step 4)" };
+  const BUILT_AT = { process: "Process Intelligence (step 2)", env: "Simulation (step 3)", agent: "Agents (step 4)" };
   const builtKinds = () => ["process", "agent", "env"].filter((k) => BUILT[k]());
   const docTagCount = (d) => builtKinds().reduce((a, k) => a + d.tags[k].length, 0);
   const docInitials = (n) => n === "You" ? "Y" : n.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const docExt = (n) => (n.split(".").pop() || "").toLowerCase();
   const docState = (d) => d.state === "new" ? pill("new", `New in ${D.kb.draft}`) : d.state === "changed" ? pill("changed", `Changed in ${D.kb.draft}`) : pill("synced", `In ${D.kb.live}`);
 
-  const DOC_FILTERS = [["all", "All"], ["process", "Processes"], ["agent", "Agents"], ["env", "Test labs"], ["untagged", "Not tagged"]];
+  const DOC_FILTERS = [["all", "All"], ["process", "Processes"], ["agent", "Agents"], ["env", "Simulations"], ["untagged", "Not tagged"]];
   const docMatches = (d, f) => f === "all" ? true : f === "untagged" ? !docTagCount(d) : BUILT[f]() && d.tags[f].length > 0;
   function docRows() {
     const f = state.docFilter || "all", q = (state.docSearch || "").trim().toLowerCase();
@@ -1355,9 +1364,9 @@
       <div class="page-head"><div>
         <span class="eyebrow">Knowledge Base</span>
         <h1>Central knowledge base</h1>
-        <p>One source of truth for how ${esc(D.org.name)} works. Barry keeps it current from observed work, your documents and connected systems. Tag a document to a process, an agent or a test lab and it is pulled in as context. Every change goes into the next version; send it and every test lab rebuilds with it.</p>
+        <p>One source of truth for how ${esc(D.org.name)} works. Barry keeps it current from observed work, your documents and connected systems. Tag a document to a process, an agent or a simulation and it is pulled in as context. Every change goes into the next version; send it and every simulation rebuilds with it.</p>
       </div><div class="actions"><button class="btn" data-act="kb-upload">${icon("upload")} Upload document</button>
-        ${state.envGenerated ? `<button class="btn ${pending ? "btn-coral" : ""}" data-act="kb-push-all" ${pending ? "" : "disabled"}>${icon("upload")} ${pending ? `Send ${K.draft} to every test lab` : "Everything is up to date"}</button>` : `<button class="btn" disabled title="Test labs are built in step 3">${LOCK(13)} Push after step 3</button>`}</div></div>
+        ${state.envGenerated ? `<button class="btn ${pending ? "btn-coral" : ""}" data-act="kb-push-all" ${pending ? "" : "disabled"}>${icon("upload")} ${pending ? `Send ${K.draft} to every simulation` : "Everything is up to date"}</button>` : `<button class="btn" disabled title="Simulations are built in step 3">${LOCK(13)} Push after step 3</button>`}</div></div>
       <input type="file" id="kb-file" multiple hidden accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.pptx,.md,.txt">
 
       <div class="card card-pad kb-version">
@@ -1370,7 +1379,7 @@
       <div class="grid g-4" style="margin-top:20px">
         ${kpi("Entries", fmt(kbTotal()), `${D.knowledge.length} sections`)}
         ${kpi("Documents", K.docs.length, `${tagged} used as context`)}
-        ${state.envGenerated ? kpi("Test labs up to date", `${upToDate}<small> / ${D.environments.length}</small>`, upToDate === D.environments.length ? "all in sync" : `${D.environments.length - upToDate} behind ${K.draft}`) : kpi("Test labs", "—", "built in step 3")}
+        ${state.envGenerated ? kpi("Simulations up to date", `${upToDate}<small> / ${D.environments.length}</small>`, upToDate === D.environments.length ? "all in sync" : `${D.environments.length - upToDate} behind ${K.draft}`) : kpi("Simulations", "—", "built in step 3")}
         ${state.agGenerated ? kpi("Agents reading it", liveAgents(), "agents at work use it") : kpi("Agents reading it", "—", "after step 4")}
       </div>
 
@@ -1381,6 +1390,8 @@
         <div class="card"><table class="table doc-table"><thead><tr><th>Document</th><th>Uploaded by</th><th>Added</th><th>Context for</th><th>Version</th><th class="right"></th></tr></thead>
           <tbody id="doc-rows">${docRows()}</tbody></table></div>
       </section>
+
+      ${window.BARRY_TASKS ? window.BARRY_TASKS.callsCard() : ""}
 
       <section class="section">
         <div class="section-head"><h2>Best practice from your people</h2><p>Only the ways of working you mark go in. Each becomes procedures, rules and exceptions</p></div>
@@ -1412,8 +1423,8 @@
         <div>
           <div class="section-head"><h2>${pending ? `Waiting in ${K.draft}` : "Changes"}</h2></div>
           <div class="card card-pad">${pending ? `<ul class="kb-changes">${K.changes.map((c) => `<li>${pill(c[0])}<div><b>${esc(c[2])}</b><small>${esc(c[1])} · ${esc(c[3])} · ${esc(c[4])}</small></div></li>`).join("")}</ul>
-            <p class="hint">${state.envGenerated ? "Send it to rebuild the test labs that are behind. Each one moves up a version, and agents switch once its tasks pass." : "Changes collect in the draft. Once test labs are built in step 3, you send the draft into them."}</p>`
-            : `<div class="empty" style="min-height:140px"><div>${icon("check", 28)}<p>No changes waiting. Every test lab runs on ${K.live}. The next upload or retag opens ${bumpV(K.live)}.</p></div></div>`}</div>
+            <p class="hint">${state.envGenerated ? "Send it to rebuild the simulations that are behind. Each one moves up a version, and agents switch once its tasks pass." : "Changes collect in the draft. Once simulations are built in step 3, you send the draft into them."}</p>`
+            : `<div class="empty" style="min-height:140px"><div>${icon("check", 28)}<p>No changes waiting. Every simulation runs on ${K.live}. The next upload or retag opens ${bumpV(K.live)}.</p></div></div>`}</div>
           <div class="section-head" style="margin-top:22px"><h2>Versions</h2></div>
           <div class="card"><ul class="kb-versions">
             ${pending ? `<li><span class="mono on">${K.draft}</span><div><b>Draft</b><small>${pending} change${pending === 1 ? "" : "s"} · not pushed yet</small></div>${pill("building", "Draft")}</li>` : ""}
@@ -1423,8 +1434,8 @@
       </section>
 
       <section class="section">
-        <div class="section-head"><h2>Where it's used</h2><p>Each team test lab is built from one version of the knowledge base; its process test labs inherit it</p></div>
-        ${!state.envGenerated ? `<div class="card card-pad kb-locked">${LOCK(16)}<div><b>No test labs yet</b><p class="muted">test labs are built in step 3. When they are, each one is built from the latest version here, and you push new versions into them.</p></div></div>` : `<div class="card"><table class="table"><thead><tr><th>Test lab</th><th>Status</th><th>Built from</th><th>Context documents</th><th>Knowledge</th><th class="right"></th></tr></thead><tbody>
+        <div class="section-head"><h2>Where it's used</h2><p>Each team simulation is built from one version of the knowledge base; its process simulations inherit it</p></div>
+        ${!state.envGenerated ? `<div class="card card-pad kb-locked">${LOCK(16)}<div><b>No simulations yet</b><p class="muted">simulations are built in step 3. When they are, each one is built from the latest version here, and you push new versions into them.</p></div></div>` : `<div class="card"><table class="table"><thead><tr><th>Simulation</th><th>Status</th><th>Built from</th><th>Context documents</th><th>Knowledge</th><th class="right"></th></tr></thead><tbody>
           ${D.environments.map((e) => `<tr>
             <td><a class="cell-link mono" href="#/environments/${e.id}/knowledge">${e.id}</a><div class="muted" style="font-size:12.5px">${esc(e.title)} · ${e.version}</div></td>
             <td>${pill(e.status, e.status === "building" ? `Building ${e.progress}%` : null)}</td>
@@ -1467,7 +1478,7 @@
   function tagBody(d) {
     return `${TAG_KINDS.map(([k, label, list]) => !BUILT[k]() ? `<fieldset class="tag-group"><legend>${icon(tagIco[k], 14)} ${label}</legend><p class="muted tag-locked">${LOCK(12)} Available after ${BUILT_AT[k]}.</p></fieldset>` : `<fieldset class="tag-group"><legend>${icon(tagIco[k], 14)} ${label}<span class="c">${d.tags[k].length} selected</span></legend>
       <div class="tag-opts ${k === "process" ? "two" : ""}">${list().map(([id, name, sub]) => `<label class="tag-opt"><input type="checkbox" data-tagkind="${k}" data-tagid="${id}" ${d.tags[k].includes(id) ? "checked" : ""}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></label>`).join("")}</div></fieldset>`).join("")}
-      <p class="hint">Changes go into knowledge/acme ${D.kb.draft === D.kb.live ? bumpV(D.kb.live) : D.kb.draft}. Push it from the knowledge base and every tagged test lab rebuilds with the document as context.</p>`;
+      <p class="hint">Changes go into knowledge/acme ${D.kb.draft === D.kb.live ? bumpV(D.kb.live) : D.kb.draft}. Push it from the knowledge base and every tagged simulation rebuilds with the document as context.</p>`;
   }
   function openTag(id) {
     const d = D.kb.docs.find((x) => x.id === id); if (!d) return;
@@ -1593,8 +1604,8 @@
   function bpSheetBody(e) {
     const procs = e.wf.map(procByName).filter((p) => p && p.status === "analysed");
     return `<fieldset class="tag-group"><legend>${icon("branch", 14)} Their processes<span class="c">${procs.filter((p) => bpFind("employee", p.id, e.id)).length} in the knowledge base</span></legend>
-      <div class="tag-opts">${procs.map((p) => { const b = { kind: "employee", proc: p.id, emp: e.id }, y = bpYield(b); return `<label class="tag-opt"><input type="checkbox" data-bpproc="${p.id}" ${bpFind("employee", p.id, e.id) ? "checked" : ""}><span><b>${esc(p.name)}</b><small>Becomes ${y[0]} procedures, ${y[1]} rules, ${y[2]} exceptions · feeds ${p.company || "no test lab yet"}</small></span></label>`; }).join("") || '<p class="muted">No analysed processes for this person yet.</p>'}</div></fieldset>
-      <p class="hint">Only what you tick goes into the knowledge base. It lands in knowledge/acme ${D.kb.draft === D.kb.live ? bumpV(D.kb.live) : D.kb.draft}, and reaches the test labs when you push.</p>`;
+      <div class="tag-opts">${procs.map((p) => { const b = { kind: "employee", proc: p.id, emp: e.id }, y = bpYield(b); return `<label class="tag-opt"><input type="checkbox" data-bpproc="${p.id}" ${bpFind("employee", p.id, e.id) ? "checked" : ""}><span><b>${esc(p.name)}</b><small>Becomes ${y[0]} procedures, ${y[1]} rules, ${y[2]} exceptions · feeds ${p.company || "no simulation yet"}</small></span></label>`; }).join("") || '<p class="muted">No analysed processes for this person yet.</p>'}</div></fieldset>
+      <p class="hint">Only what you tick goes into the knowledge base. It lands in knowledge/acme ${D.kb.draft === D.kb.live ? bumpV(D.kb.live) : D.kb.draft}, and reaches the simulations when you push.</p>`;
   }
   function openBp(empId) {
     const e = empById(empId); if (!e) return;
@@ -1628,13 +1639,13 @@
   }
   function kbPushAll(btn) {
     const behind = D.environments.filter(kbBehind).length;
-    if (behind && !charge("env.rebuild", { qty: behind, note: `${behind} test lab${behind === 1 ? "" : "s"} · knowledge/acme ${D.kb.draft}` })) return;
+    if (behind && !charge("env.rebuild", { qty: behind, note: `${behind} simulation${behind === 1 ? "" : "s"} · knowledge/acme ${D.kb.draft}` })) return;
     btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Pushing ${D.kb.draft}`;
     const queue = D.environments.filter(kbBehind).map((e) => e.id), n = queue.length;
     const next = () => {
       if (!queue.length) {
         kbFinalize();
-        toast(`knowledge/acme ${D.kb.live} is live. ${n} test lab${n === 1 ? "" : "s"} rebuilt one version up`);
+        toast(`knowledge/acme ${D.kb.live} is live. ${n} simulation${n === 1 ? "" : "s"} rebuilt one version up`);
         rerenderKb();
         return;
       }
@@ -1643,22 +1654,22 @@
     next();
   }
 
-  /* Test lab ───────────────────────────────────── */
+  /* Simulation ───────────────────────────────────── */
   pages.environments = (id, tab) => (!state.envGenerated ? listenView("env") : id ? envDetail(id, tab || "overview") : envList());
 
   function envList() {
-    return `${topbar([["Home", "#/home"], ["Test lab"]])}
+    return `${topbar([["Home", "#/home"], ["Simulation"]])}
     <div class="page">
       <div class="page-head"><div>
-        <span class="eyebrow">Test lab</span>
-        <h1>Test lab</h1>
-        <p>Barry builds a test lab from the blueprint: look-alike versions of your apps, practice tasks from real work, checks a good result must pass, and your knowledge base. Agents practise here before they touch anything real. Each process gets its own test lab, and those roll up into one test lab per team, which is what agents connect to.</p>
-      </div><div class="actions"><button class="btn" data-act="toast" data-msg="Knowledge base sent to every live test lab: builds queued">${icon("upload")} Send to test labs</button><button class="btn btn-primary po" data-act="connect">${icon("plug")} Use in your AI tools</button></div></div>
+        <span class="eyebrow">Simulation</span>
+        <h1>Simulation</h1>
+        <p>Barry builds a simulation from the blueprint: look-alike versions of your apps, practice tasks from real work, checks a good result must pass, and your knowledge base. Agents practise here before they touch anything real. Each process gets its own simulation, and those roll up into one simulation per team, which is what agents connect to.</p>
+      </div><div class="actions"><button class="btn" data-act="toast" data-msg="Knowledge base sent to every live simulation: builds queued">${icon("upload")} Send to simulations</button><button class="btn btn-primary po" data-act="connect">${icon("plug")} Use in your AI tools</button></div></div>
       <div class="grid g-4" style="margin-bottom:20px">
-        ${kpi("Test labs", D.environments.length, "2 live · 1 building · 1 draft")}
+        ${kpi("Simulations", D.environments.length, "2 live · 1 building · 1 draft")}
         ${kpi("Tasks", D.environments.reduce((a, e) => a + e.tasks, 0), "from 11 workflows")}
         ${kpi("Verified", D.environments.reduce((a, e) => a + e.verified, 0), '<span class="up">+24</span> since last build')}
-        ${kpi("Hours in test labs", `${Math.round(D.environments.reduce((a, e) => a + envHours(e.id), 0))}<small> h/wk</small>`, "of hands-on work in processes with a test lab")}
+        ${kpi("Hours in simulations", `${Math.round(D.environments.reduce((a, e) => a + envHours(e.id), 0))}<small> h/wk</small>`, "of hands-on work in processes with a simulation")}
       </div>
       <div class="card">${envTable(D.environments, false)}</div>
     </div>`;
@@ -1669,7 +1680,7 @@
   function envDetail(id, tab) {
     const e = D.environments.find((x) => x.id === id) || D.environments[0];
     const counts = { tasks: e.tasks, builds: D.builds.length, agents: e.agents, knowledge: D.knowledge.length, processes: procsOf(e.id).length, employees: procsOf(e.id).reduce((a, p) => a + p.people, 0) };
-    return `${topbar([["Test lab", "#/environments"], [e.id]])}
+    return `${topbar([["Simulation", "#/environments"], [e.id]])}
     <div class="page">
       <div class="env-header">
         <span class="env-cube">${icon("cube", 22)}</span>
@@ -1691,18 +1702,18 @@
   const envTabs = {
     overview: (e) => `
       <div class="grid g-4" style="margin-bottom:20px">
-        ${kpi("Tasks", e.tasks, `from ${procsOf(e.id).length} process test labs`)}
+        ${kpi("Tasks", e.tasks, `from ${procsOf(e.id).length} process simulations`)}
         ${kpi("Verified", `${Math.round((e.verified / e.tasks) * 100)}<small>%</small>`, `${e.verified} of ${e.tasks}`)}
         ${kpi("Tasks passed by agents", e.pass ? `${Math.round(e.pass * 100)}<small>%</small>` : "—", e.pass ? 'your best people: <span class="up">94%</span>' : "no runs yet")}
         ${kpi("Hours modelled", `${envHours(e.id).toFixed(1)}<small> h/wk</small>`, "observed hands-on work")}
       </div>
       ${anatomy(e)}
-      <section class="section"><div class="section-head"><h2>Built from these process test labs</h2><p>Each process has its own test lab. They link here and share one knowledge base.</p></div>
+      <section class="section"><div class="section-head"><h2>Built from these process simulations</h2><p>Each process has its own simulation. They link here and share one knowledge base.</p></div>
         <div class="grid g-3">${procsOf(e.id).map(procEnvCard).join("")}</div>
       </section>`,
 
     processes: (e) => `<div class="grid g-3">${procsOf(e.id).map(procEnvCard).join("")}</div>
-      <p class="hint">Analyse more processes in <a href="#/process">Process Intelligence</a> and build a test lab for each one. It links into ${e.id} automatically.</p>`,
+      <p class="hint">Analyse more processes in <a href="#/process">Process Intelligence</a> and build a simulation for each one. It links into ${e.id} automatically.</p>`,
 
     employees: (e) => { state.empCtx = procsOf(e.id).map((p) => p.id); return `<div id="emp-data">${empData(procsOf(e.id))}</div>`; },
 
@@ -1792,7 +1803,7 @@
           <div class="actions"><button class="btn btn-primary" data-act="toast" data-msg="Settings saved. ${a.env} ${nextV(D.environments.find((e) => e.id === a.env))} queued to re-test">Save settings</button></div></div>
         <div class="grid g-4" style="margin:22px 0">
           ${kpi("Tasks passed", `${Math.round(a.score * 100)}<small>%</small>`, `your best people: <span class="up">94%</span> · needs ${Math.round(PROVEN * 100)}% to go live`)}
-          ${kpi("Practice runs", fmt(a.runs), "in the test lab")}
+          ${kpi("Practice runs", fmt(a.runs), "in the simulation")}
           ${kpi("Skills", a.skills.length, esc(a.skills.slice(0, 2).join(", ")) + (a.skills.length > 2 ? "…" : ""))}
           ${kpi("Approvals", a.approvals.filter((x) => x[2]).length, "points where a person decides")}
         </div>
@@ -1808,13 +1819,13 @@
       <div class="page-head"><div>
         <span class="eyebrow">Barry RL · step 4</span>
         <h1>Settings by process</h1>
-        <p>Agents are grouped by the process they work in. Each group shares its approvals, limits and system access, and goes live together once it has passed the test lab.</p>
+        <p>Agents are grouped by the process they work in. Each group shares its approvals, limits and system access, and goes live together once it has passed the simulation.</p>
       </div></div>
       ${agTabs("releases")}
       <div class="grid g-4" style="margin-bottom:20px">
-        ${kpi("Practice runs", fmt(D.agents.reduce((a, x) => a + x.runs, 0)), "in the test lab this month")}
+        ${kpi("Practice runs", fmt(D.agents.reduce((a, x) => a + x.runs, 0)), "in the simulation this month")}
         ${kpi("Agents at work", `${liveAgents()}<small> of ${crewMembers()}</small>`, `across ${D.agents.filter(isLive).length} live processes`)}
-        ${kpi("Processes", D.agents.length, `${D.agents.filter((a) => a.score >= PROVEN).length} proven in the test lab`)}
+        ${kpi("Processes", D.agents.length, `${D.agents.filter((a) => a.score >= PROVEN).length} proven in the simulation`)}
         ${kpi("Waiting for a person", "3", "approvals right now")}
       </div>
       <div class="grid g-2">${D.agents.map(agentCard).join("")}</div>
@@ -1833,7 +1844,7 @@
       : `<span class="sb-hint">Approve the go-live plan above first</span>`;
     return `<div class="card deploy" id="deploy">
       <div class="deploy-head"><div><span class="eyebrow">Last step · Go live</span><h2>${head}</h2>
-        <p>Agents are proven when they pass ${Math.round(PROVEN * 100)}% of the test lab's tasks for their process. It goes live in your real systems with the same approvals and limits it was tested with.</p></div>${action}</div>
+        <p>Agents are proven when they pass ${Math.round(PROVEN * 100)}% of the simulation's tasks for their process. It goes live in your real systems with the same approvals and limits it was tested with.</p></div>${action}</div>
       <ul class="deploy-list">${D.agents.map((a) => `<li data-agent="${a.id}"><span class="env-cube">${icon("agent", 16)}</span><div><b>${esc(a.name)}</b><small>${relMembers(a).length} agent${relMembers(a).length === 1 ? "" : "s"}: ${relMembers(a).map((m) => esc(m.name)).join(", ")}</small></div><span class="mono score">${Math.round(a.score * 100)}%</span>
         <span class="dstate">${isLive(a) ? pill("live", "Live in your systems") : a.score >= PROVEN ? pill("ready", "Proven · ready") : pill("draft", `Keeps practising · needs ${Math.round(PROVEN * 100)}%`)}</span></li>`).join("")}</ul>
     </div>`;
@@ -1882,7 +1893,7 @@
   // once environments are built, graded once agents are trained, live once deployed.
   const CREW_STAGES = [
     { k: "drafted", label: "Drafted", from: "Process Intelligence", note: "From repeated paths in observed work" },
-    { k: "simulating", label: "Practising", from: "Test lab", note: "Practising on a safe copy of the process" },
+    { k: "simulating", label: "Practising", from: "Simulation", note: "Practising on a safe copy of the process" },
     { k: "graded", label: "Proven", from: "Agents", note: "Compared with your best people" },
     { k: "live", label: "Live", from: "Go live", note: "Working in your systems, with approvals" }];
   const AUTONOMY = { alone: ["Works alone", "Same path almost every time, nothing leaves the company"],
@@ -1909,7 +1920,7 @@
       <div class="page-head"><div>
         <span class="eyebrow">Barry RL · step 4</span>
         <h1>Your agents</h1>
-        <p>Each agent does one job for one team, learned from a path your people repeat. It practised in the test lab, and it asks a person first wherever your people use judgement.</p>
+        <p>Each agent does one job for one team, learned from a path your people repeat. It practised in the simulation, and it asks a person first wherever your people use judgement.</p>
       </div><div class="actions">${actions}</div></div>
       ${agTabs("agents")}`;
     if (!state.piGenerated) {
@@ -1960,7 +1971,7 @@
           </div>
         </section>
         <aside class="card crew-feed-card">
-          <div class="cf-head"><span class="eyebrow">Activity</span>${st >= 1 ? `<span class="cf-live"><span class="live-dot"></span>${st === 3 ? "Live" : "In the test lab"}</span>` : ""}</div>
+          <div class="cf-head"><span class="eyebrow">Activity</span>${st >= 1 ? `<span class="cf-live"><span class="live-dot"></span>${st === 3 ? "Live" : "In the simulation"}</span>` : ""}</div>
           <div class="crew-feed" id="crew-feed">${st >= 1 ? "" : `<p class="muted cf-empty">No activity yet. The crew starts working once ${esc(c.env)} is built in step 3.</p>`}</div>
         </aside>
       </div>
@@ -2006,7 +2017,7 @@
 
   function crewReport(c, st) {
     const r = c.report, per = Math.round(r.tasks / r.approvals);
-    const label = ["Estimate from observed work", "Projected from the test lab", "Test runs · week 49", "Week 49 in your systems"][st];
+    const label = ["Estimate from observed work", "Projected from the simulation", "Test runs · week 49", "Week 49 in your systems"][st];
     return `<section class="card crew-box crew-report">
       <div class="cb-head"><div><span class="eyebrow">Weekly report · ${label}</span><h3>What these agents do in a week</h3></div>
         ${st >= 2 ? (state.crewSigned === c.key ? pill("live", "Signed off") : `<button class="btn btn-sm" data-act="crew-sign" data-crew="${c.key}">Sign off</button>`) : ""}</div>
@@ -2379,7 +2390,7 @@
       <div class="step"><span class="sn">2</span><div><h4>Choose what it can see</h4>
         <select class="select" id="scope-select" aria-label="Scope">
           <option value="all" ${state.scope === "all" ? "selected" : ""}>Whole company brain · blueprint, analytics, all environments</option>
-          ${D.environments.map((e) => `<option value="${e.id}" ${state.scope === e.id ? "selected" : ""}>Test lab · ${e.id} (${e.version})</option>`).join("")}
+          ${D.environments.map((e) => `<option value="${e.id}" ${state.scope === e.id ? "selected" : ""}>Simulation · ${e.id} (${e.version})</option>`).join("")}
         </select></div></div>
       <div class="step"><span class="sn">3</span><div><h4>Connect</h4>
         <button class="btn btn-coral oneclick" data-act="oneclick" data-copy-text="${esc(by.copy || "")}">${icon("plug")} ${by.btn}</button>
@@ -2469,8 +2480,28 @@
           <td>${apps(t[0]).map(appChip).join("")}</td></tr>`).join("")}
       </tbody></table></div>
       <div class="mix-legend">${B.kinds.map((k) => `<span><i style="background:${k[2]}"></i><b>${k[1]}</b> ${esc(k[3].toLowerCase())}</span>`).join("")}</div>
+    </div>`;
+  };
 
-      <section class="card admin-people po" id="people">
+  /* ── Rollout ─────────────────────────────────────────── */
+  // Where Barry Monitor is installed: every tracked person, their Monitor version and whether it is collecting.
+  pages.rollout = () => {
+    const onLatest = D.employees.filter((e) => e.monitor[0] === MON_LATEST).length, due = D.employees.filter((e) => e.monitor[1] === "update").length, paused = D.employees.filter((e) => e.monitor[1] === "paused").length;
+    const depts = ["All", ...D.departments], sh = D.shield;
+    return `${topbar([["Home", "#/home"], ["Rollout"]])}
+    <div class="page">
+      <div class="page-head"><div>
+        <span class="eyebrow">Barry Monitor · Rollout</span>
+        <h1>Rollout</h1>
+        <p>Where Barry is installed at ${esc(D.org.name)}: every person Barry Monitor tracks, the version on their laptop and whether it is sending data.</p>
+      </div><div class="actions">${sh.devices ? `<a class="btn btn-sm po" href="#/security/install">${icon("download", 14)} Install Shield</a>` : ""}</div></div>
+      <div class="grid g-4" style="margin-bottom:20px">
+        ${kpi("Laptops reporting", `${fmt(D.org.seatsLive)}<small> / ${fmt(D.org.seats)}</small>`, `${Math.round((D.org.seatsLive / D.org.seats) * 100)}% of seats run Barry Monitor`)}
+        ${kpi("On the latest version", `${onLatest}<small> / ${D.employees.length}</small>`, `v${MON_LATEST} · in the sample below`)}
+        ${kpi("Update due", due, "installs on its own at the next restart")}
+        ${kpi("Paused", paused, "the user or IT switches it back on")}
+      </div>
+      <section class="card admin-people" id="people">
         <div class="ap-head"><span class="ap-t">${icon("people", 15)} Everyone Barry tracks</span><small>Each person is either <b>Collecting</b>, with Barry Monitor sending data, or has an <b>Issue</b> to fix: an update due or a paused laptop. Names stay pseudonymised unless an admin reveals them. No scores, no ranking.</small></div>
         <div class="toolbar">
           <div class="chips">${["All", "Collecting", "Issue"].map((x) => `<button class="chip ${(state.empStatus || "All") === x ? "on" : ""}" data-empstatus="${x}">${x}<span class="c">${x === "All" ? D.employees.length : D.employees.filter((e) => (x === "Issue" ? empIssue(e) : !empIssue(e))).length}</span></button>`).join("")}</div>
@@ -2521,7 +2552,7 @@
   const clientMRR = (c) => c.seats * ((c.products.includes("m") ? PRICE.m : 0) + (c.products.includes("s") ? PRICE.s : 0)) + (c.products.includes("r") ? (c.id === "acme" ? liveAgents() : c.agents) * PRICE.agent : 0);
   // Acme is the live demo tenant, so its row follows the dashboard state; the other clients are fixed demo rows.
   const acmeRow = (c) => ({ ...c,
-    stage: liveAgents() ? "Agents live" : state.agGenerated ? "Ready to go live" : state.envGenerated ? "Test lab" : state.piGenerated ? "Mapping processes" : state.bpGenerated ? "Blueprint ready" : `Learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`,
+    stage: liveAgents() ? "Agents live" : state.agGenerated ? "Ready to go live" : state.envGenerated ? "Simulation" : state.piGenerated ? "Mapping processes" : state.bpGenerated ? "Blueprint ready" : `Learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`,
     hours: state.bpGenerated ? N.ready() : 0, alerts: secOpen(), agents: liveAgents(), ...(window.BARRY_CREDITS ? { credits: window.BARRY_CREDITS.stats().used, cap: window.BARRY_CREDITS.stats().cap } : {}) });
   const clientRows = () => D.clients.map((c) => (c.id === "acme" ? acmeRow(c) : c));
   const sevPill = (k) => sev(k);
@@ -2547,8 +2578,8 @@
         ${kpi("Open Shield alerts", C.reduce((a, c) => a + c.alerts, 0), "across all clients")}
       </div>
       <div class="card"><table class="table partner-table"><thead><tr><th>Client</th><th>Products</th><th class="right">Seats</th><th>Where they are</th><th class="right">Could go to AI</th><th class="right">Agents at work</th><th class="right">Open alerts</th><th>Health</th><th class="right">Monthly</th><th class="right">Credits used</th><th>Next review</th></tr></thead><tbody>
-        ${C.map((c) => `<tr${c.id === "acme" ? ' data-href="#/home" tabindex="0" class="clickable"' : ""}>
-          <td><div class="person"><span class="avatar">${esc(c.initials)}</span><span><b>${esc(c.name)}</b>${c.id === "acme" ? "<small>Open dashboard</small>" : ""}</span></div></td>
+        ${C.map((c) => `<tr data-wa="switch" data-ws="${c.id}" data-hash="#/home" tabindex="0" class="clickable" title="Open ${esc(c.name)}">
+          <td><div class="person"><span class="avatar">${esc(c.initials)}</span><span><b>${esc(c.name)}</b><small>Open workspace</small></span></div></td>
           <td><span class="ptags">${prod(c)}</span></td>
           <td class="right num">${fmt(c.seats)}</td>
           <td class="muted">${esc(c.stage)}</td>
@@ -2560,7 +2591,7 @@
           <td class="right num">${c.cap ? `${fmt(c.credits)} <small class="muted">/ ${fmt(c.cap)} cap</small>` : '<span class="muted">none</span>'}</td>
           <td class="muted">${c.trial ? `<span class="trial-acts">${esc(c.qbr)}<button class="btn btn-sm" data-act="toast" data-msg="Shield findings for ${esc(c.name)} opened as a PDF with your logo (demo)">Findings</button><button class="btn btn-sm btn-primary" data-act="toast" data-msg="${esc(c.name)} moved to Barry Shield at €${D.pricing.shield} a seat from today (demo)">Make paid</button></span>` : esc(c.qbr)}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="muted bl-note">Barry Shield never uses credits, and neither does collecting data. Credits pay for the work Barry's AI does: Blueprint and process updates, test labs, agents and questions from AI tools. Each client has its own cap, and usage is billed to that client.</p>
+      <p class="muted bl-note">Barry Shield never uses credits, and neither does collecting data. Credits pay for the work Barry's AI does: Blueprint and process updates, simulations, agents and questions from AI tools. Each client has its own cap, and usage is billed to that client.</p>
 
       <div class="grid g-2" style="margin-top:24px;align-items:start">
         <section class="card">
@@ -2573,7 +2604,7 @@
             <li><b>Pick products</b><span>Shield on its own, Monitor, or both. RL can be added later</span></li>
             <li><b>Push the package</b><span>One silent install from your RMM to every laptop</span></li>
             <li><b>Invite the client</b><span>Their admin and data protection officer get their own logins, with your logo</span></li></ol>
-          <div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary btn-sm" data-act="toast" data-msg="New client created (demo)">${icon("plus", 14)} Add client</button><button class="btn btn-sm" data-act="toast" data-msg="23 organisations found in NinjaOne. Pick which to add (demo)">${icon("download", 14)} Import from your RMM</button></div>
+          <div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary btn-sm" data-onboard>${icon("plus", 14)} Add client</button><button class="btn btn-sm" data-act="toast" data-msg="23 organisations found in NinjaOne. Pick which to add (demo)">${icon("download", 14)} Import from your RMM</button></div>
         </section>
       </div>
 
@@ -2629,14 +2660,29 @@
     </div>`;
 
   /* ── Router ─────────────────────────────────────────── */
-  const TITLES = { home: "Home", blueprint: "Blueprint", process: "Process Intelligence", environments: "Test lab", agents: "Agents", forecast: "Forecast", knowledge: "Knowledge Base", feed: "Live activity", teams: "Teams", security: "Barry Shield", partner: "Clients", privacy: "Privacy", billing: "Plan and billing" };
+  const TITLES = { home: "Home", blueprint: "Blueprint", process: "Process Intelligence", environments: "Simulation", agents: "Agents", forecast: "Forecast", knowledge: "Knowledge Base", feed: "Live activity", teams: "Teams", rollout: "Rollout", security: "Barry Shield", partner: "Clients", privacy: "Privacy", billing: "Plan and billing" };
   const ALIASES = { crew: "agents", employees: "teams", report: "home" };
   function route() {
     const parts = (location.hash.replace(/^#\/?/, "") || "home").split("/");
     if (ALIASES[parts[0]]) parts[0] = ALIASES[parts[0]];
-    if (isClient() && (parts[0] === "partner" || parts[0] === "billing" || parts[0] === "feed")) parts[0] = "home";
+    if (isClient() && (parts[0] === "partner" || parts[0] === "billing" || parts[0] === "feed" || parts[0] === "rollout")) parts[0] = "home";
     if (isClient() && parts[0] === "security" && parts[1] === "install") parts[1] = "overview";
+    const W = window.BARRY_WS;
+    // "All clients" (partner only) shows the pages that work across clients; everything else opens the portfolio.
+    if (W && W.isAll() && !isClient() && !/^(partner|people|reports|settings|billing|privacy)$/.test(parts[0])) parts[0] = "partner";
+    // A Shield-only client has no Monitor home, so it lands on its alerts.
+    if (W && parts[0] === "home" && !W.has("m") && W.has("s")) { parts[0] = "security"; parts.length = 1; }
     const page = pages[parts[0]] ? parts[0] : "home";
+    document.body.classList.toggle("on-home", page === "home");
+    if (page !== "home") document.body.classList.remove("hm-chat", "hm-landing", "hm-leaving");
+    const need = W && { blueprint: "m", process: "m", teams: "m", rollout: "m", knowledge: "m", feed: "m", environments: "r", agents: "r", forecast: "r", security: "s" }[page];
+    if (need && !W.has(need)) {
+      stopFeed(); stopCrew(); stopWaves(); closeConnect(); closeMenu(); renderSidebar();
+      $("#main").innerHTML = W.notInPlan(page, need); setActiveNav("#/" + page);
+      document.title = `${TITLES[page] || "Barry"} · Barry`; window.scrollTo(0, 0);
+      window.BARRY_APP.page = page; window.dispatchEvent(new CustomEvent("barry:route", { detail: { page, parts } }));
+      return;
+    }
     const step = stepOf(page), locked = step > 0 && !unlocked(step);
     stopFeed();
     stopCrew();
@@ -2648,9 +2694,9 @@
     renderSidebar();
     $("#main").innerHTML = locked ? lockedView(step) : pages[page](parts[1], parts[2]);
     if (step >= 0) { const pg = $("#main .page"); if (pg) pg.insertAdjacentHTML("afterbegin", stepBar(step)); }
-    if (isClient()) { // client view: internal test lab IDs read as plain words
+    if (isClient()) { // client view: internal simulation IDs read as plain words
       const w = document.createTreeWalker($("#main"), NodeFilter.SHOW_TEXT); let n;
-      while ((n = w.nextNode())) if (/\b(proc|acme)-[a-z0-9-]+/.test(n.nodeValue)) n.nodeValue = /^\s*(proc|acme)-[a-z0-9-]+\s*$/.test(n.nodeValue) ? "Test lab" : n.nodeValue.replace(/\bproc-[a-z0-9-]+/g, "its test lab").replace(/\bacme-[a-z0-9-]+/g, "the team test lab");
+      while ((n = w.nextNode())) if (/\b(proc|acme)-[a-z0-9-]+/.test(n.nodeValue)) n.nodeValue = /^\s*(proc|acme)-[a-z0-9-]+\s*$/.test(n.nodeValue) ? "Simulation" : n.nodeValue.replace(/\bproc-[a-z0-9-]+/g, "its simulation").replace(/\bacme-[a-z0-9-]+/g, "the team simulation");
     }
     setActiveNav(step >= 0 ? STEPS[step].href : page === "security" && parts[1] === "install" ? "#/security/install" : "#/" + page);
     document.title = `${TITLES[page] || "Barry"} · Barry`;
@@ -2661,7 +2707,82 @@
     if (state.reveal) { state.reveal = false; revealPage(); }
     if (page === "environments" && parts[2] === "files") showFile("env.py");
     if (page === "security" && parts[2]) { const f = document.getElementById("f-" + parts[2]); if (f) setTimeout(() => f.scrollIntoView({ block: "start", behavior: "smooth" }), 60); }
+    window.BARRY_APP.page = page;
+    window.dispatchEvent(new CustomEvent("barry:route", { detail: { page, parts } }));
   }
+  // Home's question box hands the question to Barry Ember.
+  // Click the orb or the box and it opens up: a taller box with suggestions. Click away with nothing typed and it closes.
+  const hmBox = () => $("#hm-box");
+  const hmOpen = () => { const b = hmBox(); if (!b || b.classList.contains("open")) return; b.classList.add("open"); const o = b.querySelector(".barry-orb"); if (o) o.dataset.orbState = "thinking"; };
+  const hmClose = () => { const b = hmBox(), i = $("#hm-in"); if (!b || (i && i.value.trim())) return; b.classList.remove("open"); const o = b.querySelector(".barry-orb"); if (o) o.dataset.orbState = "live"; };
+  const hmSend = (text) => { const i = $("#hm-in"), q = String(text != null ? text : (i && i.value) || "").trim(); if (!q) return; if (i) { i.value = ""; i.style.height = ""; } hmChatOpen(q); };
+
+  /* Home only: sending turns the page into a full-screen chat. The question box glides down and
+     becomes the chat's own box; the page fades out behind it. Closing the chat brings Home back. */
+  const EASE = "cubic-bezier(.22, 1, .36, 1)";
+  const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function hmChatOpen(q) {
+    const E = window.BARRY_EMBER, box = $("#hm-ask"); if (!E) return;
+    const from = box && box.getBoundingClientRect();
+    const b = hmBox(); if (b) b.classList.remove("open");
+    if (E.fresh) E.fresh();
+    document.body.classList.add("hm-chat");
+    if (calm() || !from) { E.ask(q); if ($("#ember-panel").hidden) document.body.classList.remove("hm-chat"); else { const f = $("#ep-in"); if (f) f.focus(); } return; }
+    document.body.classList.add("hm-landing");
+    E.ask(q);
+    if ($("#ember-panel").hidden) { document.body.classList.remove("hm-chat", "hm-landing"); return; }
+    const form = $("#ep-form"), to = form && form.getBoundingClientRect(); if (!to) { document.body.classList.remove("hm-landing"); return; }
+    const ghost = document.createElement("div");
+    ghost.className = "hm-ghost";
+    ghost.innerHTML = `<span class="hm-ghost-orb">${HOME_ORB("barry", 30)}</span><span class="hm-ghost-q">${esc(q)}</span><span class="hm-ghost-send">${icon("arrow", 16)}</span>`;
+    Object.assign(ghost.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+    document.body.appendChild(ghost);
+    const r = getComputedStyle(form).borderRadius;
+    const a = ghost.animate([
+      { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px", borderRadius: "30px" },
+      { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", borderRadius: r }
+    ], { duration: 720, easing: EASE, fill: "forwards" });
+    ghost.querySelector(".hm-ghost-q").animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }], { duration: 260, easing: "ease-out", fill: "forwards" });
+    let landed = false;
+    const land = () => {
+      if (landed) return; landed = true;
+      document.body.classList.remove("hm-landing");
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).onfinish = () => ghost.remove();
+      setTimeout(() => ghost.remove(), 400);
+      const f = $("#ep-in"); if (f) f.focus({ preventScroll: true });
+    };
+    a.onfinish = land; setTimeout(land, 900); // the safety net: always land, even if the animation is held up
+  }
+  function hmChatClose() {
+    const E = window.BARRY_EMBER, panel = $("#ember-panel");
+    const done = () => { document.body.classList.remove("hm-chat", "hm-leaving"); if (E) E.close(); };
+    if (calm() || !panel) return done();
+    document.body.classList.add("hm-leaving");
+    setTimeout(done, 340);
+  }
+  // On Home, the suggestion buttons and the chat's close button use the full-screen chat.
+  window.addEventListener("click", (ev) => {
+    const sug = ev.target.closest && ev.target.closest(".hm-sug[data-ember-ask]");
+    if (sug && document.body.classList.contains("on-home")) { ev.preventDefault(); ev.stopImmediatePropagation(); hmSend(sug.dataset.emberAsk); return; }
+    const x = ev.target.closest && ev.target.closest('#ember-panel [data-ep="close"]');
+    if (x && document.body.classList.contains("hm-chat")) { ev.preventDefault(); ev.stopImmediatePropagation(); hmChatClose(); }
+  }, true);
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && document.body.classList.contains("hm-chat") && !ev.target.closest(".ep-title")) hmChatClose(); });
+  document.addEventListener("submit", (ev) => { if (ev.target.id !== "hm-ask") return; ev.preventDefault(); hmSend(); });
+  document.addEventListener("pointerdown", (ev) => {
+    const b = hmBox(); if (!b) return;
+    if (b.contains(ev.target)) { if (!ev.target.closest(".hm-sug, .hm-send")) { hmOpen(); if (!ev.target.closest("textarea")) setTimeout(() => { const i = $("#hm-in"); if (i) i.focus(); }, 0); } }
+    else hmClose();
+  });
+  document.addEventListener("focusin", (ev) => { if (ev.target.id === "hm-in") hmOpen(); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.id !== "hm-in") return;
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); hmSend(); }
+    if (ev.key === "Escape") { ev.target.value = ""; ev.target.blur(); hmClose(); }
+  });
+  document.addEventListener("input", (ev) => { if (ev.target.id === "hm-in") { const t = ev.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; } });
+  // Read-only view of the dashboard for the Ember chat bar (ember-chat.js).
+  window.BARRY_APP = { page: "home", state, isClient, liveAgents, secOpen, toast: (m) => toast(m), stepDone: (i) => !!state.done[i] };
 
   /* ── Events (delegated) ─────────────────────────────── */
   document.addEventListener("click", (ev) => {
@@ -2719,7 +2840,10 @@
         break;
       }
       case "crew-sign": state.crewSigned = el.dataset.crew; el.outerHTML = pill("live", "Signed off"); toast("Weekly report signed off"); break;
-      case "view": setView(el.dataset.v); route(); break;
+      case "view":
+        // Client view shows one client, so leaving "All clients" opens the home workspace.
+        if (el.dataset.v === "client" && window.BARRY_WS && window.BARRY_WS.isAll()) { setView("client"); window.BARRY_WS.switchTo("acme", "#/home"); break; }
+        setView(el.dataset.v); route(); break;
       case "goto-deploy": {
         const go = () => { const d = $("#deploy"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); };
         if (location.hash !== "#/agents") { location.hash = "#/agents"; setTimeout(go, 120); } else go();
@@ -2757,7 +2881,7 @@
       secRerender(); const sel = $(`select[data-tool="${t.id}"]`); if (sel) sel.focus(); return;
     }
     if (ev.target.id === "scope-select") { state.scope = ev.target.value; $("#connect-body").innerHTML = connectSteps(); $("#scope-select").focus(); }
-    if (ev.target.id === "names-toggle") { state.showNames = ev.target.checked; toast(state.showNames ? `Names revealed after approval by Acme's data protection officer. Logged for ${D.partnerUser.name}, ${now()}` : "Names hidden again");
+    if (ev.target.id === "names-toggle") { state.showNames = ev.target.checked; toast(state.showNames ? `Names revealed after approval by ${esc(D.org.name)}'s data protection officer. Logged for ${D.partnerUser.name}, ${now()}` : "Names hidden again");
       if ($("#emp-table")) $("#emp-table").innerHTML = empTable();
       if ($("#emp-data")) $("#emp-data").innerHTML = empData(empCtxProcs());
       if ($("#sec-body")) secRerender();
@@ -2785,7 +2909,7 @@
   document.addEventListener("focusout", hideTip);
 
   // Add-on pages (billing.js) register themselves here before the first render.
-  (window.BARRY_EXT || []).forEach((fn) => fn({ pages, TITLES, topbar, toast, route, liveAgents, isClient }));
+  (window.BARRY_EXT || []).forEach((fn) => fn({ pages, TITLES, topbar, toast, route, liveAgents, isClient, pill, kpi, appChip, state, namesToggle }));
   renderSidebar();
   window.addEventListener("hashchange", route);
   route();

@@ -40,7 +40,7 @@
       from: ["Pseudonymised people and roles (Workday, Okta)", "AI agents trained in RL environments", "Active hours per person per week"],
       stat: ["412", "people · 6 agents"], m: ["People in the healthy 30–40 h band", "58%", 58],
       kv: [["412", "people observed"], ["6", "AI agents drafted"], ["58%", "healthy load"], ["15%", "over 40 h a week"]],
-      ex: [["Customer Service", "128 people · 31.2 h/wk"], ["Finance operations", "64 people · 36.8 h/wk"], ["Refund agent", "AI · 85% success in shadow runs"], ["Invoice agent", "AI · 86% success in shadow runs"]] },
+      ex: [["Customer Service", "128 people · 30.4 h/wk"], ["Finance operations", "64 people · 34.5 h/wk"], ["Refund agent", "AI · 85% success in shadow runs"], ["Invoice agent", "AI · 86% success in shadow runs"]] },
     { k: "skill", n: "Skill", d: "A specific capability an agent calls on to get a task done, like reading an invoice or updating a ticket.",
       from: ["Activities classified into five kinds of work", "App actions: read, write, search", "MCP tools and APIs"],
       stat: ["212", "skills"], m: ["Hours that are AI-ready", "34%", 34],
@@ -99,11 +99,11 @@
       bench: "No credible cross-industry figure. Compare with your own baseline and with peers on the same software.", why: "Agents and rules work best on standard paths. Variation is cost." },
     { k: "capacity", e: "agent", n: "Capacity balance", v: 58, b: 54, t: 70, u: "%", up: 1, z: 1.5,
       def: "Share of people whose active hours fall in the healthy band, 30 to 40 hours a week by default.",
-      f: "people with 30–40 active h/wk ÷ people observed", data: "Active hours per pseudonymised person, groups of 5 or more",
+      f: "people with 30–40 active h/wk ÷ people observed", data: "Active hours per pseudonymised person, shown for teams of 10 or more",
       bench: "Workforce-analytics tools flag people more than 30% above or below a goal; 69–75% of people show healthy patterns (ActivTrak). Bands can be set per role.", why: "Shows where hours handed to AI can be redeployed, and where people are overloaded." },
     { k: "ready", e: "skill", n: "AI-ready hours", v: 34, b: 33, t: 40, u: "%", up: 1, z: 0.5,
       def: "Share of observed hours spent on skills an agent can run today, with a person signing off or less.",
-      f: "hours on skills rated agent-ready ÷ all observed hours", data: "Skills by kind of work, test lab and dry-run success",
+      f: "hours on skills rated agent-ready ÷ all observed hours", data: "Skills by kind of work, simulation and dry-run success",
       bench: "McKinsey puts technical potential at 57% of US work hours (2025), but the best agents finish about 30% of realistic office tasks (TheAgentCompany, 2024). Ready today is far below potential.", why: "The ceiling for what AI can take on now, in hours and euros." },
     { k: "rework", e: "result", n: "Rework rate", v: 14, b: 16, t: 8, u: "%", up: 0, z: 0.8,
       def: "Share of results reopened, reversed or corrected within 14 days. The inverse is first-time-right.",
@@ -139,7 +139,8 @@
   /* ── Work and capacity ──────────────────────────────── */
   const ACTIVE_H = D.blueprint.observed; // h/wk across the seats observed
   const PER = ACTIVE_H / D.org.seatsLive;
-  const CATS = [
+  const BI = D.blueprint.bi;
+  const CATS = BI ? [...new Set(BI.apps.map((a) => a[2]))].map((n, i) => { const apps = BI.apps.filter((a) => a[2] === n && a[1] > 0).map((a) => [a[0], +((a[1] / ACTIVE_H) * 100).toFixed(1)]); return { n, apps, pct: apps.reduce((x, a) => x + a[1], 0), c: A[i] }; }) : [
     ["Email & messaging", [["Outlook", 15.5], ["Slack", 6.0], ["Teams chat", 2.5]]],
     ["Core business systems", [["Zendesk", 9.0], ["SAP S/4HANA", 6.0], ["Workday", 2.5]]],
     ["Productivity & documents", [["Excel", 8.0], ["Word", 3.0], ["Google Drive", 2.0], ["PowerPoint", 1.5], ["Notion", 1.5]]],
@@ -151,6 +152,7 @@
   ].map(([n, apps], i) => ({ n, apps, pct: apps.reduce((a, x) => a + x[1], 0), c: A[i] }));
   const BANDS = [["Under 30 h", "var(--acc-300)"], ["30–40 h", "var(--acc-700)"], ["Over 40 h", "var(--ink-400)"]];
   const CAP = [["Customer Service", 128, [38, 66, 24]], ["Finance", 64, [12, 39, 13]], ["Sales", 82, [23, 45, 14]], ["Operations", 58, [12, 37, 9]], ["HR", 36, [7, 26, 3]], ["Engineering", 44, [8, 26, 10]]];
+  const bandPct = (i) => { const tot = CAP.reduce((a, t) => a + t[1], 0); return Math.round((CAP.reduce((a, t) => a + t[2][i], 0) / tot) * 100); };
   const HIST = [[15, 6], [20, 14], [25, 31], [27.5, 60], [30, 49], [32.5, 58], [35, 71], [37.5, 64], [40, 46], [42.5, 33], [45, 22], [50, 6]];
   const KINDS = D.blueprint.kinds;
 
@@ -207,7 +209,7 @@
   function stack100(rows) { // rows: [label, total, [under, healthy, over]]
     const rh = 28, w = 640, L = 150, h = rows.length * rh + 4;
     return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Capacity bands by team">${rows.map((r, i) => { const y = i * rh + 4, tot = r[2].reduce((a, b) => a + b, 0); let x = L; return `
-      <text class="lbl" x="0" y="${y + 14}">${esc(r[0])}</text>${r[2].map((v, j) => { const bw = (v / tot) * (w - L - 50), s = `<rect x="${x}" y="${y + 3}" width="${Math.max(0, bw - 1)}" height="16" style="fill:${BANDS[j][1]}"><title>${BANDS[j][0]}: ${v} people</title></rect>${bw > 34 ? `<text x="${x + 6}" y="${y + 15}" style="fill:${j === 1 ? "#fff" : "var(--ink-900)"}">${Math.round((v / tot) * 100)}%</text>` : ""}`; x += bw; return s; }).join("")}
+      <text class="lbl" x="0" y="${y + 14}">${esc(r[0])}</text>${r[2].map((v, j) => { const bw = (v / tot) * (w - L - 50), s = `<rect x="${x}" y="${y + 3}" width="${Math.max(0, bw - 1)}" height="16" style="fill:${BANDS[j][1]}"><title>${BANDS[j][0]}: ${v < 10 ? "under 10" : v} people</title></rect>${bw > 34 && v >= 10 ? `<text x="${x + 6}" y="${y + 15}" style="fill:${j === 1 ? "#fff" : "var(--ink-900)"}">${Math.round((v / tot) * 100)}%</text>` : ""}`; x += bw; return s; }).join("")}
       <text x="${w}" y="${y + 15}" text-anchor="end" style="fill:var(--ink-800)">${r[1]}</text>`; }).join("")}</svg>`;
   }
   function heat() {
@@ -306,7 +308,7 @@
       <div class="bpx-row bpx-2e">
         <div class="card ch"><div class="ch-head"><h3>Where the hours go</h3><span class="sub">app categories, all seats</span><span class="r">${fmt(ACTIVE_H)} h/wk</span></div>${hbars(cat.map((c) => [c[0], c[1], "var(--acc-700)", `${fmt(c[1])} h · ${fmt((c[1] / ACTIVE_H) * 100)}%`]), { label: "Hours by app category", L: 180, VR: 120 })}</div>
         <div class="card ch" hidden><div class="ch-head"><h3>People by active hours a week</h3><span class="r">${D.org.seatsLive} people</span></div>
-          <div class="ch-legend">${BANDS.map((b, i) => `<span><i class="o" style="background:${b[1]}"></i>${b[0]} · ${[27, 58, 15][i]}%</span>`).join("")}</div>${histogram()}</div>
+          <div class="ch-legend">${BANDS.map((b, i) => `<span><i class="o" style="background:${b[1]}"></i>${b[0]} · ${bandPct(i)}%</span>`).join("")}</div>${histogram()}</div>
       </div>`;
   };
 
@@ -326,7 +328,7 @@
     <section class="section">
       <div class="section-head"><h2>One objective, traced through the graph</h2><p>Cut cost per ticket by 20%</p></div>
       <div class="card"><table class="table"><thead><tr><th style="width:150px">Entity</th><th>Instance</th><th>Evidence</th></tr></thead><tbody>
-        ${[["Objective", "Cut cost per ticket from €6.10 to €4.90", "Board target for Q1 · 9,400 tickets a month in Zendesk"],
+        ${[["Objective", "Cut cost per ticket from €6.10 to €4.90", "Board target for Q1 · about 79,400 ticket updates a month in Zendesk"],
            ["Intent", "Resolve refunds under €250 within 4 hours", "trigger: tag refund · done: refund posted and reply sent"],
            ["Context", "Order state in SAP, customer history in Zendesk and Outlook", "3 systems, 4.2 app switches per ticket"],
            ["Orchestrator", "Check order → check policy → refund → reply", "62% on the happy path · 3 variants · 1 loop"],
@@ -356,7 +358,7 @@
     <div class="bpx-row bpx-2e">
       <div class="card ch" hidden><div class="ch-head"><h3>Capacity by team</h3><span class="sub">people by active hours a week</span><span class="r">people</span></div>
         <div class="ch-legend">${BANDS.map((b) => `<span><i style="background:${b[1]}"></i>${b[0]}</span>`).join("")}</div>${stack100(CAP)}
-        <p class="ch-note">Customer Service has the most people over 40 hours and the most AI-ready hours: the first place where handing work to AI relieves overload. Teams under 5 people are grouped to protect privacy.</p></div>
+        <p class="ch-note">Customer Service has the most people over 40 hours and the most AI-ready hours: the first place where handing work to AI relieves overload. Teams under 10 people are grouped, and any group under 10 shows as "under 10", to protect privacy.</p></div>
       <div class="card ch"><div class="ch-head"><h3>What the org chart doesn't show</h3></div>
         <ul class="sg-list">${D.blueprint.hidden.map((h) => `<li><span><b style="font-weight:500;color:var(--ink-900);margin-right:8px">${esc(h[0])}</b>${esc(h[1])}</span><span>${esc(h[2])}</span></li>`).join("")}</ul></div>
     </div>`;
@@ -404,6 +406,189 @@
       <div class="card ch"><ul class="sg-list">${SOURCES.map((s) => `<li><span>${esc(s[0])}</span><span><a href="${s[1]}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(new URL(s[1]).hostname.replace("www.", ""))}</a></span></li>`).join("")}</ul></div>
     </section>`;
 
+  /* ── Business intelligence views ────────────────────── */
+  const SRC = { M: ["Monitor", "Measured by Barry Monitor on the laptops"], C: ["Connector", "Needs a system connected, such as HR, finance or ticketing"], S: ["Shield", "Measured by Barry Shield"] };
+  const src = (k) => k.split("+").map((x) => `<span class="bi-src s-${x}" title="${SRC[x][1]}">${SRC[x][0]}</span>`).join("");
+  // tile: label, value, sub line, sources, benchmark [text, url]
+  const bt = (l, v, sub, s, bench) => `<div class="card bi-t"><div class="bi-th"><span>${l}</span></div><div class="bi-v">${v}</div><div class="bi-s">${sub}</div>${bench ? `<div class="bi-b">${bench[1] ? `<a href="${bench[1]}" target="_blank" rel="noopener">${esc(bench[0])}</a>` : esc(bench[0])}</div>` : ""}<div class="bi-f">${src(s)}</div></div>`;
+  const eur = (v) => (v >= 1e6 ? `€${fmt(v / 1e6, 2)}M` : v >= 1e4 ? `€${fmt(v / 1000)}k` : `€${fmt(v, v < 100 ? 2 : 0)}`);
+  const perYear = (h) => h * D.blueprint.hourCost * D.blueprint.weeks;
+  const wavg = (rows, k, w) => rows.reduce((a, r) => a + r[k] * r[w], 0) / rows.reduce((a, r) => a + r[w], 0);
+  const none = () => `<div class="card locked"><span class="eyebrow">Blueprint</span><h1>Builds after 30 days</h1><p>${esc(D.org.name)} needs a full month of observation and its HR, ticketing and finance systems connected before these views fill in.</p></div>`;
+  const T = () => BI.teams.map((t) => ({ n: t[0], ppl: t[1], h: t[2], bands: t[3], sw: t[4], focus: t[5], meet: t[6], after: t[7], ready: t[8], rework: t[9], conform: t[10], know: t[11], attr: t[12], ai: t[13] }));
+  const licences = () => BI.apps.filter((a) => a[3]).map((a) => ({ n: a[0], seats: a[3], act: a[4], price: a[5], spend: a[3] * a[5] * 12, idle: (a[3] - a[4]) * a[5] * 12, use: Math.round((a[4] / a[3]) * 100) }));
+  const flows = () => (D.processes || []).filter((p) => BI.flow[p.id]).map((p) => { const f = BI.flow[p.id]; return { id: p.id, n: p.name, team: p.team, vol: f[0], h: f[1], cycle: f[2], fe: f[3], rw: f[4], ho: f[5], ex: f[6], cpu: f[7], unit: f[8] }; });
+  const BENCH = {
+    focus: ["ActivTrak 2025: focus efficiency fell from 65% to 62%", "https://www.activtrak.com/news/press-release-sotw-2025/"],
+    switch: ["HBR 2022: about 1,200 app toggles a day, about 9% of work time", "https://hbr.org/2022/08/how-much-time-and-energy-do-we-waste-toggling-between-applications"],
+    comm: ["Microsoft Work Trend Index 2023: 57% of time in Microsoft 365 goes to communicating", "https://www.microsoft.com/en-us/worklab/work-trend-index/will-ai-fix-work"],
+    meet: ["Microsoft Work Trend Index 2025: people are interrupted every 2 minutes", "https://www.microsoft.com/en-us/worklab/work-trend-index/breaking-down-infinite-workday"],
+    licence: ["Zylo 2025: 53% of SaaS licences go unused or under-used", "https://zylo.com/news/2025-saas-management-index"],
+    apps: ["Okta 2025: companies under 2,000 people use 71 apps on average", "https://www.okta.com/en-gb/newsroom/articles/businesses-at-work-2025/"],
+    labour: ["Eurostat 2024: average hourly labour cost €33.5 in the EU", "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20250328-1"],
+    ap: ["Ardent Partners 2024: invoice cycle 10.1 days on average, 3.4 for the best", "https://tradeshift.com/solutions/ap-automation-software/reports/ardent-report-kpis/"],
+    exc: ["Ardent Partners 2025: invoice exception rate 14% on average, 9% for the best", "https://www.tungstenautomation.com/learn/blog/ai-in-accounts-payable-metrics-that-matter"],
+    flow: ["Scrum.org 2024: flow efficiency is often 15–25%", "https://www.scrum.org/resources/blog/flow-efficiency-hidden-metric-exposing-your-product-bottlenecks"],
+    turnover: ["Gallup 2019: replacing someone costs 0.5 to 2 times their salary", "https://www.gallup.com/workplace/247391/fixable-problem-costs-businesses-trillion.aspx"],
+    cap: ["ActivTrak 2025: about 70% of people show healthy work patterns", "https://www.activtrak.com/news/press-release-sotw-2025/"],
+    tech: ["McKinsey 2025: technology could automate 57% of US work hours", "https://www.mckinsey.com/mgi/our-research/agents-robots-and-us-skill-partnerships-in-the-age-of-ai"],
+    agents: ["TheAgentCompany 2024: the best agents finish about 30% of realistic office tasks", "https://arxiv.org/abs/2412.14161"],
+    adopt: ["Microsoft Work Trend Index 2024: 75% of knowledge workers use AI, 78% of them bring their own", "https://news.microsoft.com/source/2024/05/08/microsoft-and-linkedin-release-the-2024-work-trend-index-on-the-state-of-ai-at-work/"],
+    shadow: ["Cyberhaven 2024: 73.8% of workplace ChatGPT accounts are personal", "https://www.prnewswire.com/news-releases/cyberhaven-report-surge-in-shadow-ai-accounts-poses-fresh-risks-to-corporate-data-302151221.html"],
+    roi: ["Gartner 2025: over 40% of agentic AI projects will be cancelled by 2027", "https://www.gartner.com/en/newsroom/press-releases/2025-06-25-gartner-predicts-over-40-percent-of-agentic-ai-projects-will-be-canceled-by-end-of-2027"]
+  };
+  const unapprovedShare = () => { const w = D.security.weeks[D.security.weeks.length - 1]; return (w[3] / (w[1] + w[2] + w[3])) * 100; };
+  const ssoShare = () => (D.security.rules.find((r) => r.id === "p3") || { ok: 0 }).ok;
+
+  // Board summary: one row of numbers a leadership team asks for first, plus three things to act on.
+  function summary() {
+    if (!BI) return "";
+    const ts = T(), cap = Math.round((ts.reduce((a, t) => a + t.bands[1], 0) / ts.reduce((a, t) => a + t.ppl, 0)) * 100);
+    const ai = BI.ai, worst = ts.slice().sort((a, b) => b.bands[2] * b.ready - a.bands[2] * a.ready)[0], lic = licences(), idle = lic.reduce((a, l) => a + l.idle, 0);
+    const fl = flows().sort((a, b) => b.ex * b.h - a.ex * a.h)[0];
+    return `<div class="bi-sum">
+        ${bt("Hours observed", `${fmt(ACTIVE_H)}<small> h/wk</small>`, `${D.org.seatsLive} of ${D.org.seats} laptops · ${DAYS} days`, "M")}
+        ${bt("Cost of work", eur(perYear(ACTIVE_H)), `a year at €${D.blueprint.hourCost} an hour`, "M+C")}
+        ${bt("AI-ready today", `${fmt(ai.ready)}<small> h/wk</small>`, `${Math.round((ai.ready / ACTIVE_H) * 100)}% of hours · ${eur(perYear(ai.ready))} a year`, "M")}
+        ${bt("Realistic in year 1", eur(perYear(ai.realistic)), `${fmt(ai.realistic)} h/wk after testing and ramp-up`, "M")}
+        ${bt("Capacity balance", `${cap}%`, "of people in the 30–40 h band", "M")}
+        ${bt("Data confidence", "87%", `${BI.processCoverage}% of hours mapped to a process`, "M+C")}
+      </div>
+      <div class="card bi-act"><span class="eyebrow">Three things to act on</span><ol>
+        <li><b>${esc(worst.n)} is stretched.</b> ${Math.round((worst.bands[2] / worst.ppl) * 100)}% of the team works over 40 hours, and ${fmt(worst.ready)} of its hours a week are AI-ready. Start there. <a class="link" href="#/blueprint/capacity">Capacity</a></li>
+        <li><b>${esc(fl.n)} breaks most often.</b> ${fl.ex}% of cases leave the happy path, costing €${fmt(fl.cpu, 2)} per ${esc(fl.unit)}. Fix the exceptions before handing it to an agent. <a class="link" href="#/blueprint/flow">How work flows</a></li>
+        <li><b>${eur(idle)} a year goes on idle licences.</b> ${lic.filter((l) => l.use < 60).map((l) => l.n).join(", ")} are mostly unused. <a class="link" href="#/blueprint/tools">Tools and cost</a></li>
+      </ol></div>`;
+  }
+
+  function flowTab() {
+    if (!BI) return none();
+    const fs = flows(), byVol = (k) => wavg(fs, k, "h");
+    const mapped = fs.reduce((a, f) => a + f.h, 0);
+    return `<div class="bi-sum">
+        ${bt("Process coverage", `${BI.processCoverage}%`, `${fmt(mapped)} of ${fmt(ACTIVE_H)} h/wk traced to a mapped process`, "M+C")}
+        ${bt("Flow efficiency", `${Math.round(byVol("fe"))}%`, "time a case is worked on ÷ time it is open", "M+C", BENCH.flow)}
+        ${bt("Rework", `${Math.round(byVol("rw"))}%`, "results redone within 14 days, in mapped processes", "C")}
+        ${bt("Exceptions", `${Math.round(byVol("ex"))}%`, "cases off the happy path, in mapped processes", "M+C", BENCH.exc)}
+      </div>
+      <div class="card tbl-scroll"><table class="table bi-table"><thead><tr><th>Process</th><th>Team</th><th class="right">Volume a week</th><th class="right">Hours a week</th><th>Cycle time</th><th class="right">Flow efficiency</th><th class="right">Rework</th><th class="right">Hand-offs</th><th class="right">Exceptions</th><th class="right">Cost per unit</th></tr></thead><tbody>
+        ${fs.sort((a, b) => b.h - a.h).map((f) => `<tr><td><a class="cell-link" href="#/process/${f.id}"><b>${esc(f.n)}</b></a></td><td class="muted">${esc(f.team)}</td><td class="right num">${fmt(f.vol)}</td><td class="right num">${fmt(f.h)} h</td><td class="muted">${esc(f.cycle)}</td>
+          <td class="right"><span class="bi-meter"><i style="width:${f.fe}%"></i></span><span class="num">${f.fe}%</span></td><td class="right num${f.rw >= 14 ? " bi-bad" : ""}">${f.rw}%</td><td class="right num">${fmt(f.ho, 1)}</td><td class="right num${f.ex >= 25 ? " bi-bad" : ""}">${f.ex}%</td><td class="right num">€${fmt(f.cpu, 2)}<small class="muted"> /${esc(f.unit)}</small></td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="ch-note">Volume and cycle time come from Zendesk, SAP and Salesforce, joined to Barry Monitor events by case id (${BI.coverage.caseJoin}% of cases joined). Cost per unit is the process's hours × €${D.blueprint.hourCost} ÷ units. Processes worked by fewer than 10 people show totals only. Invoice benchmark: <a class="link" href="${BENCH.ap[1]}" target="_blank" rel="noopener">${esc(BENCH.ap[0])}</a>.</p>`;
+  }
+
+  function focusTab() {
+    if (!BI) return none();
+    const ts = T(), sw = wavg(ts, "sw", "h"), fo = wavg(ts, "focus", "h"), after = wavg(ts, "after", "h"), meetH = ts.reduce((a, t) => a + t.meet * t.ppl, 0);
+    const comm = BI.apps.filter((a) => /Email|Meetings/.test(a[2])).reduce((a, x) => a + x[1], 0);
+    return `<div class="bi-sum">
+        ${bt("Context switching", `${fmt(sw, 1)}<small>/h</small>`, "app switches per active hour", "M", BENCH.switch)}
+        ${bt("Focus time", `${Math.round(fo)}%`, "of active time in blocks of 25 min or more", "M", BENCH.focus)}
+        ${bt("Meetings", `${fmt(meetH)}<small> h/wk</small>`, `${fmt(meetH / D.org.seatsLive, 1)} h a person, on the laptop`, "M+C", BENCH.meet)}
+        ${bt("Communication", `${Math.round((comm / ACTIVE_H) * 100)}%`, "of hours in email, chat and meetings", "M", BENCH.comm)}
+        ${bt("After hours", `${Math.round(after)}%`, "of active time outside 08:00–18:00", "M")}
+      </div>
+      <div class="bpx-row bpx-2" style="margin-top:0">
+        <div class="card ch"><div class="ch-head"><h3>Focus time by team</h3><span class="sub">share of active time in blocks of 25 min or more</span></div>${hbars(ts.map((t) => [t.n, t.focus, "var(--acc-700)", `${t.focus}%`]), { max: 60, label: "Focus time by team" })}</div>
+        <div class="card ch"><div class="ch-head"><h3>Meeting hours a person</h3><span class="sub">a week, on the laptop</span></div>${hbars(ts.map((t) => [t.n, t.meet, "var(--acc-500)", `${fmt(t.meet, 1)} h`]), { max: 7, label: "Meeting hours by team" })}</div>
+      </div>
+      <div class="card tbl-scroll"><table class="table bi-table"><thead><tr><th>Team</th><th class="right">Switches an hour</th><th class="right">Focus time</th><th class="right">Meetings a person</th><th class="right">After hours</th></tr></thead><tbody>
+        ${ts.map((t) => `<tr><td><b>${esc(t.n)}</b></td><td class="right num">${fmt(t.sw, 1)}</td><td class="right num">${t.focus}%</td><td class="right num">${fmt(t.meet, 1)} h</td><td class="right num${t.after >= 12 ? " bi-bad" : ""}">${t.after}%</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="ch-note">Customer Service switches most and focuses least: tickets pull people between Zendesk, Salesforce and Outlook. Calls away from the laptop are added from calendars once Microsoft 365 is connected. Team totals only, never a person.</p>`;
+  }
+
+  function capacityTab() {
+    if (!BI) return none();
+    const ts = T(), ppl = ts.reduce((a, t) => a + t.ppl, 0), over = ts.reduce((a, t) => a + t.bands[2], 0), cap = ts.reduce((a, t) => a + t.bands[1], 0);
+    const attr = wavg(ts, "attr", "ppl"), freed = BI.ai.realistic;
+    return `<div class="bi-sum">
+        ${bt("Capacity balance", `${Math.round((cap / ppl) * 100)}%`, "of people in the 30–40 h band", "M", BENCH.cap)}
+        ${bt("Over 40 hours", `${Math.round((over / ppl) * 100)}%`, `${over} people, ${Math.round((ts[0].bands[2] / over) * 100)}% of them in Customer Service`, "M")}
+        ${bt("Attrition", `${Math.round(attr)}%`, "people who left in the last 12 months", "C")}
+        ${bt("Cost of turnover", `${eur(BI.cost.turnover[0])}–${eur(BI.cost.turnover[1])}`, "a year, at 0.5–2× salary per leaver", "C", BENCH.turnover)}
+        ${bt("Hours to redeploy", `${fmt(freed)}<small> h/wk</small>`, "freed in year 1, about " + Math.round(freed / 34) + " people's time", "M")}
+      </div>
+      <div class="bpx-row bpx-2" style="margin-top:0">
+        <div class="card ch"><div class="ch-head"><h3>Capacity by team</h3><span class="sub">people by active hours a week</span></div>
+          <div class="ch-legend">${BANDS.map((b, i) => `<span><i style="background:${b[1]}"></i>${b[0]} · ${bandPct(i)}%</span>`).join("")}</div>${stack100(CAP)}
+          <p class="ch-note">Groups under 10 people show as "under 10".</p></div>
+        <div class="card ch"><div class="ch-head"><h3>People by active hours a week</h3><span class="r">${D.org.seatsLive} people</span></div>${histogram()}</div>
+      </div>
+      <div class="bpx-row bpx-2" style="margin-top:0">
+        <div class="card ch"><div class="ch-head"><h3>Attrition by team</h3><span class="sub">last 12 months, from Workday</span></div>${hbars(ts.map((t) => [t.n, t.attr, t.attr >= 18 ? "var(--coral-500)" : "var(--acc-600)", `${t.attr}%`]), { max: 30, label: "Attrition by team" })}</div>
+        <div class="card ch"><div class="ch-head"><h3>Where freed hours go</h3><span class="sub">agreed with team leads</span></div>${hbars(BI.ret.redeploy.map(([l, v]) => [l, v, l.startsWith("Not") ? "var(--paper-500)" : "var(--acc-700)", `${v}% · ${fmt((freed * v) / 100)} h`]), { max: 100, label: "Redeployment plan", L: 210 })}
+          <p class="ch-note">Hours that aren't given a new job tend to disappear. Barry tracks them each month against this plan.</p></div>
+      </div>`;
+  }
+
+  function toolsTab() {
+    if (!BI) return none();
+    const lic = licences().sort((a, b) => b.idle - a.idle), spend = lic.reduce((a, l) => a + l.spend, 0), idle = lic.reduce((a, l) => a + l.idle, 0);
+    const use = Math.round((lic.reduce((a, l) => a + l.act, 0) / lic.reduce((a, l) => a + l.seats, 0)) * 100), fs = flows();
+    return `<div class="bi-sum">
+        ${bt("Cost of work", eur(perYear(ACTIVE_H)), `${fmt(ACTIVE_H)} h/wk × €${D.blueprint.hourCost} × ${D.blueprint.weeks} weeks`, "M+C", BENCH.labour)}
+        ${bt("Licence spend", eur(spend), `a year on ${lic.length} paid apps`, "C")}
+        ${bt("Licences in use", `${use}%`, "seats active in the last 30 days", "M+C", BENCH.licence)}
+        ${bt("Idle licences", eur(idle), "a year on seats nobody used in 30 days", "M+C")}
+        ${bt("Apps in use", BI.appsInUse, `${BI.appsFor95} of them carry 95% of the hours`, "M", BENCH.apps)}
+      </div>
+      <div class="bpx-row bpx-2" style="margin-top:0">
+        <div class="card ch"><div class="ch-head"><h3>Cost per unit of work</h3><span class="sub">process hours × €${D.blueprint.hourCost} ÷ units</span></div>
+          ${hbars(fs.filter((f) => f.cpu < 60).sort((a, b) => b.cpu - a.cpu).map((f) => [f.n, f.cpu, "var(--acc-700)", `€${fmt(f.cpu, 2)} /${f.unit}`]), { label: "Cost per unit", L: 190, VR: 150 })}
+          <p class="ch-note">Not shown at this scale: new vendor €${fmt(BI.flow.vendors[7])} and new hire €${fmt(BI.flow.onboarding[7])} each.</p></div>
+        <div class="card ch"><div class="ch-head"><h3>Tools that overlap</h3><span class="sub">paying twice for the same job</span></div>
+          <ul class="sg-list">${BI.overlaps.map((o) => `<li><span><b style="font-weight:500;color:var(--ink-900)">${esc(o[0])} and ${esc(o[1])}</b></span><span>${esc(o[2])}</span></li>`).join("")}</ul></div>
+      </div>
+      <div class="card tbl-scroll"><table class="table bi-table"><thead><tr><th>App</th><th class="right">Paid seats</th><th class="right">Active in 30 days</th><th class="right">In use</th><th class="right">€ a seat a month</th><th class="right">Spend a year</th><th class="right">Idle a year</th></tr></thead><tbody>
+        ${lic.map((l) => `<tr><td><b>${esc(l.n)}</b></td><td class="right num">${fmt(l.seats)}</td><td class="right num">${fmt(l.act)}</td><td class="right"><span class="bi-meter"><i style="width:${l.use}%"></i></span><span class="num${l.use < 60 ? " bi-bad" : ""}">${l.use}%</span></td><td class="right num">€${fmt(l.price, l.price % 1 ? 2 : 0)}</td><td class="right num">${eur(l.spend)}</td><td class="right num">${eur(l.idle)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="ch-note">Seats and prices are estimates until the finance system is connected. Active use comes from Barry Monitor and Okta sign-ins. Idle seats are counted, never named.</p>`;
+  }
+
+  // Shown at the top of "What AI can take": the potential ladder and how people already use AI.
+  function aiPanel() {
+    if (!BI) return "";
+    const ai = BI.ai, ts = T();
+    return `<div class="bi-sum">
+        ${bt("Technical potential", `${fmt(ai.technical)}<small> h/wk</small>`, `${Math.round((ai.technical / ACTIVE_H) * 100)}% of hours, if every capable task moved`, "M", BENCH.tech)}
+        ${bt("Ready today", `${fmt(ai.ready)}<small> h/wk</small>`, `${Math.round((ai.ready / ACTIVE_H) * 100)}% · skills an agent can run now`, "M", BENCH.agents)}
+        ${bt("Realistic in year 1", `${fmt(ai.realistic)}<small> h/wk</small>`, `${Math.round(ai.liveSuccess * 100)}% live success × ${Math.round(ai.rampY1 * 100)}% ramp-up · ${eur(perYear(ai.realistic))}`, "M")}
+        ${bt("People using AI weekly", `${ai.adoptionPct}%`, `${ai.adoptionUsers} people in approved tools`, "S", BENCH.adopt)}
+        ${bt("Unapproved AI", `${fmt(unapprovedShare(), 1)}%`, `of AI sessions · ${ssoShare()}% sign in with company SSO`, "S", BENCH.shadow)}
+      </div>
+      <div class="bpx-row bpx-2" style="margin-top:0">
+        <div class="card ch"><div class="ch-head"><h3>From potential to realistic</h3><span class="r">h/wk</span></div>${hbars([["Technical potential", ai.technical, "var(--acc-300)", `${fmt(ai.technical)} h`], ["Ready today", ai.ready, "var(--acc-600)", `${fmt(ai.ready)} h`], ["Realistic in year 1", ai.realistic, "var(--acc-900)", `${fmt(ai.realistic)} h`]], { label: "AI potential ladder", L: 170, VR: 90 })}
+          <p class="ch-note">Studies put the technical ceiling high, but agents finish far fewer real tasks. Barry plans on the realistic line and raises it as agents prove themselves in the simulation.</p></div>
+        <div class="card ch"><div class="ch-head"><h3>AI-ready hours and AI use by team</h3><span class="sub">bar: AI-ready h/wk · right: people using AI weekly</span></div>${hbars(ts.map((t) => [t.n, t.ready, "var(--acc-700)", `${fmt(t.ready)} h · ${t.ai}% use AI`]), { label: "AI-ready hours by team", VR: 150 })}</div>
+      </div>`;
+  }
+
+  // Shown at the end of "Plan and return": what has actually come back, next to what was modelled.
+  function returnPanel(liveH) {
+    if (!BI) return "";
+    const ai = BI.ai, modelled = perYear(ai.realistic), inv = BI.ret.investmentY1, realised = perYear(liveH);
+    const roi = (modelled - inv) / inv, pay = inv / (modelled / 12);
+    return `<section class="section"><div class="section-head"><h2>Realised return</h2><p>Modelled value only counts once it shows up in the hours. Measured monthly against the day-1 baseline.</p></div>
+      <div class="bi-sum">
+        ${bt("Modelled, year 1", eur(modelled), `${fmt(ai.realistic)} h/wk handed to AI`, "M")}
+        ${bt("Realised so far", liveH ? eur(realised) : "—", liveH ? `${fmt(liveH)} h/wk from agents at work, as a yearly run-rate` : "no agents at work yet", "M")}
+        ${bt("Investment, year 1", eur(inv), "Barry, set-up and people's time", "C")}
+        ${bt("Return on investment", `${fmt(roi, 1)}×`, `pays back in about ${fmt(pay, 1)} months, if the model holds`, "M+C", BENCH.roi)}
+      </div></section>`;
+  }
+
+  function coverageCard() {
+    if (!BI) return "";
+    const c = BI.coverage;
+    return `<div class="bpx-row bpx-2e"><div class="card ch"><div class="ch-head"><h3>What the numbers are built on</h3><span class="sub">a figure is published once its data reaches 80%</span></div>
+      <ul class="sg-list">${[["Laptops reporting", `${D.org.seatsLive} of ${D.org.seats} · ${Math.round((D.org.seatsLive / D.org.seats) * 100)}%`], ["Days observed", `${DAYS} of 30`], ["Events", c.events], ["Hours classified into a kind of work", `${c.classified}%`], ["Hours mapped to a process", `${BI.processCoverage}%`], ["Cases joined to system records", `${c.caseJoin}%`]].map((x) => `<li><span>${x[0]}</span><span>${x[1]}</span></li>`).join("")}</ul></div>
+      <div class="card ch"><div class="ch-head"><h3>Connected systems</h3><span class="sub">each one adds figures Barry Monitor can't see</span></div>
+      <ul class="sg-list">${c.connectors.map(([k, v, ok]) => `<li><span>${k}</span><span class="${ok ? "" : "muted"}">${ok ? `${esc(v)} ✓` : `${esc(v === "not connected" ? "Not connected" : v)} · not connected yet`}</span></li>`).join("")}</ul>
+      <p class="ch-note">Calendar adds meetings away from the laptop. Finance adds real licence prices and the cost of each team.</p></div></div>`;
+  }
+
   /* ── Interaction ────────────────────────────────────── */
   const $ = (s) => document.querySelector(s);
   function setMetric(k) { ui.metric = k; const t = $("#bpx-tiles"); if (t) t.innerHTML = M.map(tile).join(""); const d = $("#bpx-detail"); if (d) d.innerHTML = detail(); }
@@ -420,6 +605,6 @@
   });
   document.addEventListener("keydown", (ev) => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches("g.sg-node")) { ev.preventDefault(); setNode(ev.target.dataset.k); } });
 
-  window.BARRY_BP = { E, M, EDGES, tabs: { overview, graph: graphTab, work, method },
+  window.BARRY_BP = { E, M, EDGES, tabs: { overview: () => summary() + overview(), graph: graphTab, work, method: () => method() + coverageCard(), flow: flowTab, focus: focusTab, capacity: capacityTab, tools: toolsTab }, aiPanel, returnPanel,
     meta: () => [["Observed", `${DAYS} days`], ["Seats", `${D.org.seatsLive} of ${D.org.seats}`], ["Events", "2.4M"], ["Workflows", "146"], ["Confidence", "87%"]] };
 })();

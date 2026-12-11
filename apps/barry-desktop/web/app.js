@@ -59,6 +59,11 @@
     trendUp: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     alert: '<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 18h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    phone: '<path d="M5 4h3.5l1.8 4.4-2.2 1.5a11 11 0 0 0 6 6l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    tasks: '<path d="m8.5 12 2.5 2.5 5-5"/><rect x="3.5" y="3.5" width="17" height="17" rx="4"/>',
+    upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/>',
     trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   };
   const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ""}</svg>`;
@@ -76,7 +81,11 @@
   function mock(type, p) {
     switch (type) {
       case "save": localStorage.setItem("barry-data", p.json); return true;
-      case "keysStatus": return JSON.parse(localStorage.getItem("barry-mock-keys") || '{"openai":"…s48A","anthropic":"…gxAA","barry":null,"feed":null}');
+      case "notify": case "setBadge": return true;
+      case "keysStatus": { const k = JSON.parse(localStorage.getItem("barry-mock-keys") || '{"openai":"…s48A","anthropic":"…gxAA","barry":null,"feed":null}'); k.sources = {}; for (const x of ["openai", "anthropic", "barry", "feed"]) k.sources[x] = k[x] ? "yours" : null; return k; }
+      case "cwStatus": return JSON.parse(localStorage.getItem("barry-mock-cw") || '{"configured":false,"bundled_client_id":false}');
+      case "cwSave": return new Promise(r => setTimeout(() => r(p.fields.client_id ? { ok: false, message: "ConnectWise rejected the API keys. Check the company ID, public key and private key." } : { ok: false, code: "needs_client", message: "ConnectWise needs a Client ID. Add it in Settings → ConnectWise." }), 500));
+      case "cwClear": localStorage.removeItem("barry-mock-cw"); return true;
       case "setKey": { const k = mock("keysStatus"); k[p.provider] = p.key ? "…" + p.key.slice(-4) : null; localStorage.setItem("barry-mock-keys", JSON.stringify(k)); return true; }
       case "listModels": case "testProvider":
         if (p.provider === "barry") return p.baseURL ? { ok: false, message: "Could not reach endpoint (preview mode)." } : { ok: false, code: "barry_not_connected", message: "Barry Ember isn't connected yet." };
@@ -164,6 +173,7 @@
       connectorClients: d.connectorClients && typeof d.connectorClients === "object" ? d.connectorClients : {},
       builtinClients: d.builtinClients && typeof d.builtinClients === "object" ? d.builtinClients : {},
       paneW: typeof d.paneW === "string" ? d.paneW : "",
+      bcSplit: typeof d.bcSplit === "number" ? d.bcSplit : 0,
       monitorIntroSeen: !!d.monitorIntroSeen,
       onboarded: !!d.onboarded,
       picks: d.picks && Array.isArray(d.picks.items) ? d.picks : null,
@@ -678,6 +688,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
       <nav class="nav" style="margin-top:12px">
         <button class="${ui.view === "chat" ? "on" : ""}" data-action="go" data-view="chat">${icon("chat")}Chat</button>
         <button class="${ui.view === "mywork" ? "on" : ""}" data-action="go" data-view="mywork">${icon("pulse")}My Work${feedSnapshot() ? `<span class="count">${feedSnapshot().source === "live" ? '<i class="live-dot"></i>' : "sample"}</span>` : ""}</button>
+        <button class="${ui.view === "tasks" ? "on" : ""}" data-action="go" data-view="tasks">${icon("tasks")}Tasks${tasksOpen().length ? `<span class="count task-count">${tasksOpen().length}</span>` : ""}</button>
         <button class="${ui.view === "agents" || ui.view === "agent" ? "on" : ""}" data-action="go" data-view="agents">${icon("agents")}Agents<span class="count">${S.agents.length || ""}</span></button>
         <button class="${ui.view === "prompts" ? "on" : ""}" data-action="go" data-view="prompts">${icon("bookmark")}Prompts<span class="count">${S.prompts.length || ""}</span></button>
         <button class="${ui.view === "connectors" || ui.view === "connector" || ui.view === "integrations" ? "on" : ""}" data-action="go" data-view="connectors">${icon("integrations")}Connectors<span class="count">${Object.values(S.connectors).filter(x => x.connected).length || ""}</span></button>
@@ -703,10 +714,15 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     else if (ui.view === "prompts") m.innerHTML = viewPrompts();
     else if (ui.view === "connectors") m.innerHTML = viewConnectors();
     else if (ui.view === "connector") m.innerHTML = viewConnector();
+    else if (ui.view === "tasks") m.innerHTML = viewTasks();
+    else if (ui.view === "barry-call" && ag) m.innerHTML = viewBarryCall();
     else m.innerHTML = viewChat();
     $$("textarea[data-composer], textarea.autosize").forEach(autosize);
     mountViz(m);
     if (ui.view === "mywork") requestAnimationFrame(mountMyWork);
+    if (ui.view === "tasks") requestAnimationFrame(mountOrbs);
+    if (ui.view === "barry-call" && ag) requestAnimationFrame(() => { const o = $("#bc-orb"); if (o && !o._orb) { o._orb = makeOrb(o, "thinking"); o.dataset.on = "1"; } bcOrbLoop(); });
+    const bl = $("#barry-launcher"); if (bl) bl.hidden = ui.view === "barry-call";
     renderPane();
   }
   // noPin: keep the reader exactly where they are (used when a reply finishes).
@@ -755,13 +771,13 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     const ok = thinkCapable(cur);
     host.classList.add("open");
     host.insertAdjacentHTML("beforeend", `<div class="mp-menu mp2" data-menu data-scope="${scope}">
-      ${feat.map((m, i) => `<button class="mp-row" data-action="pick-model" data-scope="${scope}" data-provider="${m.provider}" data-model="${esc(m.id)}" data-key="${i + 1}"><span class="nm">${esc(m.name)}</span>${tags(m)}<span class="grow"></span>${sameModel(m, cur) ? icon("check", "ck") : ""}<kbd>${i + 1}</kbd></button>`).join("")}
+      ${feat.map((m, i) => `<button class="mp-row" data-action="pick-model" data-scope="${scope}" data-provider="${m.provider}" data-model="${esc(m.id)}" data-key="${i + 1}">${m.provider === "barry" ? '<span class="orb mp-orb" data-orb="thinking" aria-hidden="true"></span>' : ""}<span class="nm">${esc(m.name)}</span>${tags(m)}<span class="grow"></span>${sameModel(m, cur) ? icon("check", "ck") : ""}<kbd>${i + 1}</kbd></button>`).join("")}
       <div class="mp-sep"></div>
       <button class="mp-row sub ${ok ? "" : "na"}" data-action="mp-sub" data-sub="effort" data-scope="${scope}" ${ok ? "" : 'title="This model has no effort setting"'}><span class="nm">Effort</span><span class="grow"></span><span class="val">${ok ? effortLabel(currentThink()) : "—"}</span>${icon("chevronDown", "rot-90")}</button>
       <div class="mp-sep"></div>
       <button class="mp-row sub" data-action="mp-sub" data-sub="more" data-scope="${scope}"><span class="nm">More models</span><span class="grow"></span>${icon("chevronDown", "rot-90")}</button>
     </div>`);
-    placeModelMenu($(".mp-menu", host), host);
+    placeModelMenu($(".mp-menu", host), host); mountOrbs();
     if (sub) openModelSub(scope, sub);
   }
   // Open toward the side with room (the composer's picker prefers upward), and scroll if neither fits.
@@ -794,7 +810,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
         if (!list.length) return "";
         return `<div class="mp-group">${PROV[p].name}<small>${p === "barry" ? (ui.barryLive ? "Live" : "Coming soon") : `${list.length}`}</small></div>` + list.map(m => {
           const mm = { provider: p, id: m.id };
-          return `<button class="mp-row mp-item" data-action="pick-model" data-scope="${scope}" data-provider="${p}" data-model="${esc(m.id)}" data-search="${esc((m.name + " " + m.id + " " + PROV[p].name).toLowerCase())}"><span class="nm">${esc(m.name)}</span><span class="grow"></span>${p === "barry" ? "" : `<small class="id">${esc(m.id)}</small>`}${sameModel(mm, cur) ? icon("check", "ck") : ""}</button>`;
+          return `<button class="mp-row mp-item" data-action="pick-model" data-scope="${scope}" data-provider="${p}" data-model="${esc(m.id)}" data-search="${esc((m.name + " " + m.id + " " + PROV[p].name).toLowerCase())}">${p === "barry" ? '<span class="orb mp-orb" data-orb="thinking" aria-hidden="true"></span>' : ""}<span class="nm">${esc(m.name)}</span><span class="grow"></span>${p === "barry" ? "" : `<small class="id">${esc(m.id)}</small>`}${sameModel(mm, cur) ? icon("check", "ck") : ""}</button>`;
         }).join("");
       };
       const empty = !ui.keys.anthropic && !ui.keys.openai ? `<p class="mp-fly-note">Add an OpenAI or Anthropic API key in Settings to load more models.</p>` : "";
@@ -802,7 +818,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
         <div class="mp-list">${group("barry")}${group("anthropic")}${group("openai")}${empty}</div>`;
     }
     host.insertAdjacentHTML("beforeend", `<div class="mp-fly ${sub}" data-menu data-sub="${sub}">${html}</div>`);
-    const fly = $(".mp-fly", host);
+    const fly = $(".mp-fly", host); mountOrbs();
     // Beside the main menu, level with its row; flip to the left if there's no room on the right.
     let left = menu.offsetLeft + menu.offsetWidth + 6;
     const hostX = host.getBoundingClientRect().left;
@@ -1547,9 +1563,33 @@ Write in the language the person uses.` }],
     ui.ob = null; renderOnboarding();
     if (text) { ui.view = "chat"; ui.chatId = null; render(); sendMain(text); }
   }
+  // ConnectWise PSA: an API member's keys for the built-in ConnectWise connector.
+  const CW_SITES = [["na", "North America (na)"], ["eu", "Europe (eu)"], ["au", "Australia (au)"], ["custom", "Self-hosted / other"]];
+  function cwBlock(cw) {
+    const on = isConnected("connectwise"), siteKey = ["na", "eu", "au"].includes(cw.site) ? cw.site : cw.site ? "custom" : "na";
+    return `<div class="cd-setup" id="cw-setup"><div class="cd-setup-h"><b>${on ? "Change your ConnectWise keys" : "Connect ConnectWise"}</b>${cw.configured && !on ? '<span class="badge wait">Keys saved</span>' : ""}<span class="grow"></span><button class="icon-btn" data-action="cw-setup-close" title="Close">${icon("x")}</button></div>
+      <p>Create an API member in ConnectWise (System → Members → API Members), give it a security role, then generate its API keys and paste them here. The private key is stored in your Mac's Keychain.</p>
+      <div class="cw-grid">
+        <div class="field"><label>ConnectWise site</label><select class="select" data-cw="region">${CW_SITES.map(([k, l]) => `<option value="${k}" ${k === siteKey ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field ${siteKey === "custom" ? "" : "hidden"}" data-cw-custom><label>Server address</label><input class="input" data-cw="site" value="${esc(siteKey === "custom" ? cw.site : "")}" placeholder="cwm.yourcompany.com"></div>
+        <div class="field"><label>Company ID</label><input class="input" data-cw="company" value="${esc(cw.company || "")}" placeholder="The company you log in with" autocomplete="off"></div>
+        <div class="field"><label>Public key</label><input class="input" data-cw="public_key" value="" placeholder="${cw.public_key ? "Saved " + esc(cw.public_key) + " · paste to replace" : "API member public key"}" autocomplete="off"></div>
+        <div class="field"><label>Private key</label><input class="input" type="password" data-cw="private_key" placeholder="${cw.private_key_saved ? "Saved in your Keychain · paste to replace" : "API member private key"}" autocomplete="off"></div>
+        <div class="field"><label>Client ID ${cw.bundled_client_id ? "(optional)" : ""}</label><input class="input mono" data-cw="client_id" value="${esc(cw.client_id || "")}" placeholder="${cw.bundled_client_id ? "Barry's is used if empty" : "From developer.connectwise.com"}" autocomplete="off"></div>
+      </div>
+      <div class="set-row"><button class="btn primary" data-action="cw-save">${on ? "Save & re-test" : "Save & connect"}</button>${on || cw.configured ? `<button class="btn ghost" data-action="cw-forget">Disconnect</button>` : ""}<span class="test-out" data-test-out="cw" style="align-self:center"></span></div></div>`;
+  }
+  async function openCwSetup() {
+    let cw = {}; try { cw = (await bridge.call("cwStatus")) || {}; } catch {}
+    ui.cwStatus = cw; ui.cwSetup = true;
+    if (ui.view !== "connector" || ui.connectorId !== "connectwise") { ui.connectorId = "connectwise"; ui.view = "connector"; closeModal(); render(); } else renderKeepPage();
+    const box = $("#cw-setup"); if (box) { box.scrollIntoView({ block: "nearest", behavior: "smooth" }); const f = box.querySelector('[data-cw="company"]'); if (f) setTimeout(() => f.focus(), 60); }
+  }
   async function openSettings(focus) {
     try { ui.keys = (await bridge.call("keysStatus")) || {}; } catch {}
-    const keyBlock = p => `<div class="set-block"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name} API key</b>${ui.keys[p] ? `<span class="badge ok">Saved ${esc(ui.keys[p])}</span>` : '<span class="badge coral">Not set</span>'}</div>
+    const src = p => ((ui.keys || {}).sources || {})[p];
+    const keyBlock = p => `<div class="set-block"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name} API key</b>${src(p) === "yours" ? `<span class="badge ok">Your key ${esc(ui.keys[p])}</span>` : src(p) === "shared" ? `<span class="badge wait">Barry's shared key</span>` : '<span class="badge coral">Not set</span>'}</div>
+      <p class="key-note">${src(p) === "yours" ? `Barry calls ${PROV[p].name} directly with your key. Nothing goes through Barry's servers or Barry's shared key. <button class="linkish" data-action="remove-key" data-provider="${p}">Remove my key</button>` : src(p) === "shared" ? `Using Barry's shared key for now. Paste your own and Barry uses yours instead, calling ${PROV[p].name} directly.` : `Paste your key. Barry calls ${PROV[p].name} directly with it.`}</p>
       <div class="set-row"><input class="input" type="password" data-key-input="${p}" placeholder="${ui.keys[p] ? "Paste a new key to replace it" : p === "openai" ? "sk-proj-…" : "sk-ant-…"}" autocomplete="off">
       <button class="btn" data-action="save-key" data-provider="${p}">Save</button><button class="btn ghost" data-action="test-provider" data-provider="${p}">Test</button></div>
       <span class="test-out" data-test-out="${p}"></span></div>`;
@@ -1563,10 +1603,6 @@ Write in the language the person uses.` }],
           <div class="field"><label>Model name at the endpoint</label><input class="input" data-barry="model" value="${esc(S.settings.barryModel)}" placeholder="barry-company"></div>
           <div class="field"><label>API key ${ui.keys.barry ? `<span class="badge ok">Saved ${esc(ui.keys.barry)}</span>` : "(optional)"}</label><input class="input" type="password" data-key-input="barry" placeholder="Optional" autocomplete="off"></div>
           <div class="set-row"><button class="btn" data-action="save-barry">Save</button><button class="btn ghost" data-action="test-provider" data-provider="barry">Test</button><span class="test-out" data-test-out="barry" style="align-self:center"></span></div></div>
-        <div class="set-block"><div class="top"><span class="logo lg" style="background:#F3F1EC">${icon("plug")}</span><b>Connectors (MCP)</b><span class="badge ${Object.values(S.connectors).some(x => x.connected) ? "ok" : ""}">${Object.values(S.connectors).filter(x => x.connected).length} connected</span></div>
-          <p>Connect Notion, Linear, GitHub, Jira or any MCP server. Claude and GPT can then use them in your chats.</p>
-          ${allConnectors().filter(c => isConnected(c.id)).map(c => `<div class="set-conn">${connLogo(c, "xs")}<span>${esc(c.name)}</span><label class="switch"><input type="checkbox" data-input="conn-enabled" data-id="${c.id}" ${S.connectors[c.id].enabled === false ? "" : "checked"}><i></i></label></div>`).join("")}
-          <div class="set-row"><button class="btn" data-action="go-connectors">Browse connectors</button><button class="btn ghost" data-action="conn-add-custom">Add custom MCP server</button></div></div>
         <div class="set-block" id="set-feed"><div class="top"><span class="logo lg barry" style="background:var(--indigo);border-color:var(--indigo)">${icon("pulse")}</span><b>Barry Feed</b>${S.feed.snapshot && S.feed.snapshot.source === "live" ? '<span class="badge ok">Connected</span>' : S.feed.url ? '<span class="badge wait">Not synced</span>' : '<span class="badge">Not connected</span>'}</div>
           <p>Connects My Work to your Barry sensor data. Paste the Barry Feed (MCP) address and your personal access token.</p>
           <div class="field"><label>Feed address</label><input class="input" data-feed="url" value="${esc(S.feed.url)}" placeholder="https://feed.barry.ai/mcp"></div>
@@ -1579,6 +1615,7 @@ Write in the language the person uses.` }],
           <div class="set-row"><button class="btn danger" data-action="delete-all-chats">${icon("trash")}Delete all chats</button></div></div>
       </div>
       <div class="modal-foot"><span class="grow" style="font-size:12px;color:var(--ink-400);align-self:center">Barry ${esc((window.__BARRY_ENV__ || {}).version || "preview")}</span><button class="btn primary" data-action="close-modal">Done</button></div>`);
+    if (focus === "connectwise") setTimeout(() => { const b = $("#set-connectwise"); if (b) { b.scrollIntoView({ block: "start" }); const i = $('[data-cw="company"]'); if (i && !i.value) i.focus(); } }, 60);
     if (focus === "monitor") setTimeout(() => { const b = $("#set-monitor"); if (b) b.scrollIntoView({ block: "start" }); }, 60);
     if (focus === "feed") setTimeout(() => { const b = $("#set-feed"); if (b) { b.scrollIntoView({ block: "center" }); const i = $('[data-feed="url"]'); if (i) i.focus(); } }, 60);
   }
@@ -2527,9 +2564,7 @@ Write in the language the person uses.` }],
     const action = c.soon ? `<button class="req ${S.requested[c.base] ? "on" : ""}" data-action="int-request" data-id="${c.base}">${S.requested[c.base] ? `${icon("check")}Requested` : "Request"}</button>`
       : busy ? '<span class="spinner" style="width:16px;height:16px"></span>'
       : on ? `<span class="conn-on">${st.enabled === false ? "Off" : "Connected"}</span><button class="icon-btn" data-action="conn-menu" data-id="${c.id}" title="More">${icon("more")}</button>`
-      : (c.needsClient && !((S.connectorClients || {})[c.id] || {}).client_id) || (c.auth === "builtin" && c.provider === "salesforce" && !providerReady(c.provider)) ? `<button class="btn sm" data-action="conn-connect" data-id="${c.id}">Set up</button>`
-      : c.pinned ? `<button class="btn sm primary" data-action="conn-connect" data-id="${c.id}">Connect</button>`
-      : `<button class="icon-btn conn-plus" data-action="conn-connect" data-id="${c.id}" title="Connect">${icon("plus")}</button>`;
+      : `<button class="icon-btn conn-plus" data-action="conn-open" data-id="${c.id}" title="Open ${esc(c.name)}">${icon("plus")}</button>`;
     return `<div class="conn-row ${on ? "on" : ""} ${c.pinned ? "pinned" : ""}" data-action="conn-open" data-id="${c.id}" role="button" tabindex="0">${connLogo(c)}<div class="conn-txt"><b>${esc(c.name)}</b><span>${esc(c.desc || c.url || "")}</span></div><div class="conn-act">${action}</div></div>`;
   }
   function connResults() {
@@ -2562,7 +2597,7 @@ Write in the language the person uses.` }],
     if (!c) { ui.view = "connectors"; return viewConnectors(); }
     const st = connState(c.id) || {}; const on = isConnected(c.id); const busy = ui.connecting[c.id];
     const PROV = { google: "Google", microsoft: "Microsoft", salesforce: "Salesforce" };
-    const authLabel = c.auth === "builtin" || c.auth === "google" ? `${PROV[c.provider]} sign-in` : { oauth: "OAuth sign-in", token: "Access token", none: "None (public)", feed: "Barry Feed token" }[c.auth] || "—";
+    const authLabel = c.provider === "connectwise" ? `API member keys · <button class="linkish" data-action="cw-edit">Change keys</button>` : c.auth === "builtin" || c.auth === "google" ? `${PROV[c.provider]} sign-in` : { oauth: "OAuth sign-in", token: "Access token", none: "None (public)", feed: "Barry Feed token" }[c.auth] || "—";
     const tools = st.tools || [];
     const actions = c.soon ? `<button class="btn ${S.requested[c.base] ? "" : "primary"}" data-action="int-request" data-id="${c.base}">${S.requested[c.base] ? "Requested" : "Request this connector"}</button>`
       : busy ? `<button class="btn" disabled><span class="spinner" style="width:14px;height:14px"></span>${["oauth", "builtin", "google"].includes(c.auth) ? "Waiting for sign-in…" : "Connecting…"}</button>`
@@ -2572,6 +2607,7 @@ Write in the language the person uses.` }],
       <div class="page"><div class="page-inner conn-detail">
         <div class="cd-head">${connLogo(c, "xl")}<div class="cd-title"><h1>${esc(c.name)}</h1><p>By ${esc(c.developer || "—")} · ${esc(c.desc || "")}</p></div><span class="grow"></span><div class="cd-acts">${actions}</div></div>
         ${st.error && !on ? `<div class="err-card" style="margin-bottom:18px"><b>Couldn't connect</b><div class="sel">${esc(st.error)}</div></div>` : ""}
+        ${c.provider === "connectwise" && ui.cwSetup ? cwBlock(ui.cwStatus || {}) : ""}
         ${(c.prompts || []).length ? `<div class="cd-hero">${c.prompts.map(p => `<button class="cd-prompt" data-action="conn-prompt" data-id="${c.id}" data-text="${esc(p)}"><span class="cd-pn">${connLogo(c, "xs")}<b>${esc(c.name)}</b></span><span class="cd-pt">${esc(p)}</span><i>${icon("arrowUp")}</i></button>`).join("")}</div>` : ""}
         <p class="cd-about">${esc(c.about || c.desc || "")}</p>
         <div class="cd-sec"><h2>Tools <span>${on ? tools.length : ""}</span></h2>
@@ -2581,7 +2617,7 @@ Write in the language the person uses.` }],
           <dt>Capabilities</dt><dd>${esc(c.caps || "—")}</dd>
           <dt>Developer</dt><dd>${esc(c.developer || "—")}</dd>
           <dt>Category</dt><dd>${esc(c.category || "—")}</dd>
-          ${c.url ? `<dt>Server</dt><dd class="sel mono">${esc(c.url)}</dd>` : c.auth === "builtin" ? `<dt>Runs</dt><dd>Inside Barry on this Mac · talks to ${{ google: "Google's APIs", microsoft: "Microsoft Graph", salesforce: "the Salesforce API" }[c.provider]} directly</dd>` : ""}
+          ${c.url ? `<dt>Server</dt><dd class="sel mono">${esc(c.url)}</dd>` : c.auth === "builtin" ? `<dt>Runs</dt><dd>Inside Barry on this Mac · talks to ${{ google: "Google's APIs", microsoft: "Microsoft Graph", salesforce: "the Salesforce API", connectwise: "your ConnectWise PSA API" }[c.provider]} directly</dd>` : ""}
           ${on && st.account ? `<dt>Account</dt><dd>${esc(st.account)}</dd>` : ""}
           ${c.soon ? "" : `<dt>Authentication</dt><dd>${authLabel}${c.auth === "google" ? " · one sign-in for all Google services" : ""}${c.auth === "google" && (S.builtinClients || {}).google ? ` · using your company's Google app · <button class="linkish" data-action="builtin-setup" data-id="${c.id}">Change</button>` : ""}${c.needsClient || (c.auth === "builtin" && c.provider === "salesforce") ? ` · needs a registered app (admin setup)` : ""}${c.auth === "builtin" && (S.builtinClients || {})[c.provider] ? ` · using your company's app · <button class="linkish" data-action="builtin-setup" data-id="${c.id}">Change</button>` : ""}</dd>`}
           <dt>Status</dt><dd>${c.soon ? "Coming soon" : on ? `${st.enabled === false ? "Connected · turned off" : "Connected"} since ${new Date(st.connectedAt).toLocaleDateString()}` : "Not connected"}</dd>
@@ -2609,6 +2645,10 @@ Write in the language the person uses.` }],
   }
   async function connectBuiltin(c, extra = {}) {
     const id = c.id;
+    if (c.provider === "connectwise") {
+      let st = {}; try { st = (await bridge.call("cwStatus")) || {}; } catch {}
+      if (!st.configured) { openCwSetup(); return; }
+    }
     if (c.auth === "google") { googleModal(); return connectGoogle([id], extra.client); }
     if (!extra.client && !providerReady(c.provider)) { if (c.provider === "salesforce") builtinSetupPrompt(c); else providerUnavailable(c); return; }
     ui.connecting[id] = true; delete (S.connectors[id] || {}).error;
@@ -2677,10 +2717,27 @@ Write in the language the person uses.` }],
     const what = ms ? "Outlook, Teams and SharePoint" : "Gmail, Drive, Calendar, Docs, Sheets and Slides";
     modal(`<div class="modal-head">${connLogo(c)}<h2>${name} sign-in isn't switched on yet</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
       <div class="modal-body"><p style="margin:0;color:var(--ink-600);line-height:1.55">This copy of Barry doesn't include Barry's ${name} sign-in yet. Once it's added, connecting ${what} is just signing in with your ${ms ? "work" : "Google"} account. No setup on your side.</p></div>
-      <div class="modal-foot"><button class="btn ghost" data-action="builtin-setup" data-id="${c.id}">Use my company's own ${name} app</button><span class="grow"></span><button class="btn primary" data-action="close-modal">OK</button></div>`);
+      <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Later</button><span class="grow"></span><button class="btn primary" data-action="builtin-setup" data-id="${c.id}">Set up ${name} (about 2 min)</button><button class="btn hidden" data-action="close-modal">OK</button></div>`);
   }
   const BUILTIN_REDIRECT = { google: "", microsoft: "http://localhost:53682/callback", salesforce: "http://localhost:53682/callback" };
+  // Google's own one-page setup for personal use: project, Gmail + Workspace MCP services and a
+  // Desktop OAuth client marked for AI agents (developers.google.com/workspace/gmail/api/guides/configure-mcp-server).
+  const GOOGLE_QUICK_SETUP = "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true";
+  function googleSetupPrompt(c) {
+    const saved = (S.builtinClients || {}).google || {};
+    modal(`<div class="modal-head">${connLogo(c)}<h2>Connect your Google account</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body"><p style="margin:0;color:var(--text-3);line-height:1.55">Google asks every app to be registered once. Google's quick setup does it in one page, for your own account, in about two minutes.</p>
+        <ol class="gs-steps">
+          <li><b>Open Google's quick setup</b><span>Choose or create a project, keep <em>Desktop app</em>, name it <em>Barry</em>, leave <em>Use this client for an AI-powered agent</em> ticked, then Continue.</span><button class="btn sm" data-action="open-url" data-url="${GOOGLE_QUICK_SETUP}">${icon("link")}Open quick setup</button></li>
+          <li><b>Paste the Client ID and Client secret it shows</b>
+            <div class="field"><input class="input mono" id="bc-id" autocomplete="off" value="${esc(saved.client_id || "")}" placeholder="Client ID · ….apps.googleusercontent.com"></div>
+            <div class="field"><input class="input" type="password" id="bc-secret" autocomplete="off" placeholder="Client secret · stored in your Keychain"></div></li>
+          <li><b>Sign in with Google</b><span>Barry opens Google sign-in. If Google says it hasn't verified the app, choose Continue: it's your own app.</span></li></ol>
+        <p style="margin:0;font-size:12.5px;color:var(--text-mute)">The same setup covers Gmail, Drive, Calendar, Docs, Sheets and Slides.</p></div>
+      <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="builtin-save" data-id="${c.id}">Save & sign in with Google</button></div>`);
+  }
   function builtinSetupPrompt(c) {
+    if (c.provider === "google") return googleSetupPrompt(c);
     const p = c.provider, saved = (S.builtinClients || {})[p] || {};
     const names = { google: "Google", microsoft: "Microsoft 365", salesforce: "Salesforce" };
     const shared = { google: "Gmail, Drive, Calendar, Docs, Sheets and Slides", microsoft: "Outlook, Teams and SharePoint", salesforce: "Salesforce" }[p];
@@ -2742,6 +2799,7 @@ Write in the language the person uses.` }],
 
   // ───────────────────────── navigation helpers
   function go(view) {
+    if (ag && view !== "barry-call") closeBarryCall(true);
     ui.view = view; closeMenus();
     render();
     if (view === "chat") { scrollThreadBottom(); focusComposer(); }
@@ -2798,7 +2856,7 @@ Write in the language the person uses.` }],
     },
     "go-connectors": () => { closeMenus(); closeModal(); ui.view = "connectors"; render(); },
     "conn-tab": el => { ui.connectorsTab = el.dataset.tab; ui.view = "connectors"; render(); },
-    "conn-open": el => { ui.connectorId = el.dataset.id; ui.view = "connector"; render(); const p = $(".page"); if (p) p.scrollTop = 0; },
+    "conn-open": el => { closeMenus(); ui.connectorId = el.dataset.id; ui.view = "connector"; ui.cwSetup = false; render(); const p = $(".page"); if (p) p.scrollTop = 0; },
     "conn-connect": el => connectConnector(el.dataset.id),
     "gw-connect": el => connectGoogle(el.dataset.ids.split(",")),
     "conn-add-barry": () => { closeMenus(); ui.addSection = "Barry MCPs"; openAddCustom2(); const h = $("#layer .modal-head h2"); if (h) h.textContent = "Add Barry MCP server"; const u = $("#mcp-url"); if (u) u.placeholder = "https://beta.getbarry.ai/…"; },
@@ -2808,6 +2866,8 @@ Write in the language the person uses.` }],
       const v = sel => (($(sel) || {}).value || "").trim();
       const client = { client_id: v("#bc-id"), client_secret: v("#bc-secret"), tenant: v("#bc-tenant"), login_url: v("#bc-login") };
       if (!client.client_id) { toast("Paste the client ID"); return; }
+      if (c.provider === "google" && !/\.apps\.googleusercontent\.com$/.test(client.client_id)) { toast("A Google client ID ends in .apps.googleusercontent.com"); return; }
+      if (c.provider === "google" && !client.client_secret) { toast("Paste the client secret too"); return; }
       S.builtinClients[c.provider] = { client_id: client.client_id, tenant: client.tenant, login_url: client.login_url };
       save(); closeModal(); connectBuiltin(c, { client });
     },
@@ -2836,7 +2896,7 @@ Write in the language the person uses.` }],
     "conn-toggle": el => { const st = S.connectors[el.dataset.id]; if (!st) return; st.enabled = st.enabled === false; save(); renderKeepPage(); toast(st.enabled ? "Turned on" : "Turned off — chats won't use it"); },
     "conn-menu": el => {
       const id = el.dataset.id; const st = S.connectors[id] || {};
-      openMenu(el, [{ action: "conn-try", id, icon: "chat", label: "Try in chat" }, { action: "conn-refresh", id, icon: "refresh", label: "Refresh tools" }, { action: "conn-toggle", id, icon: "plug", label: st.enabled === false ? "Turn on" : "Turn off" }, { action: "conn-disconnect", id, icon: "x", label: "Disconnect", danger: true }]);
+      openMenu(el, [{ action: "conn-try", id, icon: "chat", label: "Try in chat" }, ...(id === "connectwise" ? [{ action: "cw-edit", id, icon: "settings", label: "Change keys" }] : []), { action: "conn-refresh", id, icon: "refresh", label: "Refresh tools" }, { action: "conn-toggle", id, icon: "plug", label: st.enabled === false ? "Turn on" : "Turn off" }, { action: "conn-disconnect", id, icon: "x", label: "Disconnect", danger: true }]);
     },
     "conn-refresh": async el => {
       closeMenus(); const c = connectorById(el.dataset.id); if (!c) return;
@@ -2847,6 +2907,7 @@ Write in the language the person uses.` }],
     "conn-disconnect": async el => {
       closeMenus(); const c = connectorById(el.dataset.id); if (!c || !confirm(`Disconnect ${c.name}? Barry will forget its sign-in.`)) return;
       await bridge.call("mcpDisconnect", { id: c.id, url: c.url, auth: c.auth || "none" });
+      if (c.id === "connectwise") await bridge.call("cwClear", {});
       delete S.connectors[c.id];
       if (c.custom && confirm(`Also remove ${c.name} from your connectors?`)) { S.customConnectors = S.customConnectors.filter(x => x.id !== c.id); if (ui.view === "connector") ui.view = "connectors"; }
       save(); render(); toast(`${c.name} disconnected`);
@@ -3133,6 +3194,30 @@ Write in the language the person uses.` }],
     },
     "del-custom": el => { S.customIntegrations = S.customIntegrations.filter(c => c.id !== el.dataset.id); save(); renderMain(); },
     "close-modal": () => { closeModal(); if (ui.view === "integrations") renderMain(); },
+    "remove-key": async el => {
+      const p = el.dataset.provider; if (!confirm(`Remove your ${PROV[p].name} key from this Mac's Keychain?`)) return;
+      await bridge.call("setKey", { provider: p, key: "" }); toast(`${PROV[p].name} key removed`); await loadModels(); openSettings();
+    },
+    "cw-edit": () => { closeMenus(); openCwSetup(); },
+    "cw-setup-close": () => { ui.cwSetup = false; renderKeepPage(); },
+    "cw-save": async () => {
+      const v = k => (($(`[data-cw="${k}"]`) || {}).value || "").trim();
+      const region = v("region"), site = region === "custom" ? v("site") : region;
+      if (!site) { toast("Enter your ConnectWise server address"); return; }
+      const fields = { site, company: v("company"), client_id: v("client_id") };
+      if (v("public_key")) fields.public_key = v("public_key");
+      if (v("private_key")) fields.private_key = v("private_key");
+      const out = $('[data-test-out="cw"]'); if (out) { out.className = "test-out"; out.textContent = "Checking with ConnectWise…"; }
+      let r; try { r = await bridge.call("cwSave", { fields }); } catch (e) { r = { ok: false, message: String(e) }; }
+      if (r && r.ok) {
+        S.connectors.connectwise = { connected: true, enabled: true, tools: r.tools || [], account: r.account || "", connectedAt: nowISO() };
+        ui.cwSetup = false; save(); renderSide(); toast(`ConnectWise connected · ${r.account || ""}`); renderKeepPage();
+      } else if (out) { out.className = "test-out bad"; out.textContent = "✗ " + ((r && r.message) || "Couldn't connect"); }
+    },
+    "cw-forget": async () => {
+      if (!confirm("Disconnect ConnectWise? Barry will remove its API keys from this Mac.")) return;
+      await bridge.call("cwClear", {}); delete S.connectors.connectwise; ui.cwSetup = false; save(); renderSide(); toast("ConnectWise disconnected"); renderKeepPage();
+    },
     "save-key": async el => {
       const p = el.dataset.provider; const inp = $(`[data-key-input="${p}"]`); const key = (inp.value || "").trim();
       if (!key) { toast("Paste a key first"); return; }
@@ -3156,6 +3241,25 @@ Write in the language the person uses.` }],
     "search-open": el => openChat(el.dataset.id),
     "search-agent": el => openAgent(el.dataset.id),
   };
+
+  // Drag the line between the task details and the task list in a call.
+  const bcSplitClamp = (info, h) => { const col = info.parentElement.clientHeight; return Math.round(Math.max(120, Math.min(col - 140, h))); };
+  document.addEventListener("mousedown", e => {
+    const bar = e.target.closest("[data-bc-split]"); if (!bar) return;
+    e.preventDefault();
+    const info = $("#bc-info"), y0 = e.clientY, h0 = info.getBoundingClientRect().height;
+    document.body.classList.add("row-resizing");
+    const move = ev => { info.style.flexBasis = bcSplitClamp(info, h0 + ev.clientY - y0) + "px"; };
+    const up = () => { document.body.classList.remove("row-resizing"); document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); S.bcSplit = parseInt(info.style.flexBasis) || 0; save(); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  });
+  document.addEventListener("keydown", e => {
+    const bar = e.target.closest && e.target.closest("[data-bc-split]"); if (!bar || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault(); const info = $("#bc-info");
+    info.style.flexBasis = bcSplitClamp(info, info.getBoundingClientRect().height + (e.key === "ArrowUp" ? -24 : 24)) + "px";
+    S.bcSplit = parseInt(info.style.flexBasis) || 0; save();
+  });
+  document.addEventListener("dblclick", e => { if (!e.target.closest("[data-bc-split]")) return; const info = $("#bc-info"); info.style.flexBasis = ""; S.bcSplit = 0; save(); });
 
   // Drag the preview panel's left edge to resize it.
   document.addEventListener("mousedown", e => {
@@ -3212,6 +3316,7 @@ Write in the language the person uses.` }],
     }
   });
   document.addEventListener("change", e => {
+    if (e.target.matches('[data-cw="region"]')) { const f = $("[data-cw-custom]"); if (f) f.classList.toggle("hidden", e.target.value !== "custom"); }
     const t = e.target;
     if (t.dataset.input === "mcp-auth") { const f = $("#mcp-token-field"); if (f) f.classList.toggle("hidden", t.value !== "token"); const adv = $("#mcp-adv"); if (adv) adv.classList.toggle("hidden", t.value !== "oauth"); return; }
     if (t.dataset.input === "mcp-ack") { const b = $("#mcp-create"); if (b) b.disabled = !t.checked; return; }
@@ -3279,6 +3384,16 @@ Write in the language the person uses.` }],
     const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
     if (!files.length) return;
     const zone = e.target.closest && e.target.closest("[data-drop]");
+    if (ui.view === "barry-call" && ag) {
+      const card = e.target.closest && e.target.closest(".bm-card[id^='up-']");
+      if (card && files[0]) bcFileFor(card.id.slice(3), { name: files[0].name, size: files[0].size });
+      return;
+    }
+    if (ui.view === "tasks") { // a file dropped on a task's upload box
+      const box = e.target.closest && e.target.closest("[data-task-drop]");
+      if (box) { ui.taskFiles[box.dataset.taskDrop] = files.slice(0, 1).map(f => ({ name: f.name, size: f.size })); delete ui.taskSaveAs[box.dataset.taskDrop]; renderMain(); }
+      return;
+    }
     if (zone && zone.dataset.drop === "knowledge") addFiles("knowledge", files);
     else if (zone && zone.dataset.scope === "preview") addFiles("preview", files);
     else if (ui.view === "agent" && editableAgent()) addFiles("knowledge", files);
@@ -3298,10 +3413,611 @@ Write in the language the person uses.` }],
     updateJump();
   }, true);
 
+  // ═════════════════════════ Tasks — when Barry needs your help
+  // Barry raises a task when it can't learn something from observed work alone: upload a document it saw
+  // you fill in, answer a few questions, or explain a step. Answers go to your company's knowledge base,
+  // the process's knowledge map and its simulation. In this demo tasks are shared with the dashboard
+  // through localStorage "barry.tasks.v1"; in production they come from the Barry API.
+  const TASK_KEY = "barry.tasks.v1";
+  const TKIND = { upload: ["Upload a document", "upload"], question: ["Answer a few questions", "help"], context: ["Explain how you work", "file"], call: ["Call with Barry", "phone"] };
+  const taskStore = () => {
+    let t; try { t = JSON.parse(localStorage.getItem(TASK_KEY)); } catch { t = null; }
+    if (!t || !Array.isArray(t.tasks)) t = { tasks: [], seen: [], auto: true };
+    const have = new Set(t.tasks.map(x => x.id).concat(t.removed || [])), add = (D.TASKS || []).filter(x => !have.has(x.id));
+    let fill = false; (D.TASKS || []).forEach(seed => { const x = t.tasks.find(y => y.id === seed.id); if (x && !x.tools && seed.tools) { x.tools = seed.tools; fill = true; } });
+    if (add.length || fill || !localStorage.getItem(TASK_KEY)) { t.tasks = JSON.parse(JSON.stringify(add)).concat(t.tasks); localStorage.setItem(TASK_KEY, JSON.stringify(t)); }
+    return t;
+  };
+  const taskSave = (t) => { try { localStorage.setItem(TASK_KEY, JSON.stringify(t)); } catch { /* private mode */ } };
+  const tasksOpen = () => taskStore().tasks.filter(t => t.status === "open");
+  ui.tasksTab = "todo"; ui.taskFiles = {}; ui.taskSaveAs = {};
+  const nowLabel = () => { const d = new Date(); return `today ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const kb = n => (n ? `${Math.max(1, Math.round(n / 1024))} KB` : "");
+  const extOf = n => (String(n).match(/\.[a-z0-9]+$/i) || [""])[0];
+
+  function callCard(t) {
+    return `<article class="tk-card call-special" id="task-${t.id}">
+      <div class="cs-stage"><div class="orb cs-orb" data-orb="thinking" aria-hidden="true"></div>
+        <button class="cs-play" data-action="task-call" data-id="${t.id}" aria-label="Start the call with Barry">${icon("play")}</button>
+        <span class="cs-hint">${t.scheduled ? `Booked for ${esc(t.scheduled)}` : "Select to talk to Barry"}</span></div>
+      <div class="cs-body">
+        <div class="cs-eyebrow"><span>${icon("phone")}Call with Barry · ${t.duration || 15} min</span><span class="tk-due">${icon("clock")}Due ${esc(t.due)}</span></div>
+        <h3>${esc(t.title)}</h3>
+        <p class="tk-why">${esc(t.why)}</p>${t.source === "You" || t.cadence ? `<span class="tk-from">${t.source === "You" ? "Sent by your admin" : ""}${t.source === "You" && t.cadence ? " · " : ""}${t.cadence ? `Repeats ${esc(t.cadence)}` : ""}</span>` : ""}
+        <div class="cs-agenda"><small>Barry will ask</small>${(t.questions || []).map((q, i) => `<div class="cs-q"><i>${i + 1}</i><span>${esc(q)}</span></div>`).join("")}</div>
+        <div class="cs-foot">
+          <button class="btn primary cs-go" data-action="task-call" data-id="${t.id}">${icon("phone")}Start call now</button>
+          ${t.scheduled ? "" : `<span class="cs-or">or</span>${(t.slots || []).filter(x => x !== "Now").map(x => `<button class="cs-slot" data-action="task-slot" data-id="${t.id}" data-slot="${esc(x)}">${esc(x)}</button>`).join("")}`}
+          <span class="grow"></span><button class="btn ghost" data-action="task-decline" data-id="${t.id}">Not something I do</button></div>
+        <p class="cs-note">${icon("info")}A Barry agent asks the questions out loud and you answer in your own words. ${esc(t.procName)} · goes to ${(t.feeds || []).map(esc).join(" · ")}.</p>
+      </div></article>`;
+  }
+  function taskCard(t) {
+    if (t.kind === "call" && t.status === "open") return callCard(t);
+    const [label, ic] = TKIND[t.kind] || TKIND.question, done = t.status !== "open", a = t.answer || {};
+    const file = (ui.taskFiles[t.id] || [])[0];
+    const body = done ? `<div class="tk-done">${icon("check")}<div><b>${t.status === "done" ? `Sent ${esc(a.at || "")}${a.via ? ` · with ${esc(a.via)}` : ""}` : "You said this isn't for you"}</b><span>${t.status === "done" ? esc(t.result || `Going to: ${(t.feeds || []).join(", ")}`) : esc(a.reason || "")}</span>
+        ${a.transcript ? `<span class="tk-filechip">${icon("phone")}${esc(a.text || "Call")} · ${a.transcript.filter(x => x[0] === "you").length} answers</span>` : ""}
+        ${a.files && a.files.length ? `<span class="tk-filechip">${icon("file")}${esc(a.files[0].name)}</span>` : ""}</div></div>`
+      : t.kind === "upload" ? `<div class="tk-up">
+          <div class="tk-want">${icon("file")}<div><small>Barry is asking for</small><b>${esc(t.doc)}</b></div></div>
+          ${file ? `<div class="tk-picked"><span class="tk-filechip">${icon("check")}${esc(file.name)}${file.size ? ` · ${kb(file.size)}` : ""}</span><button class="btn ghost" data-action="task-pick" data-id="${t.id}">Choose another</button></div>
+            <label class="tk-saveas"><span>Save as</span><input class="input" data-input="task-saveas" data-id="${t.id}" value="${esc(ui.taskSaveAs[t.id] || (t.doc ? t.doc.replace(/\.[a-z0-9]+$/i, "") + extOf(file.name) : file.name))}"></label>`
+          : `<button class="tk-drop" data-action="task-pick" data-id="${t.id}" data-task-drop="${t.id}">${icon("upload")}<b>Choose the file</b><span>or drop it here · Word, Excel, PDF</span></button>`}</div>`
+      : t.kind === "call" ? `<div class="tk-call">
+          <div class="tk-agenda"><small>Barry will ask about</small><ol>${(t.questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ol></div>
+          <div class="tk-slots"><span>${icon("clock")}About ${t.duration || 15} minutes${t.scheduled ? ` · booked for <b>${esc(t.scheduled)}</b>` : ""}</span>
+            ${t.scheduled ? "" : `<span class="tk-slot-pick">${(t.slots || []).filter(x => x !== "Now").map(x => `<button class="btn ghost" data-action="task-slot" data-id="${t.id}" data-slot="${esc(x)}">${esc(x)}</button>`).join("")}</span>`}</div></div>`
+      : t.kind === "question" ? `<ol class="tk-qs">${(t.questions || []).map((q, i) => `<li><label>${esc(q)}</label><textarea class="input autosize" rows="2" data-input="task-a" data-id="${t.id}" data-i="${i}" placeholder="Your answer">${esc(((ui.taskDraft || {})[t.id] || [])[i] || "")}</textarea></li>`).join("")}</ol>`
+      : `<p class="tk-prompt">${esc(t.prompt || "")}</p><textarea class="input autosize" rows="4" data-input="task-a" data-id="${t.id}" data-i="0" placeholder="In your own words">${esc(((ui.taskDraft || {})[t.id] || [])[0] || "")}</textarea>`;
+    return `<article class="tk-card${done ? " done" : ""}" id="task-${t.id}">
+      <div class="tk-top">${taskGlyph(t.kind)}<div class="tk-meta"><span>${label}</span><span>${esc(t.procName || "")}${t.step ? ` · ${esc(t.step)}` : ""}</span></div>${done ? "" : `<span class="tk-due">${icon("clock")}Due ${esc(t.due)}</span>`}</div>
+      <h3>${esc(t.title)}</h3>
+      <p class="tk-why">${esc(t.why)}</p>${t.source === "You" || t.cadence ? `<span class="tk-from">${t.source === "You" ? "Sent by your admin" : ""}${t.source === "You" && t.cadence ? " · " : ""}${t.cadence ? `Repeats ${esc(t.cadence)}` : ""}</span>` : ""}
+      ${body}
+      ${done ? "" : `<div class="tk-foot"><span class="tk-goes">${icon("share")}Goes to ${(t.feeds || []).map(esc).join(" · ")}</span><span class="grow"></span>
+        <button class="btn ghost" data-action="task-decline" data-id="${t.id}">Not something I do</button>
+        ${t.kind !== "call" ? `<button class="btn" data-action="task-agent" data-id="${t.id}">${icon("phone")}Do it with Barry</button>` : ""}
+        ${t.kind === "call" ? `<button class="btn primary" data-action="task-call" data-id="${t.id}">${icon("phone")}Start call now</button>` : `<button class="btn primary" data-action="task-send" data-id="${t.id}">${t.kind === "upload" ? "Upload" : "Send"}</button>`}</div>`}
+    </article>`;
+  }
+  function viewTasks() {
+    const all = taskStore().tasks, open = all.filter(t => t.status === "open"), done = all.filter(t => t.status !== "open");
+    const list = ui.tasksTab === "done" ? done : open;
+    return `<div class="topbar">${expandBtn()}<span class="grow"></span></div>
+      <div class="page"><div class="page-inner tk-page">
+        <h1 class="headline">Tasks.<span>Barry needs your help to learn how the work really gets done.</span></h1>
+        <div class="page-actions"><div class="tabs">
+          <button class="${ui.tasksTab === "todo" ? "on" : ""}" data-action="tasks-tab" data-tab="todo">${icon("tasks")}To do <small>${open.length}</small></button>
+          <button class="${ui.tasksTab === "done" ? "on" : ""}" data-action="tasks-tab" data-tab="done">${icon("check")}Done <small>${done.length}</small></button></div></div>
+        <p class="tk-note">${icon("info")}Barry asks because it saw you do this work. What you send goes to your company's knowledge base, so agents and colleagues can follow it. It's never used to score you.</p>
+        <div class="tk-grid">${list.length ? list.map(taskCard).join("") : `<div class="tk-empty">${icon("check")}<b>${ui.tasksTab === "done" ? "Nothing sent yet" : "You're all caught up"}</b><span>${ui.tasksTab === "done" ? "Tasks you complete appear here." : "Barry will let you know when it needs your help."}</span></div>`}</div>
+      </div></div>`;
+  }
+  // Pick a file: the native picker in the app, a normal file input in a browser preview.
+  async function taskPick(id) {
+    let files = [];
+    if (NATIVE) { try { files = await bridge.call("pickFiles", { message: "Choose the document Barry asked for" }) || []; } catch { files = []; } }
+    else files = await new Promise(res => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".doc,.docx,.xls,.xlsx,.xlsm,.pdf,.ppt,.pptx,.csv,.txt"; inp.onchange = () => res([...inp.files].map(f => ({ name: f.name, size: f.size }))); inp.click(); });
+    if (!files.length) return;
+    ui.taskFiles[id] = files.slice(0, 1).map(f => ({ name: f.name, size: f.size || 0 })); delete ui.taskSaveAs[id];
+    renderMain();
+  }
+  function taskSend(id) {
+    const st = taskStore(), t = st.tasks.find(x => x.id === id); if (!t) return;
+    const by = `a ${t.team} team member`;
+    if (t.kind === "upload") {
+      const f = (ui.taskFiles[id] || [])[0]; if (!f) { toast("Choose the file first"); return; }
+      const name = (ui.taskSaveAs[id] || (t.doc ? t.doc.replace(/\.[a-z0-9]+$/i, "") + extOf(f.name) : f.name)).trim() || f.name;
+      t.answer = { files: [{ name, size: f.size, original: f.name }], at: nowLabel(), by };
+    } else {
+      const a = ((ui.taskDraft || {})[id] || []).map(x => (x || "").trim());
+      const need = t.kind === "question" ? (t.questions || []).length : 1;
+      if (a.filter(Boolean).length < Math.min(1, need) || !a[0]) { toast(t.kind === "question" ? "Answer at least the first question" : "Write a few words first"); return; }
+      t.answer = t.kind === "question" ? { answers: a.slice(0, need), at: nowLabel(), by } : { text: a[0], at: nowLabel(), by };
+    }
+    t.status = "done"; taskSave(st); delete ui.taskFiles[id]; if (ui.taskDraft) delete ui.taskDraft[id];
+    toast(t.kind === "upload" ? `Uploaded. ${t.doc || "The document"} goes to the knowledge base` : "Sent. Thank you, that goes to the knowledge base");
+    taskBadge(); render();
+  }
+  function taskDecline(id) {
+    const st = taskStore(), t = st.tasks.find(x => x.id === id); if (!t) return;
+    modal(`<div class="modal-head"><h2>Not something you do?</h2></div><div class="modal-body"><p class="muted" style="margin:0 0 10px">Tell Barry why, so it asks the right person next time.</p>
+      <select class="select" id="tk-reason"><option>I don't do this step</option><option>I don't use this document</option><option>Someone else owns it</option><option>It's confidential</option></select></div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="task-decline-go" data-id="${id}">Send</button></div>`);
+  }
+  // New tasks: a banner in the app, a macOS notification and the count on the Dock icon.
+  function taskBadge() { Promise.resolve(bridge.call("setBadge", { count: tasksOpen().length })).catch(() => {}); renderSide(); if ($("#barry-launcher")) mountLauncher(); }
+  function taskNotify() {
+    const st = taskStore(), seen = new Set(st.seen || []), fresh = st.tasks.filter(t => t.status === "open" && !seen.has(t.id));
+    if (fresh.length) {
+      const t = fresh[0], body = t.source === "You" ? `Your admin asked: ${t.title}` : t.kind === "upload" ? `Please upload “${t.doc}” for ${t.procName}.` : `${t.title} (${t.procName})`;
+      Promise.resolve(bridge.call("notify", { title: fresh.length > 1 ? `Barry has ${fresh.length} new tasks for you` : "Barry needs your help", body })).catch(() => {});
+      showTaskBanner(fresh.length > 1 ? `${fresh.length} new tasks from Barry` : "New task from Barry", body);
+      st.seen = [...seen, ...fresh.map(x => x.id)]; taskSave(st);
+    }
+    taskBadge();
+  }
+  function showTaskBanner(title, body) {
+    let b = $("#task-banner"); if (!b) { b = document.createElement("div"); b.id = "task-banner"; document.body.appendChild(b); }
+    b.innerHTML = `${taskGlyph("call")}<div><b>${esc(title)}</b><span>${esc(body)}</span></div><button class="btn primary" data-action="go" data-view="tasks">Open</button><button class="icon-btn" data-action="task-banner-close" title="Dismiss">${icon("x")}</button>`;
+    b.classList.add("show"); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("show"), 9000);
+  }
+  /* Barry's voice orb: a port of orb-ui's "cloud" theme (github.com/exprmntl/orb-ui, MIT License,
+     Copyright (c) 2026 Alexander Chen) to plain JavaScript, recoloured in Barry's coral palette.
+     A WebGL sphere of warped cloud noise with a bright horizon band. States: "idle" (a small launch dot),
+     "connecting" (spinner), "thinking" (slow drift), "listening" (shrinks with your voice) and
+     "speaking" (swells with Barry's voice), with orb-ui's entrance: hold, grow with overshoot, settle. */
+  const ORB = {
+    colors: { deep: "#C7301F", upper: "#FB5B4E", lower: "#FDA58F", highlight: "#FFF1E8", launch: "#E8412F", spinner: "#FB5B4E" },
+    geometry: { listeningMinScale: 0.796, speakingMaxScale: 1.2145, idleDotScale: 0.063 },
+    motion: { responseExponent: 1, activityRiseMs: 210, activityFallMs: 380, stateTransitionMs: 250, idleSpeed: 0.24, listeningBaseSpeed: 0.72, listeningSpeedRange: 0.78,
+      speakingBaseSpeed: 1.65, speakingSpeedRange: 1.55, entranceHoldMs: 180, entranceGrowMs: 300, entranceSettleMs: 1350 }
+  };
+  const ORB_VERT = "attribute vec2 a_position; void main() { gl_Position = vec4(a_position, 0.0, 1.0); }";
+  const glslColor = hex => `vec3(${[1, 3, 5].map(o => (parseInt(hex.slice(o, o + 2), 16) / 255).toFixed(6)).join(", ")})`;
+  const ORB_FRAG = `precision highp float;
+uniform vec2 u_resolution; uniform float u_time; uniform float u_activity;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
+float fbm(vec2 p) { float v = 0.0; float a = 0.52; mat2 r = mat2(0.80, 0.60, -0.60, 0.80);
+  for (int o = 0; o < 5; o++) { v += a * noise(p); p = r * p * 1.92 + vec2(9.7, 4.3); a *= 0.5; } return v; }
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution; vec2 centered = uv - 0.5; float radius = length(centered);
+  float edge = 1.0 - smoothstep(0.488, 0.5, radius); if (edge <= 0.0) discard;
+  vec2 p = centered * 2.0; float t = u_time;
+  vec2 warp = vec2(fbm(p * 1.02 + vec2(t * 0.34, -t * 0.24)), fbm(p * 1.08 + vec2(-t * 0.27, t * 0.32) + vec2(6.7, 2.9)));
+  vec2 curl = vec2(sin(p.y * 2.4 + t * 0.68 + warp.y * 3.2), cos(p.x * 2.1 - t * 0.61 + warp.x * 3.0));
+  vec2 warped = p + (warp - 0.5) * (1.18 + u_activity * 0.38) + curl * (0.035 + u_activity * 0.07);
+  float broad = fbm(warped * 0.92 + vec2(t * 0.14, -t * 0.18));
+  float folded = fbm(warped * 1.66 + vec2(-t * 0.23, t * 0.19) + 5.2);
+  float field = mix(broad, folded, 0.3 + u_activity * 0.14);
+  float horizon = 0.46 + 0.08 * sin((uv.x + warp.x * 0.2) * 5.4 + t * 0.42) + 0.16 * (broad - 0.5);
+  float upper = smoothstep(horizon - 0.12, horizon + 0.08, uv.y);
+  float band = exp(-pow((uv.y - horizon) * (5.2 + u_activity * 0.8), 2.0));
+  float cloud = smoothstep(0.24, 0.79, field);
+  vec3 deepC = ${glslColor(ORB.colors.deep)}; vec3 upperC = ${glslColor(ORB.colors.upper)}; vec3 lowerC = ${glslColor(ORB.colors.lower)}; vec3 milk = ${glslColor(ORB.colors.highlight)};
+  vec3 color = mix(lowerC, upperC, upper);
+  float upperDepth = upper * (0.14 + smoothstep(0.42, 0.78, folded) * 0.5); color = mix(color, deepC, upperDepth);
+  float milkAmount = clamp(band * (0.42 + cloud * 0.62), 0.0, 0.88); color = mix(color, milk, milkAmount);
+  float lowerMist = (1.0 - upper) * smoothstep(0.58, 0.9, broad) * 0.18; color = mix(color, milk, lowerMist);
+  color += (noise(gl_FragCoord.xy * 0.64) - 0.5) / 255.0;
+  gl_FragColor = vec4(color, edge);
+}`;
+  const oClamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const orbFollow = (cur, target, riseMs, fallMs, dt) => { const ms = target > cur ? riseMs : fallMs; if (ms <= 0) return target; return cur + (target - cur) * (1 - Math.pow(0.1, (dt * 1000) / ms)); };
+  const smoothRange = (v, a, b) => { const p = oClamp((v - a) / (b - a)); return p * p * (3 - 2 * p); };
+  const visibleState = st => st === "listening" || st === "speaking" || st === "thinking";
+  function orbRenderer(canvas, diameter) {
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return null;
+    const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (gl.getShaderParameter(x, gl.COMPILE_STATUS)) return x; console.warn("Barry orb shader:", gl.getShaderInfoLog(x)); return null; };
+    const vs = sh(gl.VERTEX_SHADER, ORB_VERT), fs = sh(gl.FRAGMENT_SHADER, ORB_FRAG); if (!vs || !fs) return null;
+    const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    const buf = gl.createBuffer(), pos = gl.getAttribLocation(prog, "a_position"), uRes = gl.getUniformLocation(prog, "u_resolution"), uTime = gl.getUniformLocation(prog, "u_time"), uAct = gl.getUniformLocation(prog, "u_activity");
+    const px = Math.max(1, Math.round(diameter * Math.min(window.devicePixelRatio || 1, 2))); canvas.width = px; canvas.height = px;
+    gl.viewport(0, 0, px, px); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0); gl.uniform2f(uRes, px, px);
+    return { draw(t, a) { gl.uniform1f(uTime, t); gl.uniform1f(uAct, a); gl.drawArrays(gl.TRIANGLES, 0, 6); }, destroy() { gl.deleteProgram(prog); gl.deleteBuffer(buf); gl.deleteShader(vs); gl.deleteShader(fs); } };
+  }
+  function entranceScale(elapsed) {
+    const { entranceHoldMs: hold, entranceGrowMs: grow, entranceSettleMs: settle } = ORB.motion, dot = ORB.geometry.idleDotScale, OVER = 1.178;
+    if (elapsed <= hold) return dot;
+    if (elapsed <= hold + grow) return dot + (OVER - dot) * (1 - Math.pow(1 - (elapsed - hold) / grow, 3));
+    const se = elapsed - hold - grow; if (se >= settle) return 1;
+    return 1 + (OVER - 1) * Math.pow(1 - oClamp(se / settle), 2);
+  }
+  // host: an element with class "orb"; it holds the launch dot, the cloud surface and the spinner.
+  function makeOrb(host, initial = "idle") {
+    const D0 = host.clientWidth || 200, M = ORB.motion, G = ORB.geometry;
+    host.innerHTML = `<span class="orb-launch" style="background:${ORB.colors.launch}"></span><canvas class="orb-surface"></canvas><span class="orb-spin" style="border-color:${ORB.colors.spinner} ${ORB.colors.spinner} rgba(251,91,78,.24) rgba(251,91,78,.24)"></span>`;
+    const launch = host.children[0], canvas = host.children[1], spin = host.children[2];
+    const renderer = orbRenderer(canvas, D0);
+    if (!renderer) canvas.style.background = `linear-gradient(180deg, ${ORB.colors.deep} 2%, ${ORB.colors.upper} 32%, ${ORB.colors.highlight} 52%, ${ORB.colors.lower} 84%)`;
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const o = { state: initial, volume: 0, alive: true };
+    let prev = initial, entrance = visibleState(initial) ? performance.now() : undefined, vol = 0, audio = 1, opacity = visibleState(initial) ? 1 : 0, exitScale = 1, spinOp = initial === "connecting" ? 1 : 0, flow = 0, last = performance.now();
+    const frame = now => {
+      if (!o.alive || !host.isConnected) { o.alive = false; if (renderer) renderer.destroy(); return; }
+      const dt = Math.min((now - last) / 1000, 0.05); last = now;
+      const st = o.state;
+      if (st !== prev) { if (visibleState(st) && !visibleState(prev)) entrance = now; if (st === "idle") entrance = undefined; prev = st; }
+      vol = reduce ? 0 : orbFollow(vol, Math.pow(oClamp(o.volume), M.responseExponent), M.activityRiseMs, M.activityFallMs, dt);
+      let audioTarget = 1;
+      if (st === "listening") audioTarget = 1 - vol * (1 - G.listeningMinScale);
+      if (st === "speaking") audioTarget = 1 + vol * (G.speakingMaxScale - 1);
+      audio = reduce ? 1 : orbFollow(audio, audioTarget, M.stateTransitionMs, M.stateTransitionMs, dt);
+      const visible = visibleState(st), idleDot = st === "idle";
+      const opTarget = visible || idleDot ? 1 : 0;
+      opacity = reduce ? opTarget : orbFollow(opacity, opTarget, M.stateTransitionMs, M.stateTransitionMs, dt);
+      exitScale = reduce ? 1 : orbFollow(exitScale, visible || idleDot ? 1 : 0.92, M.stateTransitionMs, M.stateTransitionMs, dt);
+      let scale = audio * exitScale, surface = idleDot ? 0 : 1, launchOp = idleDot ? opacity : 0;
+      if (idleDot) scale = G.idleDotScale;
+      if (visible && entrance !== undefined && !reduce) {
+        const el = now - entrance, infl = oClamp((el - M.entranceHoldMs - M.entranceGrowMs) / M.entranceSettleMs);
+        scale = entranceScale(el) * (1 + (audio - 1) * infl);
+        surface = smoothRange(el, M.entranceHoldMs + M.entranceGrowMs * 0.22, M.entranceHoldMs + M.entranceGrowMs * 0.8);
+        launchOp = opacity * (1 - smoothRange(el, M.entranceHoldMs + M.entranceGrowMs * 0.58, M.entranceHoldMs + M.entranceGrowMs));
+        if (el >= M.entranceHoldMs + M.entranceGrowMs + M.entranceSettleMs) entrance = undefined;
+      }
+      spinOp = reduce ? (st === "connecting" ? 1 : 0) : orbFollow(spinOp, st === "connecting" ? 1 : 0, M.stateTransitionMs, M.stateTransitionMs, dt);
+      canvas.style.opacity = String(opacity * surface); canvas.style.transform = `scale(${scale})`;
+      launch.style.opacity = String(launchOp); launch.style.transform = `scale(${scale})`;
+      spin.style.opacity = String(spinOp); spin.style.transform = `rotate(${reduce ? 45 : now * 0.34}deg)`;
+      let speed = M.idleSpeed, activity = 0.1;
+      if (st === "listening") { speed = M.listeningBaseSpeed + vol * M.listeningSpeedRange; activity = 0.28 + vol * 0.32; }
+      else if (st === "speaking") { speed = M.speakingBaseSpeed + vol * M.speakingSpeedRange; activity = 0.66 + vol * 0.34; }
+      if (!reduce) flow += dt * speed;
+      if (renderer) renderer.draw(flow, activity);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    return { set(st) { o.state = st; }, volume(v) { o.volume = v; }, stop() { o.alive = false; } };
+  }
+  const TASK_GLYPH = {
+    upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M12 17.5v-6"/><path d="m9.5 14 2.5-2.5 2.5 2.5"/></svg>',
+    question: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/><path d="M10 9.6a2.1 2.1 0 1 1 3 1.9c-.6.3-1 .8-1 1.5"/><circle cx="12" cy="15.6" r=".5" fill="currentColor"/></svg>',
+    context: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="6" cy="17.5" r="1.6"/><path d="M10.5 6.5h8M10.5 12h8M10.5 17.5h5"/></svg>'
+  };
+  const taskGlyph = kind => `<span class="tk-ic k-${kind}">${kind === "call" ? '<span class="barry-orb tk-orb" data-orb data-orb-tone="coral" aria-hidden="true"></span>' : TASK_GLYPH[kind] || TASK_GLYPH.question}</span>`;
+  function mountOrbs() { document.querySelectorAll(".orb[data-orb]:not([data-on])").forEach(el => { el.dataset.on = "1"; el._orb = makeOrb(el, el.dataset.orb || "thinking"); }); }
+
+  /* ═════════════════════ Barry – Task Agent (ElevenLabs Agents Platform)
+     Public agent, started by id: the app holds no API key. Raw WebSocket client: mic audio up as 16 kHz
+     PCM, Barry's voice back as PCM through Web Audio, typed messages as user_message, and the agent's
+     client tools: request_file_upload (upload card in the chat; saved to the knowledge base, tagged)
+     and complete_task (answers saved, task done). */
+  const ELEVEN = { agentId: "agent_4001m9k0ckk6en4t0e5s2bevfsw3", url: "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=", name: "Barry – Task Agent" };
+  function elevenSession({ text, vars, on }) {
+    const s = { ws: null, ctx: null, out: null, inAn: null, mic: null, src: null, proc: null, playAt: 0, sources: [], muted: false, closed: false, id: null, outRate: 16000, inRate: 16000 };
+    const emit = (t, d, x) => { try { on && on(t, d, x); } catch (err) { console.warn(err); } };
+    const send = o => { if (s.ws && s.ws.readyState === 1) s.ws.send(JSON.stringify(o)); };
+    const rate = f => +(String(f || "pcm_16000").split("_")[1]) || 16000;
+    const ensureCtx = () => { if (!s.ctx) { s.ctx = new (window.AudioContext || window.webkitAudioContext)(); s.out = s.ctx.createAnalyser(); s.out.fftSize = 512; s.out.connect(s.ctx.destination); } if (s.ctx.state === "suspended") s.ctx.resume(); return s.ctx; };
+    if (!text) ensureCtx(); // inside the click that started the call, so audio may play
+    function play(b64) {
+      const ctx = ensureCtx(), bin = atob(b64), n = bin.length >> 1, f = new Float32Array(n);
+      for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+      const buf = ctx.createBuffer(1, n, s.outRate); buf.copyToChannel(f, 0);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(s.out);
+      const at = Math.max(ctx.currentTime + 0.04, s.playAt); src.start(at); s.playAt = at + buf.duration;
+      s.sources.push(src); src.onended = () => { s.sources = s.sources.filter(x => x !== src); };
+    }
+    function stopPlayback() { s.sources.forEach(x => { try { x.stop(); } catch { /* stopped */ } }); s.sources = []; s.playAt = 0; }
+    async function startMic() {
+      try {
+        const ctx = ensureCtx();
+        s.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        if (s.closed) { s.mic.getTracks().forEach(t => t.stop()); return; }
+        s.src = ctx.createMediaStreamSource(s.mic); s.inAn = ctx.createAnalyser(); s.inAn.fftSize = 512; s.src.connect(s.inAn);
+        s.proc = ctx.createScriptProcessor(4096, 1, 1);
+        const ratio = ctx.sampleRate / s.inRate;
+        s.proc.onaudioprocess = e => {
+          if (s.closed) return;
+          const inp = e.inputBuffer.getChannelData(0), len = Math.floor(inp.length / ratio), pcm = new Int16Array(len);
+          for (let i = 0; i < len; i++) { const k0 = Math.floor(i * ratio), k1 = Math.max(k0 + 1, Math.floor((i + 1) * ratio)); let acc = 0; for (let k = k0; k < k1; k++) acc += inp[k] || 0; pcm[i] = s.muted ? 0 : Math.max(-1, Math.min(1, acc / (k1 - k0))) * 0x7fff; }
+          const u8 = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+          send({ user_audio_chunk: btoa(bin) });
+        };
+        const sink = ctx.createGain(); sink.gain.value = 0; s.src.connect(s.proc); s.proc.connect(sink); sink.connect(ctx.destination);
+        emit("mic", true);
+      } catch (err) { emit("mic", false, err); }
+    }
+    const level = an => { if (!an) return 0; const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let sum = 0; for (let i = 0; i < a.length; i++) { const x = (a[i] - 128) / 128; sum += x * x; } return Math.min(1, Math.sqrt(sum / a.length) * 4); };
+    function cleanup() { stopPlayback(); if (s.proc) { s.proc.onaudioprocess = null; try { s.proc.disconnect(); } catch { /* */ } } if (s.src) { try { s.src.disconnect(); } catch { /* */ } } if (s.mic) s.mic.getTracks().forEach(t => t.stop()); s.mic = null; }
+    s.ws = new WebSocket(ELEVEN.url + ELEVEN.agentId);
+    s.ws.onopen = () => { send(Object.assign({ type: "conversation_initiation_client_data", dynamic_variables: vars }, text ? { conversation_config_override: { conversation: { text_only: true } } } : {})); emit("open"); };
+    s.ws.onmessage = m => {
+      let d; try { d = JSON.parse(m.data); } catch { return; }
+      if (d.type === "ping") { const e = d.ping_event || {}; setTimeout(() => send({ type: "pong", event_id: e.event_id }), e.ping_ms || 0); }
+      else if (d.type === "conversation_initiation_metadata") { const e = d.conversation_initiation_metadata_event || {}; s.id = e.conversation_id; s.outRate = rate(e.agent_output_audio_format); s.inRate = rate(e.user_input_audio_format); emit("ready", e); if (!text) startMic(); }
+      else if (d.type === "audio") play(d.audio_event.audio_base_64);
+      else if (d.type === "agent_response") emit("agent", d.agent_response_event.agent_response);
+      else if (d.type === "user_transcript") emit("user", d.user_transcription_event.user_transcript);
+      else if (d.type === "interruption") stopPlayback();
+      else if (d.type === "client_tool_call") emit("tool", d.client_tool_call);
+    };
+    s.ws.onerror = () => emit("error");
+    s.ws.onclose = e => { const byUs = s.closed; s.closed = true; cleanup(); emit("close", e, byUs); };
+    return {
+      text: t => send({ type: "user_message", text: t }),
+      // Background facts for the agent mid-conversation; it doesn't answer these on its own.
+      context: t => send({ type: "contextual_update", text: t }),
+      hush: stopPlayback,
+      tool: (id, result, isError) => send({ type: "client_tool_result", tool_call_id: id, result: String(result), is_error: !!isError }),
+      mute(v) { s.muted = v; }, speaking: () => s.sources.length > 0,
+      outLevel: () => level(s.out), inLevel: () => (s.muted ? 0 : level(s.inAn)), voice: () => !text,
+      end() { s.closed = true; try { s.ws.close(); } catch { /* */ } cleanup(); if (s.ctx) s.ctx.close().catch(() => {}); },
+      id: () => s.id
+    };
+  }
+  // Demo: the pseudonym of the person signed in on this laptop, by team (the dashboard reveals names only with DPO approval).
+  const DEMO_EMP = { "Customer Service": "EMP-A08", Finance: "EMP-C07", Sales: "EMP-B03", Operations: "EMP-D33", HR: "EMP-E04", Engineering: "EMP-F09" };
+  const GENERAL_TASK = { id: "chat", kind: "chat", title: "Help Barry learn how your work gets done", procName: "your work", step: "anything Barry should know", team: "Acme", why: "You opened Barry yourself.", questions: ["Is there a document, form or process Barry should learn about?"] };
+  // How Barry sounds on calls. The ElevenLabs agent doesn't allow prompt overrides, so this rides in
+  // its {{agent_briefing}} variable, which its prompt already includes.
+  const AGENT_STYLE = "How to talk: you're a friendly colleague on a quick call, not a survey or a form. Speak casually, in short sentences with contractions. "
+    + "Keep recaps short: react in a few words at most (\"Ah, every support refund.\", \"Got it, PO first.\", \"Makes sense.\"), never a full sentence restating their answer, "
+    + "and never stack two reactions (not \"Oh, interesting. So it's used for all customer support refunds. Got it, that makes sense.\"). Then go straight to the next thing. "
+    + "Never say \"first question\", \"next question\" or read out numbers. Ask one thing at a time, in your own words. "
+    + "If an answer is vague, ask one short follow-up for a concrete example. Keep each turn to one or two short sentences. "
+    + "When you move to another topic or task, sum up the one before in a few words at most, or not at all. "
+    + "Once a task is covered, confirm it in one short sentence at most (not a full summary) and call complete_task, without saying goodbye or suggesting other tasks first: the app tells you what's next, and the call carries on. "
+    + "It's fine to say \"no worries\" or \"take your time\". Finish warmly and thank them by name if you know it.";
+  // "Handle exceptions" → "handling exceptions", so the opening line reads naturally.
+  const GERUND_VERBS = new Set(["handle", "upload", "update", "review", "check", "approve", "process", "match", "send", "create", "file", "record", "reconcile", "close", "open", "assign", "escalate", "prepare", "submit", "verify", "resolve", "book", "pay", "triage", "answer", "route", "log", "fix", "chase", "run", "plan", "set", "ship", "track", "enter", "code", "post", "draft", "schedule", "onboard"]);
+  function stepPhrase(step) {
+    const s = String(step || "your work").trim(), [w, ...rest] = s.split(/\s+/), lw = w.toLowerCase();
+    if (!GERUND_VERBS.has(lw)) return s.charAt(0).toLowerCase() + s.slice(1);
+    const g = ["run", "plan", "set", "ship", "log"].includes(lw) ? lw + lw.slice(-1) + "ing"   // run → running
+      : /[^e]e$/.test(lw) ? lw.slice(0, -1) + "ing" : lw + "ing";                                  // handle → handling
+    return [g, ...rest].join(" ");
+  }
+  function agentVars(t) {
+    const qs = t.questions && t.questions.length ? [...t.questions] : t.prompt ? [t.prompt] : t.doc ? [`Where and when do you use ${t.doc}?`] : ["What should Barry know about this step?"];
+    const tl = t.tools || [], toolQ = tl.length ? `Barry saw you use ${tl.length > 1 ? tl.slice(0, -1).join(", ") + " and " + tl[tl.length - 1] : tl[0]} for this. Is that right, and do you use any other tools for it?` : "Which tools do you use for this step?";
+    if (t.id !== "chat") qs.splice(1, 0, toolQ); // confirming the tools is always the second question
+    return { task_id: t.id, task_title: t.title, task_kind: t.kind, process_name: t.procName || "your work", step_name: stepPhrase(t.step), task_reason: t.why || "",
+      task_questions: qs.map((q, i) => `${i + 1}. ${q}`).join(" "), requested_document: (t.docs && t.docs.length ? t.docs.join("; ") : t.doc) || "none", agent_briefing: AGENT_STYLE + (t.background ? "\n\nAbout this task: " + t.background : ""), person_role: `${t.team} team member`, company_name: "Acme Corp",
+      tools_used: (t.tools || []).join(", ") || "none recorded yet",
+      other_tasks: tasksOpen().filter(x => x.id !== t.id).map(x => `${x.title} (${x.procName})`).join("; ") || "none" };
+  }
+  // Mid-call task change. The agent's variables are fixed when the session starts, so the new task
+  // goes in as a contextual update, and Barry carries on in the same conversation: no second opening.
+  // upNext: Barry lined this task up after finishing one, so it asks before starting it.
+  function agentSwitchNote(t, upNext) {
+    const v = agentVars(t), others = tasksOpen().filter(x => x.id !== t.id).map(x => x.title).join("; ");
+    return (upNext
+      ? `The app has lined up the person's next task and highlighted it on the left. This is the same call: don't greet them or introduce yourself again, and don't end the call. `
+        + `It's already selected, so they don't need to tap anything. In one short sentence, say the last one's done and ask if they'd like to carry on with "${v.task_title}" or pick another one on the left. No goodbyes or thanks for your time: the call carries on. `
+        + `If they're happy to carry on, start straight away. If they'd rather do a different one, ask them to tap it on the left; you'll get its details then.\n\n`
+      : `The person picked a different task in the Barry app. This is the same call: don't greet them, introduce yourself or explain why you're calling again. `
+        + `No recap of the previous task beyond a few words. Move straight on with a short transition (like "Sure, let's do that one") and ask the first thing.\n\n`)
+      + (others ? `Their other open tasks: ${others}.\n` : "")
+      + `Task now: ${v.task_title} (task_id ${v.task_id}). Process: ${v.process_name}. Step: ${v.step_name}. Why Barry is asking: ${v.task_reason || "not given"}.\n`
+      + `Cover these, in your own words, one at a time: ${v.task_questions}\n`
+      + `Tools Barry saw: ${v.tools_used}. Document to ask for: ${v.requested_document}.`
+      + (t.background ? `\nAbout this task: ${t.background}` : "")
+      + `\nWhen this task is covered, call complete_task for it.`;
+  }
+  const nextTask = () => { const open = tasksOpen(); return open.find(t => t.kind === "call") || open[0] || null; };
+  const tagsFor = (t, extra = []) => [...new Set([t.procName, t.step, t.team, ...extra].filter(Boolean).map(x => String(x).trim()))];
+
+  // ── Full call view: task left, orb centre, chat right
+  let ag = null;
+  function openBarryCall(taskId, mode, firstText) {
+    if (ag) closeBarryCall(true);
+    const t = (taskId && taskStore().tasks.find(x => x.id === taskId)) || nextTask() || GENERAL_TASK;
+    ag = { task: t, msgs: [], transcript: [], files: [], pending: {}, session: null, status: "ready", start: 0, muted: false, done: false, speaking: false, collapsed: $("#app").classList.contains("collapsed") };
+    ui.view = "barry-call"; $("#app").classList.add("collapsed", "in-call"); render();
+    if (mode === "voice") bcStart("voice"); else if (mode === "text" && firstText) bcSendText(firstText);
+  }
+  function closeBarryCall(silent) {
+    if (!ag) return; if (ag.session) ag.session.end(); if (ag.timer) clearInterval(ag.timer); if (ag.loop) cancelAnimationFrame(ag.loop);
+    const keep = ag.collapsed; ag = null; $("#app").classList.remove("in-call"); if (!keep) $("#app").classList.remove("collapsed");
+    if (!silent) { ui.view = "tasks"; render(); }
+  }
+  // Picking another task in the left column. With Barry on the line, the same session carries on with
+  // the new task (one opening per call); otherwise the view just loads the task.
+  // opts.upNext: Barry moved on by itself after finishing a task; it only tells the agent, and the
+  // agent asks before starting. Either way the new task is highlighted on the left.
+  function bcSwitchTask(taskId, opts = {}) {
+    const t = taskStore().tasks.find(x => x.id === taskId);
+    if (!ag || !t || (t.id === ag.task.id && !ag.done)) return;
+    const s = ag.session;
+    if (!(s && (ag.status === "live" || ag.status === "connecting"))) { openBarryCall(taskId, null); return; }
+    const n = tasksOpen().findIndex(x => x.id === t.id) + 1;
+    Object.assign(ag, { task: t, transcript: [], files: [], done: false, taskStart: Date.now() });
+    render(); bcOrbLoop();
+    const on = $(".bc-tlist .bc-task.on"); if (on) { on.classList.add("flash"); on.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    bcMsg({ who: "sys", text: `${opts.upNext ? "Up next:" : "Moved on to"} ${n ? `task ${n} · ` : ""}${t.title}` });
+    const go = opts.upNext ? () => s.context(agentSwitchNote(t, true))
+      : () => { s.hush(); s.context(agentSwitchNote(t)); s.text(`Let's move on to "${t.title}".`); };
+    if (ag.status === "live") go(); else ag.onReady = go; // still connecting: switch once it's up
+  }
+  const bcStateText = () => !ag ? "" : ag.done ? "Task complete" : ag.status === "connecting" ? "Connecting…" : ag.status === "live" ? (ag.session && ag.session.voice() ? (ag.speaking ? "Barry is speaking" : "Listening") : "Chatting with Barry") : ag.status === "ended" ? "Call ended" : "Call or send a message";
+  function bcDocs() {
+    const names = [...new Set([...(ag.task.doc ? [ag.task.doc] : []), ...ag.files.map(f => f.name)])];
+    return names.map(n => { const f = ag.files.find(x => x.name === n); return `<div class="bc-doc ${f ? "ok" : ""}">${icon(f ? "check" : "file")}<span><b>${esc(n)}</b><small>${f ? `In the knowledge base · ${esc(f.tags.join(", "))}` : "Requested"}</small></span></div>`; }).join("") || '<small class="bc-muted">None yet. Barry asks in the chat when it needs one.</small>';
+  }
+  // Bottom of the call's left column: every open task, numbered; the current one is marked.
+  function bcTaskList(t) {
+    const list = tasksOpen(), cur = list.findIndex(x => x.id === t.id);
+    return `<div class="bc-tasks"><div class="bc-tasks-h"><span class="bc-k">Your tasks</span><span class="bc-count">${list.length}</span></div>
+      <ol class="bc-tlist">${list.map((x, i) => `<li><button class="bc-task ${i === cur ? "on" : ""}" ${i === cur ? 'aria-current="true"' : `data-action="bc-switch" data-id="${x.id}"`}><span class="bc-num">${i + 1}</span><span class="bc-tt"><span>${esc(x.title)}</span><small>${esc(x.procName || "")}${i === cur ? " · Now" : ""}</small></span></button></li>`).join("") || '<li><small class="bc-muted">Nothing else waiting.</small></li>'}</ol></div>`;
+  }
+  function viewBarryCall() {
+    const t = ag.task, live = ag.status === "live" || ag.status === "connecting";
+    return `<div class="bc"><div class="bc-top"><button class="btn ghost" data-action="bc-back">${icon("chevronLeft")}Back</button><span class="bc-sep"></span><span class="bc-title">${esc(t.title)}</span><span class="grow"></span><span class="bc-agent"><i class="bc-dot ${ag.status}"></i>${ELEVEN.name}</span><span class="bc-by">Voice by ElevenLabs</span></div>
+      <div class="bc-body">
+        <aside class="bc-left">
+          <div class="bc-info" id="bc-info" ${S.bcSplit ? `style="flex-basis:${S.bcSplit}px"` : ""}>
+          <div class="bc-sec bc-what"><span class="bc-k">${esc((TKIND[t.kind] || ["Chat with Barry"])[0])}${t.id !== "chat" ? ` · ${esc(t.id)}` : ""}</span><b>${esc(t.procName || "")}</b><small>${esc(t.step || "")}</small><p>${esc(t.why || "")}</p></div>
+          ${t.questions && t.questions.length ? `<div class="bc-sec"><span class="bc-k">Barry will ask</span><ol class="bc-agenda">${t.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol></div>` : ""}
+          ${t.tools && t.tools.length ? `<div class="bc-sec"><span class="bc-k">Tools Barry saw</span><div class="bc-tools">${t.tools.map(x => `<span>${esc(x)}</span>`).join("")}</div><small>Barry checks these with you and asks if you use any others.</small></div>` : ""}
+          <div class="bc-sec"><span class="bc-k">Documents</span><div id="bc-docs">${bcDocs()}</div></div>
+          </div>
+          <div class="bc-split" data-bc-split role="separator" aria-orientation="horizontal" aria-label="Resize task details and task list" tabindex="0"><i></i></div>
+          ${bcTaskList(t)}
+        </aside>
+        <section class="bc-stage"><div class="bc-stripes"></div>
+          <div class="bc-orbwrap"><div class="orb bc-orb" id="bc-orb" aria-hidden="true"></div><button class="bc-call ${live ? "end" : ""}" data-action="bc-call" aria-label="${live ? "End the call" : "Call Barry"}">${icon("phone")}</button></div>
+          <div class="bc-state" id="bc-state">${bcStateText()}</div>
+          <div class="bc-ctrl"><span class="bc-time" id="bc-time"></span><button class="btn ghost" data-action="bc-mute" disabled>${icon("mic")}<span id="bc-mute-l">Mute</span></button></div>
+        </section>
+        <aside class="bc-chat"><div class="bc-msgs" id="bc-msgs" aria-live="polite">${ag.msgs.length ? ag.msgs.map(bcMsgHTML).join("") : `<div class="bc-empty">${icon("chat")}<span>You can read the task on the left. Call Barry, or send a message to chat.</span></div>`}</div>
+          <form class="bc-input" id="bc-form"><textarea id="bc-in" rows="2" placeholder="Send a message to start a chat"></textarea><div class="bc-row"><button type="button" class="icon-btn" data-action="bc-attach" title="Upload a file to the knowledge base">${icon("upload")}</button><span class="grow"></span><button class="send" type="submit" aria-label="Send">${icon("arrowUp")}</button></div></form></aside>
+      </div></div>`;
+  }
+  function bcMsgHTML(m) {
+    if (m.who === "sys") return `<div class="bm-sys">${esc(m.text)}</div>`;
+    if (m.who === "you") return `<div class="bm you">${m.file ? `<span class="bm-file">${icon("file")}${esc(m.file)}</span>` : ""}${m.text ? `<p>${esc(m.text)}</p>` : ""}</div>`;
+    if (m.kind === "upload") return `<div class="bm-card" id="up-${esc(m.toolId)}"><span class="bm-ic">${icon("upload")}</span><div><small>Barry asked for a file</small><b>${esc(m.doc)}</b><p>${esc(m.reason || "")}</p>${m.state === "done" ? `<span class="bm-ok">${icon("check")}Saved to the knowledge base as ${esc(m.saved)} · tagged ${esc(m.tags)}</span>` : m.state === "skipped" ? '<span class="bm-skip">Skipped</span>' : `<div class="bm-acts"><button class="btn primary" data-action="bc-upload" data-tool="${esc(m.toolId)}">${icon("upload")}Choose file</button><button class="btn ghost" data-action="bc-skip" data-tool="${esc(m.toolId)}">Skip</button><span class="bm-drop">or drop it here</span></div>`}</div></div>`;
+    if (m.kind === "done") return `<div class="bm-card done"><span class="bm-ic">${icon("check")}</span><div><small>Task complete</small><b>${esc(m.title || "")}</b><p>${esc(m.text)}</p><span class="bm-ok">Saved to the knowledge base · tagged ${esc(m.tags)}</span></div></div>`;
+    return `<div class="bm agent"><span class="bm-av barry-orb" data-orb data-orb-tone="coral" aria-hidden="true"></span><p>${esc(m.text)}</p></div>`;
+  }
+  function bcMsg(m) { if (!ag) return; ag.msgs.push(m); const box = $("#bc-msgs"); if (!box) return; const e = box.querySelector(".bc-empty"); if (e) e.remove(); box.insertAdjacentHTML("beforeend", bcMsgHTML(m)); box.scrollTop = box.scrollHeight; }
+  function bcRefresh() {
+    if (!ag) return;
+    const st = $("#bc-state"); if (st) st.textContent = bcStateText();
+    const live = ag.status === "live" || ag.status === "connecting", b = $(".bc-call"); if (b) { b.classList.toggle("end", live); b.setAttribute("aria-label", live ? "End the call" : "Call Barry"); }
+    const d = $(".bc-dot"); if (d) d.className = `bc-dot ${ag.status}`;
+    const mu = $("[data-action='bc-mute']"); if (mu) mu.disabled = !(ag.session && ag.session.voice() && ag.status === "live");
+    const inp = $("#bc-in"); if (inp) inp.placeholder = ag.status === "live" ? "Send a message" : "Send a message to start a chat";
+    const docs = $("#bc-docs"); if (docs) docs.innerHTML = bcDocs();
+  }
+  function bcStart(mode) {
+    if (!ag || ag.session) return;
+    ag.status = "connecting"; ag.done = false; ag.mode = mode; bcRefresh();
+    const me = ag;
+    ag.session = elevenSession({ text: mode === "text", vars: agentVars(ag.task), on: (type, d, x) => {
+      if (ag !== me) return;
+      if (type === "ready") { ag.status = "live"; ag.start = ag.taskStart = Date.now(); bcMsg({ who: "sys", text: mode === "text" ? "Chat started" : "Call started" }); bcTimer(); if (ag.onReady) { const f = ag.onReady; ag.onReady = null; f(); } if (ag.queued) { const q = ag.queued; ag.queued = null; ag.session.text(q); } }
+      else if (type === "agent") { ag.transcript.push(["barry", d]); bcMsg({ who: "agent", text: d }); if (mode === "text") { ag.speaking = true; setTimeout(() => { if (ag) { ag.speaking = false; bcRefresh(); } }, 1400); } }
+      else if (type === "user" && /^[\s.…]*$/.test(d || "")) { /* silence */ }
+      else if (type === "user") { const last = ag.transcript[ag.transcript.length - 1]; if (!(last && last[0] === "you" && last[1] === d)) { ag.transcript.push(["you", d]); bcMsg({ who: "you", text: d }); } }
+      else if (type === "tool") bcTool(d);
+      else if (type === "mic" && d === false) bcMsg({ who: "sys", text: "Barry can't use your microphone. Allow it for Barry in System Settings › Privacy & Security › Microphone, or type in the chat." });
+      else if (type === "error") { if (ag.status !== "live") bcMsg({ who: "sys", text: "Couldn't reach Barry. Check your internet connection and try again." }); }
+      else if (type === "close") { ag.session = null; ag.status = "ended"; if (ag.timer) clearInterval(ag.timer); if (!ag.done) bcMsg({ who: "sys", text: x ? "You ended the call. The task stays open until it's complete." : d && d.code === 1000 ? "Barry ended the call. The task stays open until it's complete." : "The call dropped. Press call to pick up again; the task stays open." }); }
+      bcRefresh();
+    } });
+    bcOrbLoop();
+  }
+  function bcTimer() { if (ag.timer) clearInterval(ag.timer); ag.timer = setInterval(() => { if (!ag) return; const s2 = Math.floor((Date.now() - ag.start) / 1000), el = $("#bc-time"); if (el) el.textContent = `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, "0")}`; }, 1000); }
+  function bcOrbLoop() {
+    if (!ag) return; if (ag.loop) cancelAnimationFrame(ag.loop);
+    const tick = () => {
+      if (!ag) return; const el = $("#bc-orb"), o = el && el._orb;
+      if (o) { const s2 = ag.session;
+        if (ag.status === "connecting") o.set("connecting");
+        else if (s2 && s2.voice() && ag.status === "live") { const sp = s2.speaking(); if (sp !== ag.speaking) { ag.speaking = sp; const st = $("#bc-state"); if (st) st.textContent = bcStateText(); } o.set(sp ? "speaking" : "listening"); o.volume(sp ? s2.outLevel() * 1.5 : s2.inLevel() * 1.8); }
+        else if (ag.status === "live") { o.set(ag.speaking ? "speaking" : "thinking"); o.volume(ag.speaking ? 0.45 : 0); }
+        else { o.set("thinking"); o.volume(0); } }
+      ag.loop = requestAnimationFrame(tick);
+    };
+    ag.loop = requestAnimationFrame(tick);
+  }
+  function bcSendText(text) {
+    if (!ag || !String(text).trim()) return;
+    ag.transcript.push(["you", text]); bcMsg({ who: "you", text });
+    if (ag.session && ag.status === "live") ag.session.text(text); else { ag.queued = text; if (!ag.session) bcStart("text"); }
+  }
+  async function pickOne(message) {
+    if (NATIVE) { try { const f = await bridge.call("pickFiles", { message }) || []; return f[0] || null; } catch { return null; } }
+    return new Promise(res => { const inp = document.createElement("input"); inp.type = "file"; inp.onchange = () => res(inp.files[0] ? { name: inp.files[0].name, size: inp.files[0].size } : null); inp.click(); });
+  }
+  function bcSaveFile(file, wanted) {
+    const t = ag.task, name = wanted ? wanted.replace(/\.[a-z0-9]+$/i, "") + (extOf(file.name) || extOf(wanted)) : file.name;
+    const rec = { name, size: file.size || 0, original: file.name, tags: tagsFor(t, [wanted ? "requested by Barry" : "shared by employee"]), at: nowLabel() };
+    ag.files = ag.files.filter(f => f.name !== name).concat(rec);
+    if (t.id !== "chat") { const st = taskStore(), tt = st.tasks.find(x => x.id === t.id); if (tt) { tt.answer = Object.assign({}, tt.answer, { files: ((tt.answer || {}).files || []).filter(f => f.name !== name).concat(rec) }); taskSave(st); } }
+    bcRefresh(); return rec;
+  }
+  function bcFileFor(toolId, file) {
+    const want = ag && ag.pending[toolId]; if (!want) return;
+    const rec = bcSaveFile(file, want.doc); delete ag.pending[toolId];
+    const m = ag.msgs.find(x => x.toolId === toolId); if (m) { m.state = "done"; m.saved = rec.name; m.tags = rec.tags.join(", "); const el = document.getElementById(`up-${toolId}`); if (el) el.outerHTML = bcMsgHTML(m); }
+    if (ag.session) ag.session.tool(toolId, `The person uploaded ${file.name}. It is saved to the knowledge base as "${rec.name}" and tagged ${rec.tags.join(", ")}.`);
+  }
+  async function bcUpload(toolId) { const want = ag && ag.pending[toolId]; if (!want) return; const f = await pickOne(`Choose ${want.doc}`); if (f && ag) bcFileFor(toolId, f); }
+  function bcSkip(toolId) {
+    if (!ag || !ag.pending[toolId]) return; delete ag.pending[toolId];
+    const m = ag.msgs.find(x => x.toolId === toolId); if (m) { m.state = "skipped"; const el = document.getElementById(`up-${toolId}`); if (el) el.outerHTML = bcMsgHTML(m); }
+    if (ag.session) ag.session.tool(toolId, "The person skipped the upload.");
+  }
+  async function bcAttach() {
+    const f = await pickOne("Upload a file to the knowledge base"); if (!f || !ag) return;
+    const rec = bcSaveFile(f, null);
+    bcMsg({ who: "you", file: rec.name, text: "" }); bcMsg({ who: "sys", text: `${rec.name} saved to the knowledge base · tagged ${rec.tags.join(", ")}` });
+    const note = `I've uploaded ${rec.name} to the knowledge base.`; ag.transcript.push(["you", note]);
+    if (ag.session && ag.status === "live") ag.session.text(note); else { ag.queued = note; if (!ag.session) bcStart("text"); }
+  }
+  function bcTool(c) {
+    const p = c.parameters || {};
+    if (c.tool_name === "request_file_upload") { const doc = p.document_name || ag.task.doc || "Document"; ag.pending[c.tool_call_id] = { doc, reason: p.reason || "" }; bcMsg({ who: "agent", kind: "upload", toolId: c.tool_call_id, doc, reason: p.reason, state: "ask" }); }
+    else if (c.tool_name === "complete_task") {
+      ag.tools = String(p.tools || "").split(",").map(x => x.trim()).filter(Boolean);
+      const seen = new Set(), tags = [...tagsFor(ag.task, ["Barry – Task Agent"]), ...ag.tools, ...String(p.tags || "").split(",").map(x => x.trim()).filter(Boolean)].filter(x => !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+      // The task after this one in the list on the left (wrapping round), picked before this one leaves it.
+      const open = tasksOpen(), at = open.findIndex(x => x.id === ag.task.id), after = open.filter(x => x.id !== ag.task.id),
+        upNext = after.length ? (at >= 0 ? open.slice(at + 1).concat(open.slice(0, at))[0] : after[0]) : null;
+      bcComplete(p, tags);
+      const saved = `Saved. ${ag.task.id === "chat" ? "The notes are" : `Task ${ag.task.id} is complete and`} saved to the knowledge base, tagged ${tags.join(", ")}.`;
+      if (ag.session) ag.session.tool(c.tool_call_id, saved + (upNext
+        ? ` Don't end the call. The app has already selected their next task, "${upNext.title}", on the left, so they don't need to pick it; ask if they'd like to carry on with it. Its details follow.`
+        : " That was their last open task. Thank them briefly and wrap up."));
+      if (upNext && ag.session) bcSwitchTask(upNext.id, { upNext: true });
+    } else if (ag.session) ag.session.tool(c.tool_call_id, `Unknown tool ${c.tool_name}`, true);
+  }
+  function bcComplete(p, tags) {
+    const t = ag.task; ag.done = true;
+    const lines = String(p.answers || "").split(/\n+/).map(x => x.trim()).filter(Boolean), aLines = lines.filter(l => /^A\s*[:.]/i.test(l)).map(l => l.replace(/^A\s*[:.]\s*/i, ""));
+    if (t.id !== "chat") {
+      const st = taskStore(), tt = st.tasks.find(x => x.id === t.id);
+      if (tt) { const mins = Math.max(1, Math.round((Date.now() - (ag.taskStart || ag.start || Date.now())) / 60000)); tt.status = "done"; tt.answer = Object.assign({}, tt.answer, { text: p.summary, answers: (t.questions || []).map((q, i) => aLines[i >= 1 && aLines.length > (t.questions || []).length ? i + 1 : i] || ""), toolsAnswer: aLines.length > (t.questions || []).length ? aLines[1] : "", qa: lines, transcript: ag.transcript, files: ag.files, tags, at: nowLabel(), by: `a ${t.team} team member`, emp: DEMO_EMP[t.team], channel: ag.mode === "voice" ? "Voice call in the Barry app" : "Chat in the Barry app", minutes: mins, ts: Date.now(), ...((ag.tools && ag.tools.length) || t.tools ? { apps: ag.tools && ag.tools.length ? ag.tools : t.tools } : {}), toolsConfirmed: !!(ag.tools && ag.tools.length), via: `${ELEVEN.name}, ${mins} min`, conversationId: ag.session && ag.session.id() }); delete tt.result; taskSave(st); taskBadge(); }
+    }
+    bcMsg({ who: "agent", kind: "done", title: t.title, text: p.summary || "", tags: tags.join(", ") });
+    toast(t.id === "chat" ? "Saved to the knowledge base" : "Task complete. Saved to the knowledge base and tagged");
+  }
+
+  // ── "Talk to Barry": an orb in the bottom-right corner of every page
+  function launcherHTML() {
+    const n = tasksOpen().length, t = nextTask();
+    return `<button class="bl-pill" data-action="bl-toggle" aria-expanded="false"><span class="orb bl-orb" data-orb="thinking" aria-hidden="true"></span><span>Talk to Barry</span>${n ? `<i class="bl-n">${n}</i>` : ""}</button>
+      <div class="bl-panel" hidden><div class="bl-head"><span>${n ? `Barry has ${n} ${n === 1 ? "task" : "tasks"} for you` : "Barry"}</span><button class="icon-btn" data-action="bl-toggle" title="Minimise">${icon("x")}</button></div>
+        <div class="bl-stage"><div class="orb bl-big" data-orb="thinking" aria-hidden="true"></div><button class="bl-call" data-action="bl-call" aria-label="Call Barry">${icon("phone")}</button></div>
+        <p class="bl-sub">${t ? `Next: ${esc(t.title)}` : "Ask Barry anything about your work, or share a document it should know."}</p>
+        <form class="bl-form" id="bl-form"><input id="bl-in" placeholder="Or send a message…" autocomplete="off"><button type="submit" aria-label="Send">${icon("arrowUp")}</button></form>
+        <span class="bl-by">${ELEVEN.name} · voice by ElevenLabs</span></div>`;
+  }
+  function mountLauncher() {
+    let el = $("#barry-launcher"); if (!el) { el = document.createElement("div"); el.id = "barry-launcher"; document.body.appendChild(el); }
+    const open = el.classList.contains("open"); el.innerHTML = launcherHTML();
+    if (open) { el.querySelector(".bl-panel").hidden = false; el.querySelector(".bl-pill").setAttribute("aria-expanded", "true"); }
+    el.hidden = ui.view === "barry-call"; mountOrbs();
+    $("#bl-form").addEventListener("submit", e => { e.preventDefault(); const v = $("#bl-in").value.trim(); if (!v) return; el.classList.remove("open"); const tk = nextTask(); openBarryCall(tk ? tk.id : null, "text", v); });
+  }
+  Object.assign(A, {
+    "task-call": el => openBarryCall(el.dataset.id, "voice"),
+    "task-agent": el => openBarryCall(el.dataset.id, null),
+    "task-slot": el => { const st = taskStore(), t = st.tasks.find(x => x.id === el.dataset.id); if (t) { t.scheduled = el.dataset.slot; taskSave(st); toast(`Booked: Barry will call you ${el.dataset.slot.toLowerCase().startsWith("to") ? el.dataset.slot.toLowerCase() : `on ${el.dataset.slot}`}`); renderMain(); } },
+    "bc-back": () => closeBarryCall(false),
+    "bc-call": () => { if (!ag) return; if (ag.session) ag.session.end(); else bcStart("voice"); },
+    "bc-mute": () => { if (!ag || !ag.session) return; ag.muted = !ag.muted; ag.session.mute(ag.muted); const l = $("#bc-mute-l"); if (l) l.textContent = ag.muted ? "Unmute" : "Mute"; },
+    "bc-upload": el => bcUpload(el.dataset.tool),
+    "bc-skip": el => bcSkip(el.dataset.tool),
+    "bc-attach": () => bcAttach(),
+    "bc-switch": el => bcSwitchTask(el.dataset.id),
+    "bl-toggle": () => { const el = $("#barry-launcher"), open = !el.classList.contains("open"); el.classList.toggle("open", open); el.querySelector(".bl-panel").hidden = !open; el.querySelector(".bl-pill").setAttribute("aria-expanded", String(open)); if (open) { mountOrbs(); setTimeout(() => { const i = $("#bl-in"); if (i) i.focus(); }, 50); } },
+    "bl-call": () => { const el = $("#barry-launcher"); el.classList.remove("open"); const tk = nextTask(); openBarryCall(tk ? tk.id : null, "voice"); },
+  });
+  document.addEventListener("submit", e => { if (e.target.id === "bc-form") { e.preventDefault(); const i = $("#bc-in"); const v = i.value; i.value = ""; bcSendText(v); } });
+  document.addEventListener("keydown", e => { if (e.target.id === "bc-in" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
+  Object.assign(A, {
+    "tasks-tab": el => { ui.tasksTab = el.dataset.tab; renderMain(); },
+    "task-pick": el => taskPick(el.dataset.id),
+    "task-send": el => taskSend(el.dataset.id),
+    "task-decline": el => taskDecline(el.dataset.id),
+    "task-decline-go": el => { const st = taskStore(), t = st.tasks.find(x => x.id === el.dataset.id); if (t) { t.status = "declined"; t.answer = { reason: ($("#tk-reason") || {}).value, at: nowLabel(), by: `a ${t.team} team member` }; taskSave(st); } closeModal(); toast("Thanks. Barry will ask someone else"); taskBadge(); render(); },
+    "task-banner-close": () => { const b = $("#task-banner"); if (b) b.classList.remove("show"); }
+  });
+  document.addEventListener("input", e => {
+    const t = e.target, k = t.dataset && t.dataset.input;
+    if (k === "task-a") { ui.taskDraft = ui.taskDraft || {}; (ui.taskDraft[t.dataset.id] = ui.taskDraft[t.dataset.id] || [])[+t.dataset.i] = t.value; }
+    if (k === "task-saveas") ui.taskSaveAs[t.dataset.id] = t.value;
+  });
+  // Tasks raised from the dashboard (same server, another tab) arrive here straight away.
+  window.addEventListener("storage", e => { if (e.key === TASK_KEY) { taskNotify(); if (ui.view === "tasks") renderMain(); } });
+
   // ───────────────────────── boot
   window.barry = { _event: onEvent, _monitor: st => { ui.monitor = st; refreshMonitorUI(); }, openSettings, newChat, openSearch, toggleSidebar };
   if (S.paneW) $("#app").style.setProperty("--pane-w", S.paneW);
+  if (new URLSearchParams(location.search).get("view") === "tasks") ui.view = "tasks";
   render();
+  setTimeout(taskNotify, 900);
+  mountLauncher();
   Promise.resolve(bridge.call("monitorStatus", {})).then(st => { if (st && st.state) { ui.monitor = st; refreshMonitorUI(); } }).catch(() => {});
   focusComposer();
   loadModels();
