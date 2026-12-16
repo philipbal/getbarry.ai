@@ -93,6 +93,34 @@ struct MonitorConfig {
         return c
     }
 
+    /// The services the company chose in onboarding (from the installer's provisioning file):
+    /// {"Plan":"plus","Services":["monitor","app","voice","meetings","rl","shield"]}. The app shows only those.
+    /// No file, or no "Services" key, means everything is on (a personal install).
+    static var companyPlan: (plan: String, services: [String]) {
+        let all = ["monitor", "app", "voice", "meetings", "rl", "shield"]
+        for path in ["/Library/Application Support/Barry/provisioning.json", "/usr/share/Barry/provisioning.json"] {
+            guard let o = MonitorFiles.readJSON(URL(fileURLWithPath: path)) else { continue }
+            var plan = "", services: [String]? = nil
+            for (k, v) in o {
+                if k.lowercased() == "plan" { plan = (v as? String ?? "").lowercased() }
+                if k.lowercased() == "services" { services = (v as? [Any])?.compactMap { ($0 as? String)?.lowercased() } }
+            }
+            if let s = services { return (plan.isEmpty ? (s.contains("app") ? "plus" : "core") : plan, Array(Set(s + ["monitor"])).sorted()) }
+            if !plan.isEmpty { return (plan, plan == "core" ? ["monitor"] : all) }
+        }
+        return ("plus", all)
+    }
+
+    /// Company switch for voice memory (speaker voice prints) in Barry Meetings: "VoiceMemory": false in the
+    /// provisioning file turns it off for everyone. Missing means on (each person still has to opt in).
+    static var voiceMemory: Bool {
+        for path in ["/Library/Application Support/Barry/provisioning.json", "/usr/share/Barry/provisioning.json"] {
+            guard let o = MonitorFiles.readJSON(URL(fileURLWithPath: path)) else { continue }
+            for (k, v) in o where k.lowercased() == "voicememory" { return (v as? Bool) ?? ((v as? String)?.lowercased() != "false") }
+        }
+        return true
+    }
+
     /// Saves into the shared settings file, keeping any other keys the standalone Monitor wrote.
     static func save(hubUrl: String, orgCode: String, username: String) {
         var o = MonitorFiles.readJSON(MonitorFiles.settings) ?? [:]
@@ -535,6 +563,7 @@ final class BarryMonitor {
             "providers": providerSignIns,
             "signedIn": deviceToken != nil, "ssoUser": ssoUser, "employeeId": employeeId, "sso": ssoState,
             "profileSaved": profileSaved, "profilePending": FileManager.default.fileExists(atPath: MonitorFiles.profilePending.path),
+            "plan": MonitorConfig.companyPlan.plan, "services": MonitorConfig.companyPlan.services, "voiceMemory": MonitorConfig.voiceMemory,
         ]
     }
 
@@ -1044,6 +1073,10 @@ extension BarryMonitor {
         var body: [String: Any] = ["FirstName": s("firstName"), "LastName": s("lastName"), "Position": s("position"), "RoleDescription": s("roleDescription")]
         body["DepartmentId"] = s("departmentId").isEmpty ? NSNull() : s("departmentId")
         if !s("department").isEmpty { body["Department"] = s("department") }
+        // From first-launch setup, for analytics: a fixed job-function key (e.g. "customer_success"),
+        // free text when it's "other", and how familiar they are with AI ("new", "tried", "regular", "build").
+        // Servers that don't know these fields ignore them.
+        for (k, field) in [("jobFunction", "JobFunction"), ("jobFunctionOther", "JobFunctionOther"), ("aiExperience", "AiExperience")] where !s(k).isEmpty { body[field] = s(k) }
         if let token = deviceToken {
             let (code, _) = await postJSON("/api/Sso/device/me", body, token: token, method: "PUT")
             if (200..<300).contains(code) {
@@ -1128,5 +1161,44 @@ extension BarryMonitor {
         default: friendly = Self.ssoMessage(type, err)
         }
         return fail(type.isEmpty ? (o.isEmpty ? "idp_unreachable" : "failed") : type, o.isEmpty ? "Couldn't reach Barry. Check your connection and try again." : friendly)
+    }
+}
+
+
+// MARK: - Sharing meetings and agents, and the colleague directory
+//
+// The Barry server holds the company directory (people and teams, synced from Active Directory / Entra ID)
+// and delivers shared items to colleagues' apps. Contract:
+//   GET  /api/Sso/device/directory?q=…   → {"People":[{"EmployeeId","Name","Email","Department","Position"}],"Teams":[{"TeamId","Name","Members"}]}
+//   POST /api/Sso/device/share           ← {"Kind":"meeting|agent","ItemId","Title","Payload":{…},"Recipients":[{"EmployeeId"}|{"TeamId"}|{"Email"}],"Role":"view|edit","Message"}
+//                                        → {"ShareId","Delivered":n,"Invited":["email"]}   (emails not yet on Barry get an invitation)
+//   GET  /api/Sso/device/share/inbox     → {"Items":[{"ShareId","Kind","ItemId","Title","Payload","Role","Message","From":{"Name","Email"},"SharedAt"}]}
+// A server without these endpoints answers 404; the app then keeps the share queued and says so.
+extension BarryMonitor {
+    private static let unsupported = "Your company's Barry server doesn't support sharing yet. Barry keeps this share and sends it once it does."
+
+    func directory(_ q: String) async -> [String: Any] {
+        guard let token = deviceToken else { return ["ok": false, "code": "not_signed_in", "message": "Sign in with your work account to find colleagues. You can still invite people by email."] }
+        let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let (code, o) = await postJSON("/api/Sso/device/directory?q=\(enc)", [:], token: token, method: "GET")
+        if code == 404 || code == 405 { return ["ok": false, "code": "unsupported", "message": "Your company's Barry server doesn't have the colleague directory yet. You can invite people by email."] }
+        guard (200..<300).contains(code) else { return ["ok": false, "message": code == 0 ? "Couldn't reach Barry." : "Couldn't load your colleagues (HTTP \(code))."] }
+        return ["ok": true, "people": Self.field(o, "People") ?? [Any](), "teams": Self.field(o, "Teams") ?? [Any]()]
+    }
+
+    func shareSend(_ body: [String: Any]) async -> [String: Any] {
+        guard let token = deviceToken else { return ["ok": false, "code": "not_signed_in", "pending": true, "message": "Sign in with your work account to share. Barry keeps this share until you do."] }
+        let (code, o) = await postJSON("/api/Sso/device/share", body, token: token)
+        if code == 404 || code == 405 { return ["ok": false, "code": "unsupported", "pending": true, "message": Self.unsupported] }
+        if code == 0 { return ["ok": false, "code": "offline", "pending": true, "message": "Couldn't reach Barry. The share is sent when you're back online."] }
+        guard (200..<300).contains(code) else { return ["ok": false, "message": (Self.field(o, "ErrorMessage") as? String) ?? "Couldn't share (HTTP \(code))."] }
+        return ["ok": true, "delivered": Self.field(o, "Delivered") ?? 0, "invited": Self.field(o, "Invited") ?? [Any](), "shareId": Self.field(o, "ShareId") ?? ""]
+    }
+
+    func shareInbox() async -> [String: Any] {
+        guard let token = deviceToken else { return ["ok": false, "code": "not_signed_in", "items": [Any]()] }
+        let (code, o) = await postJSON("/api/Sso/device/share/inbox", [:], token: token, method: "GET")
+        guard (200..<300).contains(code) else { return ["ok": false, "code": code == 404 ? "unsupported" : "failed", "items": [Any]()] }
+        return ["ok": true, "items": Self.field(o, "Items") ?? [Any]()]
     }
 }

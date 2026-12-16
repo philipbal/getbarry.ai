@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents · Barry</title>
+<meta name="description" content="Agents assembled from observed work, rules and skills, with approvals and guardrails set by configuration, graded before they go live.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=27">
+<link rel="stylesheet" href="site-v2.css?v=1">
+</head>
+<body data-page="agents">
+<main id="main">
+
+<section class="page-hero">
+  <div class="glow s" style="width:520px;height:420px;right:-140px;top:40px"></div>
+  <div class="wrap rel">
+    <span class="crumb"><a href="index.html">Platform</a><span data-i="chevron"></span><span class="mod-dot" style="background:#5E9A55"></span>Agents</span>
+    <div class="page-hero-grid">
+      <h1 class="h-page rv">Built from observed work. Traced back to it.</h1>
+      <div class="rv d1">
+        <p class="lead">Agents assembled from the patterns, rules and skills your people already use, trained in your environment, and run on a durable workflow engine built for production.</p>
+        <div class="hero-cta"><a class="btn btn-coral" href="demo.html">Plan your first agent <span data-i="arrow"></span></a><a class="btn btn-soft" href="dashboard.html">Open a sample</a></div>
+      </div>
+    </div>
+    <div class="frame rv"><img src="assets/art/review.webp" width="1600" height="906" alt="Two colleagues reviewing an agent's held decision on a laptop"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="trio">
+      <div class="feat card rv"><span class="ic"><span data-i="agent"></span></span><h3>Configuration, not code</h3><p>Approvals, autonomy and access are settings your operations team can change, reviewed like any other policy.</p></div>
+      <div class="feat card rv d1"><span class="ic e"><span data-i="person"></span></span><h3>Human checkpoints by risk</h3><p>Low-risk steps run on their own. Refunds, exceptions and anything above a threshold wait for a person.</p></div>
+      <div class="feat card rv d2"><span class="ic s"><span data-i="check"></span></span><h3>Graded before rollout</h3><p>Every agent rehearses in an RL environment and is scored against how your experts do the work before it touches real work.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2 class="h-sec">Set the posture once. Agents follow it everywhere.</h2>
+        <p class="lead">Decide how far agents may act on their own, where a person signs off, where data lives and which models may be called.</p>
+      </div>
+      <div class="card rv" style="padding:24px">
+        <div class="posture">
+          <div class="posture-row"><div><b>Autonomy level</b><p>How far agents may act on their own</p></div><div class="seg" role="group" aria-label="Autonomy level"><button aria-pressed="false">Suggest</button><button aria-pressed="true">With approval</button><button aria-pressed="false">Act</button></div></div>
+          <div class="posture-row"><div><b>Refund checkpoint</b><p>Above this a person signs off</p></div><div class="seg" role="group" aria-label="Refund checkpoint"><button aria-pressed="false">€250</button><button aria-pressed="true">€500</button><button aria-pressed="false">€1,000</button></div></div>
+          <div class="posture-row"><div><b>Data residency</b><p>Where blueprint data is stored</p></div><div class="seg" role="group" aria-label="Data residency"><button aria-pressed="true">EU</button><button aria-pressed="false">US</button></div></div>
+          <div class="posture-row"><div><b>Model provider</b><p>Which models agents may call</p></div><div class="seg" role="group" aria-label="Model provider"><button aria-pressed="true">Anthropic · ZDR</button><button aria-pressed="false">Bring your own</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="card rv" style="padding:32px">
+      <div class="sec-head split" style="margin-bottom:24px"><h3 style="font-size:26px">Agents in production</h3><span class="muted" style="justify-self:end;font-size:14px">Demonstration data</span></div>
+      <div class="kpis" style="margin-bottom:16px"><div><b>1,284</b><span>Runs this month</span></div><div><b>8</b><span>In progress</span></div><div><b>3</b><span>Held for review</span></div></div>
+      <div style="overflow-x:auto"><table class="tbl">
+        <thead><tr><th>Run</th><th>Agent</th><th>Environment</th><th>Status</th><th>Time</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">R-9921</td><td>svc-desk-v4</td><td>acme-service-desk · v4</td><td><span class="pill ok">Completed</span></td><td class="mono">1m 12s</td></tr>
+          <tr><td class="mono">R-9920</td><td>svc-triage-v1</td><td>acme-service-desk · v4</td><td><span class="pill run">Running</span></td><td class="mono">–</td></tr>
+          <tr><td class="mono">R-9919</td><td>svc-desk-v4</td><td>acme-service-desk · v4</td><td><span class="pill hold">Held · refund</span></td><td class="mono">0m 41s</td></tr>
+          <tr><td class="mono">R-9918</td><td>fin-ops-v3</td><td>acme-ap · v2</td><td><span class="pill ok">Completed</span></td><td class="mono">0m 48s</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec-sm" style="padding-top:0"><div class="wrap"><a class="next" href="how-it-works.html"><div><span class="label">Next</span><b>How Barry works</b></div><span class="arr"><span data-i="arrow"></span></span></a></div></section>
+<section class="sec" style="padding-top:24px" data-cta></section>
+</main>
+<script src="icons.js"></script>
+<script src="site.js?v=27"></script>
+</body>
+</html>

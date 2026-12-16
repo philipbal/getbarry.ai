@@ -344,7 +344,7 @@ Don't nitpick style that a formatter would fix.`,
       { id: "claude-opus-5-5", name: "Claude Opus 5.5" }, { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
       { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" }, { id: "claude-fable-5-2", name: "Claude Fable 5.2" }
     ],
-    barry: [{ id: "ember-1", name: "Barry Ember" }]
+    barry: [{ id: "ember-1", name: "Barry Ember-1.1" }]
   };
 
   const EMOJIS = "🤖🛟📬🕵️🗺️⚖️🎯📝📊🧑‍💼🧮✍️🧑‍💻💡🚀📈🧾🔍🛠️📚🧠💬📣🗂️✅🔒🌍💼🏷️🧪⚙️📦🤝🎓🩺🏦🧭🗓️📞🧹".match(/\p{Extended_Pictographic}(‍\p{Extended_Pictographic})*️?/gu);

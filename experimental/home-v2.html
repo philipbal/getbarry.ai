@@ -8,32 +8,28 @@
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="home-v2.css?v=17">
+<link rel="stylesheet" href="home-v2.css?v=33">
 </head>
 <body data-page="home-v2">
-
-<div class="bar">
-  <div class="wrap">Experimental V2 of the Barry home page. <a href="index.html">See the current home page <span aria-hidden="true">→</span></a></div>
-</div>
 
 <main id="main">
 
   <!-- Hero -->
   <section class="hero">
     <div class="wrap hero-in">
-      <span class="barry-orb hero-orb fx" data-orb aria-hidden="true"></span>
-      <h1 class="fx hero-2l">The AI that understands<br> how your company works</h1>
-      <p class="hero-sub fx d1">A custom AI model trained on your company&rsquo;s data. Barry learns how work really runs from the Barry app on every laptop, shows what AI can take, proves agents on a safe copy, and runs only the ones that pass.</p>
-      <div class="hero-cta fx d2">
+      <a class="hero-ann fx" href="voice-agent.html"><b>New</b> Barry Voice Agent <i aria-hidden="true">→</i></a>
+      <h1 class="hero-x" aria-label="The AI that understands how your company works"><span class="w" style="--i:0">The</span> <span class="w" style="--i:1">AI</span> <span class="w" style="--i:2">that</span> <span class="w" style="--i:3">understands</span> <span class="w hero-glyph" style="--i:4" aria-hidden="true"><span class="barry-orb" data-orb data-orb-state="live"></span></span><br> <span class="w" style="--i:5">how</span> <span class="w" style="--i:6">your</span> <span class="w" style="--i:7">company</span> <span class="w" style="--i:8">works</span></h1>
+      <p class="hero-sub fx d2">A custom AI model trained on how your company really works. Barry finds the work AI can take, proves agents on a safe copy, and runs only the ones that pass.</p>
+      <div class="hero-cta fx d3">
         <a class="pill pill-dark pill-lg" href="demo.html">Start a 30-day pilot</a>
-        <a class="pill pill-line pill-lg" href="dashboard.html">Open the live dashboard</a>
+        <a class="pill pill-line pill-lg" href="dashboard.html">See the live dashboard</a>
       </div>
     </div>
-    <div class="wrap">
-      <figure class="stage fx d3">
+    <div class="wrap hero-stagewrap">
+      <figure class="stage">
         <img class="stage-bg" src="assets/art/hero-interview-a.webp" alt="" aria-hidden="true">
         <div class="screen"><img src="assets/img/dashboard.jpg" alt="The Barry dashboard home: work observed each week, Barry Monitor, Barry RL and Barry Shield" loading="eager"></div>
-        <a class="tour" href="dashboard.html"><span><b>See the dashboard</b><small>Demo data · no sign-up</small></span><i aria-hidden="true">→</i></a>
+        <a class="tour" href="dashboard.html"><span><b>Take the tour</b><small>Demo data · no sign-up</small></span><i aria-hidden="true">→</i></a>
       </figure>
     </div>
   </section>
@@ -59,12 +55,12 @@
         <aside class="appm-side"><b class="appm-logo">Barry<i>.</i></b><span>New chat</span><span>Search chats</span><span class="on">Chat</span><span>My Work</span><span>Agents</span><span>Prompts</span><span>Connectors</span></aside>
         <div class="appm-chat">
           <div class="appm-u appm-st">Make me a spreadsheet of this week&rsquo;s invoices, with status</div>
-          <div class="appm-a appm-st"><div class="appm-who"><img src="assets/logos/ember.svg?v=2" alt=""><b>Barry Ember 1.1</b><span>trained on Acme Corp</span></div>
+          <div class="appm-a appm-st"><div class="appm-who"><span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span><b>Barry Ember 1.1</b><span>trained on Acme Corp</span></div>
             <p>Based on your company data and Harry from Finance&rsquo;s weekly AP report, here it is.</p>
             <div class="em-src"><span>Harry&rsquo;s AP report · Monday</span><span>SAP invoice log</span><span>Process map · Invoice reconciliation</span></div>
             <div class="appm-file"><span class="appm-x">X</span><div><b>Invoice tracker.xlsx</b><small>Excel spreadsheet · 3 rows</small></div><em>Download</em></div></div>
           <div class="appm-u appm-st">Build me an agent for Harry</div>
-          <div class="appm-a appm-st"><div class="appm-who"><img src="assets/logos/ember.svg?v=2" alt=""><b>Barry Ember 1.1</b><span>building an agent</span></div>
+          <div class="appm-a appm-st"><div class="appm-who"><span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span><b>Barry Ember 1.1</b><span>building an agent</span></div>
             <div class="appm-agent"><span class="appm-ic">AP</span><div><b>AP follow-up agent · for Harry</b><small>Finance · learned from Harry&rsquo;s weekly report and 212 SAP entries a week</small>
               <div class="em-src"><span>Chases missing order numbers</span><span>Flags variance above 2%</span><span>Sends Harry a Monday summary</span></div></div></div>
             <div class="appm-btns"><em class="dark">Test in RL environment</em><em>Share with Harry</em></div></div>
@@ -76,13 +72,21 @@
       </figure>
       <div class="feat4">
         <a class="fcard c-paper fx" href="how-it-works.html"><span class="card-k">Barry Monitor, built in</span><h3>Deploy it to every laptop.</h3><p>One install through your device management tool. It maps how work gets done, from app usage only.</p></a>
-        <a class="fcard c-indigo fx d1" href="ember.html"><span class="card-k">Model agnostic</span><h3>Every leading model in one place.</h3><p>Barry Ember, Claude and GPT. Pick one per chat. No lock-in.</p><div class="mchips"><span><img src="assets/logos/ember.svg?v=2" alt="">Barry Ember</span><span><img src="assets/logos/claude.svg" alt="">Claude Opus 5.5</span><span><img src="assets/logos/openai.svg" alt="">GPT-5.5</span></div></a>
+        <a class="fcard c-indigo fx d1" href="ember.html"><span class="card-k">Model agnostic</span><h3>Every leading model in one place.</h3><p>Barry Ember, Claude and GPT. Pick one per chat. No lock-in.</p><div class="mchips"><span><span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span>Barry Ember</span><span><img src="assets/logos/claude.svg" alt="">Claude Opus 5.5</span><span><img src="assets/logos/openai.svg" alt="">GPT-5.5</span></div></a>
         <a class="fcard c-sage fx d2" href="agents.html"><span class="card-k">Files and agents</span><h3>Real work, not just answers.</h3><p>Spreadsheets, documents and agents your whole team can use and share.</p></a>
         <a class="fcard c-sand fx d3" href="trust.html"><span class="card-k">Safe by default</span><h3>Company data stays in approved tools.</h3><p>Barry Shield checks AI use against your policy. Admins choose the models and connectors.</p></a>
       </div>
     </div>
   </section>
 
+
+  <!-- Photo -->
+  <section class="ph-band-sec">
+    <figure class="wrap ph-band fx">
+      <img src="assets/photos/team-table.webp" alt="A small team working together around a table with laptops" width="1600" height="900" loading="lazy" decoding="async">
+      <figcaption><span>The Barry app</span>Your whole team on AI that knows how your company works.</figcaption>
+    </figure>
+  </section>
   <!-- The four steps -->
   <section class="sec" id="steps">
     <div class="wrap">
@@ -115,6 +119,19 @@
               <li class="st"><span class="tick"></span><div><b>Found a workaround</b><span class="chip warn"><img src="assets/logos/slack.svg" alt="">Approvals in Slack, not SAP</span></div></li>
               <li class="st st-run"><span class="spin"></span><div><b class="shimmer">Mapping the exceptions</b></div></li>
             </ol>
+          </div>
+        </article>
+
+        <article class="card c-dark fx d1" data-play>
+          <a class="card-link" href="voice-agent.html"><span class="card-k">New · Barry Voice Agent</span><h3>Your people give your AI the context it can&rsquo;t see.</h3><i class="arr" aria-hidden="true">→</i></a>
+          <div class="mock mock-voice">
+            <div class="vo-top"><span class="barry-orb vo-orb" data-orb data-orb-state="thinking" aria-hidden="true"></span><div><b>Barry is talking with Finance</b><small>Interview · 12 min</small></div><span class="vo-live"><i></i>Live</span></div>
+            <div class="vo-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <ol class="vo-lines">
+              <li class="b"><b>Barry</b>When an invoice is 2% off its order, what do you do?</li>
+              <li class="p"><b>Finance · EMP-C07</b>I check SAP, then message the buyer.</li>
+            </ol>
+            <div class="mv-kinds"><span>Interviews</span><span>Document requests</span><span>Context checks</span><span>Questions</span></div>
           </div>
         </article>
 
@@ -184,11 +201,13 @@
         <div class="fit-row"><a class="fit-node" href="data-collection.html"><span class="fit-k">Barry app · data collection</span><b>Monitor on every laptop</b><small>Records apps, windows and timing. Never content.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="blueprint.html"><span class="fit-k">1 · Blueprint</span><b>Where the hours go</b><small>What AI can take, and what it is worth.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="process-intelligence.html"><span class="fit-k">2 · Process Intelligence</span><b>How each process runs</b><small>The usual path, exceptions and workarounds.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="rl-environments.html"><span class="fit-k">3 · RL environments</span><b>A safe copy to practise on</b><small>Agents graded against your team.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="agents.html"><span class="fit-k">4 · Agents</span><b>Only what passed goes live</b><small>With your approvals and limits.</small></a></div>
         <div class="fit-links" aria-hidden="true"><span>learns from</span><span>learns from</span><span>learns from</span><span>powers</span></div>
         <a class="fit-ember" href="ember.html">
-          <img src="assets/logos/ember.svg?v=2" alt="">
+          <span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span>
           <div><span class="fit-k">Barry Ember · the model underneath</span><b>Trained on your process maps, approved knowledge and RL results.</b><small>It powers the agents in step 4 and every chat in the Barry app, next to Claude and GPT.</small></div>
           <i class="arr" aria-hidden="true">→</i>
         </a>
         <div class="fit-shield"><b>Barry Shield</b> runs alongside: it checks every AI tool people use against your policy.</div>
+        <a class="fit-voice" href="voice-agent.html"><b>Barry Voice Agent</b> fills the gaps: it calls your people for the context the data can&rsquo;t show.</a>
+        <a class="fit-voice" href="meetings.html"><b>Barry Meetings</b> writes up every meeting and call: decisions, action items and who said what.</a>
       </div>
     </div>
   </section>
@@ -199,11 +218,37 @@
       <a class="ember-band fx" href="ember.html">
         <div class="eb-copy"><span class="card-k">New · Barry Ember 1.1</span><h2>AI that knows your company.</h2><p>A custom model trained on your company&rsquo;s data, workflows and processes. Full intelligence across the board.</p><span class="pill pill-light">Meet Barry Ember</span></div>
         <div class="eb-art" aria-hidden="true">
-          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg?v=2" alt=""><div><b>Barry Ember</b><small>trained on Acme Corp</small></div><span class="em-live">Live</span></div>
+          <div class="em-picker"><span class="barry-orb em-orb" data-orb data-orb-state="live" aria-hidden="true"></span><div><b>Barry Ember</b><small>trained on Acme Corp</small></div><span class="em-live">Live</span></div>
           <div class="em-q">What&rsquo;s our refund approval limit?</div>
           <div class="em-a"><p><b>€250.</b> Above that, a service lead approves.</p><div class="em-src"><span>Playbook 131</span><span>Process map</span></div></div>
         </div>
       </a>
+    </div>
+  </section>
+
+  <!-- Barry Voice Agent -->
+  <section class="sec" id="voice">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Barry Voice Agent.</span> <br class="br"><span class="soft">Your people give your AI the context it can&rsquo;t see.</span></h2>
+      <div class="voice fx" data-play>
+        <div class="vo-call" aria-label="A Barry Voice Agent call with Finance">
+          <div class="vo-top"><span class="barry-orb vo-orb" data-orb data-orb-state="thinking" aria-hidden="true"></span><div><b>Barry is talking with Finance</b><small>Interview · Invoice reconciliation · 12 min</small></div><span class="vo-live"><i></i>Live</span></div>
+          <div class="vo-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <ol class="vo-lines">
+            <li class="b"><b>Barry</b>When an invoice is more than 2% off its order, what do you do?</li>
+            <li class="p"><b>Finance · EMP-C07</b>I check the order in SAP, then message the buyer in Slack.</li>
+            <li class="b"><b>Barry</b>Is there an amount where a manager has to sign off?</li>
+          </ol>
+          <div class="vo-out"><span>Added to the Knowledge Base</span><span>Process map updated</span><span>3 new simulation checks</span></div>
+        </div>
+        <div class="vo-kinds">
+          <a class="vo-k" href="voice-agent.html#interviews"><span class="barry-orb" data-orb data-orb-tone="barry" aria-hidden="true"></span><div><b>Interviews</b><small>A short call to walk through how a process really runs, including the exceptions.</small></div></a>
+          <a class="vo-k" href="voice-agent.html#documents"><span class="barry-orb" data-orb data-orb-tone="amber" aria-hidden="true"></span><div><b>Document requests</b><small>Barry asks the right people for the templates, checklists and files behind a step.</small></div></a>
+          <a class="vo-k" href="voice-agent.html#checks"><span class="barry-orb" data-orb data-orb-tone="sage" aria-hidden="true"></span><div><b>Context checks</b><small>Barry plays back what it learned, and people confirm or correct it.</small></div></a>
+          <a class="vo-k" href="voice-agent.html#questions"><span class="barry-orb" data-orb data-orb-tone="sky" aria-hidden="true"></span><div><b>Questions</b><small>A few quick questions when Barry can see that something happens, but not why.</small></div></a>
+          <a class="pill pill-dark vo-more" href="voice-agent.html">Meet the Voice Agent</a>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -261,12 +306,20 @@
     </div>
   </section>
 
+
+  <!-- Photo -->
+  <section class="ph-band-sec">
+    <figure class="wrap ph-band fx">
+      <img src="assets/photos/compliance-reading.webp" alt="A compliance officer reading carefully at a quiet desk" width="1600" height="900" loading="lazy" decoding="async">
+      <figcaption><span>Privacy by design</span>Metadata only. Pseudonymised. Every reveal logged.</figcaption>
+    </figure>
+  </section>
   <!-- Start -->
   <section class="sec">
     <div class="wrap">
       <h2 class="h2 fx"><span>Start step by step.</span> <br class="br"><span class="soft">See what Barry finds before you commit the budget.</span></h2>
       <div class="starts">
-        <a class="start c-sand fx" href="demo.html"><span class="card-k">30-day pilot</span><h3>Barry Monitor on your laptops. Your first Blueprint in 30 days.</h3><p>From $500 a month for up to 50 seats.</p><span class="pill pill-dark">Start a pilot</span></a>
+        <a class="start c-sand fx" href="demo.html"><span class="card-k">30-day pilot</span><h3>Barry Monitor on your laptops. Your first Blueprint in 30 days.</h3><p>From €9.99 per seat a month on Barry Core. Barry Plus adds the app and AI.</p><span class="pill pill-dark">Start a pilot</span></a>
         <a class="start c-blush fx d1" href="dashboard.html"><span class="card-k">Live dashboard</span><h3>Click through every step with demo data.</h3><p>No sign-up. Partner and client views included.</p><span class="pill pill-line">Open the dashboard</span></a>
         <a class="start c-mist fx d2" href="partners.html"><span class="card-k">For IT partners</span><h3>Resell Barry to your clients.</h3><p>Margins, deal registration and a free assessment to start.</p><span class="pill pill-line">See the partner program</span></a>
       </div>
@@ -285,7 +338,7 @@
         <details><summary>Who builds the agents?</summary><p>Barry builds and runs them from the processes you approve. You can also connect your own agents, such as Claude, ChatGPT or an in-house agent, over MCP.</p></details>
         <details><summary>How do you measure the hours saved?</summary><p>Against the 30-day baseline Barry records before any agent starts. Every agent action is logged, so you can check each hour.</p></details>
         <details><summary>Does Barry work with a works council?</summary><p>Yes. Where you have a works council, nothing is installed until it agrees. Data stays in the EU or US region you choose.</p></details>
-        <details><summary>How much does Barry cost?</summary><p>Barry Monitor starts at $500 a month for up to 50 seats. Barry RL and Barry Shield are added when you are ready. Current prices are on the pricing page.</p></details>
+        <details><summary>How much does Barry cost?</summary><p>Barry Core is €9.99 per seat a month: headless analytics over MCP. Barry Plus is €29.99 with the Barry app, advanced monitoring and Barry Ember, and 5x the credits. Enterprise is custom. Usage on top is paid from credits, and you can watch and limit it. Every price is on the <a href="pricing.html">pricing page</a>.</p></details>
       </div>
     </div>
   </section>
@@ -306,14 +359,14 @@
   <div class="wrap foot-in">
     <div><a class="logo" href="home-v2.html">Barry<i>.</i></a><p>Find the work AI can do. Prove it. Then run it.</p></div>
     <nav aria-label="Footer"><b>Platform</b><a href="blueprint.html">Blueprint</a><a href="process-intelligence.html">Process Intelligence</a><a href="rl-environments.html">RL environments</a><a href="agents.html">Agents</a></nav>
-    <nav aria-label="Products"><b>Products</b><a href="#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="trust.html">Barry Shield</a></nav>
-    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="packages.html">Pricing</a><a href="partners.html">Partners</a><a href="resources.html">Resources</a></nav>
+    <nav aria-label="Products"><b>Products</b><a href="#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="voice-agent.html">Barry Voice Agent</a><a href="meetings.html">Barry Meetings</a><a href="trust.html">Barry Shield</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="pricing.html">Pricing</a><a href="msp-partners.html">For MSPs</a><a href="resources.html">Resources</a></nav>
     <nav aria-label="Trust"><b>Trust</b><a href="trust.html">Security</a><a href="trust.html">Privacy</a><a href="dashboard.html">Live dashboard</a></nav>
   </div>
   <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
 </footer>
 
-<script src="nav2.js?v=1"></script>
+<script src="nav2.js?v=8"></script>
 <script src="barry-orb.js?v=5"></script>
 <script src="home-v2.js?v=1"></script>
 <script src="version-switch.js?v=4"></script>

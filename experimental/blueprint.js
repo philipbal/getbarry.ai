@@ -209,13 +209,13 @@
   function stack100(rows) { // rows: [label, total, [under, healthy, over]]
     const rh = 28, w = 640, L = 150, h = rows.length * rh + 4;
     return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Capacity bands by team">${rows.map((r, i) => { const y = i * rh + 4, tot = r[2].reduce((a, b) => a + b, 0); let x = L; return `
-      <text class="lbl" x="0" y="${y + 14}">${esc(r[0])}</text>${r[2].map((v, j) => { const bw = (v / tot) * (w - L - 50), s = `<rect x="${x}" y="${y + 3}" width="${Math.max(0, bw - 1)}" height="16" style="fill:${BANDS[j][1]}"><title>${BANDS[j][0]}: ${v < 10 ? "under 10" : v} people</title></rect>${bw > 34 && v >= 10 ? `<text x="${x + 6}" y="${y + 15}" style="fill:${j === 1 ? "#fff" : "var(--ink-900)"}">${Math.round((v / tot) * 100)}%</text>` : ""}`; x += bw; return s; }).join("")}
+      <text class="lbl" x="0" y="${y + 14}">${esc(r[0])}</text>${r[2].map((v, j) => { const bw = (v / tot) * (w - L - 50), s = `<rect x="${x}" y="${y + 3}" width="${Math.max(0, bw - 1)}" height="16" style="fill:${BANDS[j][1]}"><title>${BANDS[j][0]}: ${v < 10 ? "under 10" : v} people</title></rect>${bw > 34 && v >= 10 ? `<text x="${x + 6}" y="${y + 15}" style="fill:${j === 1 ? "var(--bg)" : "var(--ink-900)"}">${Math.round((v / tot) * 100)}%</text>` : ""}`; x += bw; return s; }).join("")}
       <text x="${w}" y="${y + 15}" text-anchor="end" style="fill:var(--ink-800)">${r[1]}</text>`; }).join("")}</svg>`;
   }
   function heat() {
     const teams = D.blueprint.teams, w = 640, L = 150, cw = (w - L) / KINDS.length, rh = 32, h = 24 + teams.length * rh;
     return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Kinds of work by team">${KINDS.map((k, j) => `<text x="${L + j * cw + cw / 2}" y="12" text-anchor="middle">${esc(k[1])}</text>`).join("")}
-      ${teams.map((t, i) => `<text class="lbl" x="0" y="${24 + i * rh + 19}">${esc(t[0])}</text>${t[2].map((v, j) => `<rect x="${L + j * cw + 2}" y="${24 + i * rh + 2}" width="${cw - 4}" height="${rh - 4}" rx="3" style="fill:var(--acc-700);fill-opacity:${(0.06 + (v / 44) * 0.84).toFixed(2)}"/><text x="${L + j * cw + cw / 2}" y="${24 + i * rh + 20}" text-anchor="middle" style="fill:${v > 28 ? "#fff" : "var(--ink-800)"}">${v}%</text>`).join("")}`).join("")}</svg>`;
+      ${teams.map((t, i) => `<text class="lbl" x="0" y="${24 + i * rh + 19}">${esc(t[0])}</text>${t[2].map((v, j) => `<rect x="${L + j * cw + 2}" y="${24 + i * rh + 2}" width="${cw - 4}" height="${rh - 4}" rx="3" style="fill:var(--acc-700);fill-opacity:${(0.06 + (v / 44) * 0.84).toFixed(2)}"/><text x="${L + j * cw + cw / 2}" y="${24 + i * rh + 20}" text-anchor="middle" style="fill:${v > 28 ? "var(--bg)" : "var(--ink-800)"}">${v}%</text>`).join("")}`).join("")}</svg>`;
   }
 
   /* ── Graph ──────────────────────────────────────────── */

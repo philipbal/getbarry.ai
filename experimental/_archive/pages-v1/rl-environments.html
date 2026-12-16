@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL Environments · Barry</title>
+<meta name="description" content="Barry turns your blueprint into versioned RL environments, runs your agents on the simulated work and forecasts how they will perform in your live systems.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=27">
+<link rel="stylesheet" href="site-v2.css?v=1">
+</head>
+<body data-page="environments">
+<main id="main">
+
+<section class="page-hero">
+  <div class="glow e" style="width:520px;height:420px;right:-160px;top:40px"></div>
+  <div class="wrap rel">
+    <span class="crumb"><a href="index.html">Platform</a><span data-i="chevron"></span><span class="mod-dot" style="background:#C98320"></span>RL Environments</span>
+    <div class="page-hero-grid">
+      <h1 class="h-page rv">Your company, as a place agents learn.</h1>
+      <div class="rv d1">
+        <p class="lead">Simulate your AI transition before you commit the budget. Push your central knowledge base and Barry builds the exact environment for your company: the apps, data shapes, tasks and rewards taken from your blueprint. Agents practise there before they touch production.</p>
+        <div class="hero-cta"><a class="btn btn-coral" href="demo.html">Build your environment <span data-i="arrow"></span></a><a class="btn btn-soft" href="dashboard.html">Open a sample</a></div>
+      </div>
+    </div>
+    <div class="frame rv"><img src="assets/art/model.webp" width="1600" height="906" alt="A white paper scale model of an office floor with glowing coral paths between rooms"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head split"><h2 class="h-sec">From knowledge base to live environment.</h2><p class="lead">Four steps, all visible in the dashboard. Every build is versioned, so you always know which environment an agent learned in.</p></div>
+    <div class="pipe">
+      <div class="card rv"><h3>Push your knowledge</h3><p>Policies, playbooks and the observed blueprint go into one central knowledge base.</p><span class="pill">knowledge/acme v4</span></div>
+      <div class="card rv d1"><h3>Generate the environment</h3><p>Apps, data shapes and tasks are generated from real, observed workflows.</p><span class="pill run">Building</span></div>
+      <div class="card rv d2"><h3>Verify the tasks</h3><p>Each task gets success criteria and a reward, checked against real outcomes.</p><span class="pill ok">7 verified</span></div>
+      <div class="card rv d3"><h3>Connect and train</h3><p>Point your agents at it over MCP and score every run before go-live.</p><span class="pill ok">Live</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2 class="h-sec">Inside the environment built for you.</h2>
+        <p class="lead">Not a generic sandbox. Your apps, your edge cases and your rules, with rewards that reflect what good looks like in your company.</p>
+        <ul class="ticks">
+          <li><span data-i="check"></span>Built from 4,812 observed cases, not synthetic guesses</li>
+          <li><span data-i="check"></span>Guardrails and approvals declared as configuration</li>
+          <li><span data-i="check"></span>Rewards tied to SLA and policy, not just completion</li>
+        </ul>
+      </div>
+      <div class="card env-win rv">
+        <div class="env-win-top"><i></i><i></i><i></i><span>acme-service-desk · v4</span></div>
+        <div class="env-win-body">
+          <ul class="tree"><li>acme-service-desk/</li><li class="on">env.py</li><li>tasks.py</li><li>guardrails.yaml</li><li>agents/</li><li>knowledge/</li></ul>
+<pre class="code"><span class="k">class</span> ServiceDeskEnv(BarryEnv):
+    <span class="c"># from 4,812 observed cases</span>
+    apps  = [<span class="s">"zendesk"</span>, <span class="s">"salesforce"</span>]
+    tasks = load(<span class="s">"tasks.py"</span>)
+    kb    = knowledge(<span class="s">"acme/v4"</span>)
+
+    <span class="k">def</span> reward(self, run):
+        <span class="k">return</span> run.sla_met + run.policy_ok</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="split rev">
+      <div>
+        <h2 class="h-sec">Every build versioned and verified.</h2>
+        <p class="lead">When your knowledge base changes, Barry rebuilds and re-verifies. Agents only move to a new version once its tasks pass.</p>
+      </div>
+      <div class="card rv" style="overflow:hidden">
+        <ul class="builds">
+          <li><b>v4</b><div>Refund policy update<small>7 of 7 tasks verified · today</small></div><span class="pill ok">Live</span></li>
+          <li><b>v3</b><div>Tier-2 escalation added<small>6 of 6 tasks verified · 9 days ago</small></div><span class="pill">Archived</span></li>
+          <li><b>v2</b><div>Salesforce sync tasks<small>5 of 5 tasks verified · 3 weeks ago</small></div><span class="pill">Archived</span></li>
+          <li><b>v5</b><div>Warranty claims draft<small>3 of 4 tasks verified</small></div><span class="pill run">In revision</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0" id="forecast">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <span class="label">Rollout forecast</span>
+        <h2 class="h-sec" style="margin-top:16px">Know what AI will do before you roll it out.</h2>
+        <p class="lead">Barry runs your agents on the simulated work inside every environment, once with your company context and once without. Shadow runs in your live systems check the simulation against reality, so you can predict how effective AI will be across the whole organisation, process by process.</p>
+        <ul class="ticks">
+          <li><span data-i="check"></span>The same agent, with and without your company context</li>
+          <li><span data-i="check"></span>Calibrated against shadow runs in your live systems, never sent</li>
+          <li><span data-i="check"></span>Predicted success, hours back and a rollout wave for every process</li>
+        </ul>
+        <div class="hero-cta" style="margin-top:32px"><a class="btn btn-soft" href="dashboard.html#/forecast">See a sample forecast <span data-i="arrow"></span></a></div>
+      </div>
+      <div class="card fc-mini rv">
+        <div class="fc-mini-top"><span class="label">Success by process</span><span class="fc-demo">Illustrative · demo company</span></div>
+        <div class="fc-key"><span><i class="m0"></i>Agent alone</span><span><i class="m1"></i>With Barry context</span><span><i class="m2"></i>Predicted live</span></div>
+        <ul>
+          <li><div class="fc-n">Time-entry approval<small>Finance</small></div><div class="fc-t"><i class="gap" style="left:71%;width:24%"></i><i class="m m0" style="left:71%"></i><i class="m m1" style="left:95%"></i><i class="m m2" style="left:93%"></i></div><b>93%</b></li>
+          <li><div class="fc-n">Updating service tickets<small>Customer Service</small></div><div class="fc-t"><i class="gap" style="left:58%;width:33%"></i><i class="m m0" style="left:58%"></i><i class="m m1" style="left:91%"></i><i class="m m2" style="left:88%"></i></div><b>88%</b></li>
+          <li><div class="fc-n">Invoice reconciliation<small>Finance</small></div><div class="fc-t"><i class="gap" style="left:52%;width:38%"></i><i class="m m0" style="left:52%"></i><i class="m m1" style="left:90%"></i><i class="m m2" style="left:87%"></i></div><b>87%</b></li>
+          <li><div class="fc-n">Refund handling<small>Customer Service</small></div><div class="fc-t"><i class="gap" style="left:49%;width:39%"></i><i class="m m0" style="left:49%"></i><i class="m m1" style="left:88%"></i><i class="m m2" style="left:84%"></i></div><b>84%</b></li>
+          <li><div class="fc-n">Lead enrichment<small>Sales</small></div><div class="fc-t"><i class="gap" style="left:55%;width:29%"></i><i class="m m0" style="left:55%"></i><i class="m m1" style="left:84%"></i><i class="m m2" style="left:79%"></i></div><b>79%</b></li>
+          <li><div class="fc-n">Vendor onboarding<small>Finance</small></div><div class="fc-t"><i class="gap" style="left:33%;width:41%"></i><i class="m m0" style="left:33%"></i><i class="m m1" style="left:74%"></i><i class="m m2" style="left:65%"></i></div><b>65%</b></li>
+        </ul>
+        <div class="fc-stats">
+          <div><b>+34 pts</b><span>lift from company context</span></div>
+          <div><b>149 h</b><span>a week back, forecast</span></div>
+          <div><b>±1.4 pts</b><span>simulation vs reality</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec dark dark-round" id="connect" style="scroll-margin-top:90px">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <span class="label">Connect over MCP</span>
+        <h2 class="h-sec" style="margin-top:16px">Your AI, with your whole company behind it.</h2>
+        <p class="lead" style="margin-top:16px">One click connects Claude, ChatGPT, Cursor or your own agents to the whole blueprint, or to one exact environment. Single sign-on and scoped access come with it.</p>
+        <div style="margin-top:24px" data-clients></div>
+        <a class="btn btn-coral" href="dashboard.html">Connect from the dashboard <span data-i="arrow"></span></a>
+      </div>
+<pre class="code rv" style="background:#2A2623"><span class="c"># Illustrative MCP config</span>
+{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"barry-acme"</span>: {
+      <span class="s">"url"</span>: <span class="s">"https://mcp.example/acme"</span>,
+      <span class="s">"scope"</span>: <span class="s">"environment:acme-service-desk@v4"</span>,
+      <span class="s">"auth"</span>: <span class="s">"sso"</span>
+    }
+  }
+}</pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec-sm" style="padding-top:96px"><div class="wrap"><a class="next" href="agents.html"><div><span class="label">Next</span><b>Agents</b></div><span class="arr"><span data-i="arrow"></span></span></a></div></section>
+<section class="sim" id="simulate" aria-labelledby="sim-title">
+  <div class="wrap">
+    <div class="sim-head">
+      
+      <h2 class="sim-h" id="sim-title">Find out where AI agents work <span class="ser">before</span> you roll them out<span class="dot">.</span></h2>
+      <p class="sim-lead">See where AI agents would work, and where they would not, in test labs built from your own company&rsquo;s work. At a small part of the cost and risk of trying it on live teams.</p>
+    </div>
+    <div class="sim-grid">
+      <div class="sim-col sim-old">
+        <span class="label">A real-life AI transformation</span>
+        <ul>
+          <li>Budget committed up front, before anyone knows the return</li>
+          <li>Pilots run on live teams and live customers</li>
+          <li>You learn what fails only after it has failed</li>
+          <li>Months of disruption before the first answer</li>
+        </ul>
+      </div>
+      <div class="sim-col sim-new">
+        <span class="label">A Barry simulation</span>
+        <ul>
+          <li>Your own processes, rebuilt as test labs from observed work</li>
+          <li>AI agents tested with and without your procedures</li>
+          <li>See where AI pays off, and where people should stay in charge</li>
+          <li>A forecast per process before a single euro of rollout</li>
+        </ul>
+        <div class="sim-cta"><a class="btn btn-white" href="demo.html">Request a demo <span data-i="arrow"></span></a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:24px" data-cta></section>
+</main>
+<script src="icons.js"></script>
+<script src="site.js?v=27"></script>
+</body>
+</html>

@@ -11,7 +11,9 @@
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>NSMicrophoneUsageDescription</key><string>Barry uses your microphone only while you are on a call with Barry, so you can answer its questions out loud.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Barry uses your microphone only while you talk to Barry or transcribe a meeting you started, so it can hear you.</string>
+  <key>NSCalendarsUsageDescription</key><string>Barry Meetings shows your upcoming meetings, offers to record them as they start and uses the invite to name speakers. Nothing from your calendar is stored or sent.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Barry Meetings shows your upcoming meetings, offers to record them as they start and uses the invite to name speakers. Nothing from your calendar is stored or sent.</string>
   <key>NSAppleEventsUsageDescription</key><string>Barry Monitor reads the address of the page you are on in your browser, so Barry can see which web tools you work in. It never reads page content.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>

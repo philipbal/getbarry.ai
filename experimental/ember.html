@@ -8,7 +8,7 @@
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="home-v2.css?v=11">
+<link rel="stylesheet" href="home-v2.css?v=33">
 </head>
 <body data-page="ember">
 
@@ -32,7 +32,7 @@
     <div class="wrap">
       <figure class="ember-stage fx d3" data-play>
         <div class="em-window">
-          <div class="em-picker"><img class="em-mark" src="assets/logos/ember.svg?v=2" alt=""><div><b>Barry Ember</b><small>ember-1.1 · trained on Acme Corp</small></div><span class="em-live">Live</span></div>
+          <div class="em-picker"><span class="barry-orb em-orb" data-orb data-orb-state="live" aria-hidden="true"></span><div><b>Barry Ember</b><small>ember-1.1 · trained on Acme Corp</small></div><span class="em-live">Live</span></div>
           <div class="em-chat">
             <div class="em-q">What&rsquo;s our approval limit for customer refunds?</div>
             <div class="em-a">
@@ -49,6 +49,15 @@
       </figure>
     </div>
   </section>
+
+  <!-- Photo -->
+  <section class="ph-band-sec">
+    <figure class="wrap ph-band fx">
+      <img src="assets/photos/ember-lounge.webp" alt="A man reading on his laptop in a relaxed office lounge" width="1600" height="900" loading="lazy" decoding="async">
+      <figcaption><span>Barry Ember</span>An AI that already knows how your company works.</figcaption>
+    </figure>
+  </section>
+
 
   <!-- How it learns -->
   <section class="sec">
@@ -117,7 +126,7 @@
         <div class="fit-row"><a class="fit-node" href="data-collection.html"><span class="fit-k">Barry app · data collection</span><b>Monitor on every laptop</b><small>Records apps, windows and timing. Never content.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="blueprint.html"><span class="fit-k">1 · Blueprint</span><b>Where the hours go</b><small>What AI can take, and what it is worth.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="process-intelligence.html"><span class="fit-k">2 · Process Intelligence</span><b>How each process runs</b><small>The usual path, exceptions and workarounds.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="rl-environments.html"><span class="fit-k">3 · RL environments</span><b>A safe copy to practise on</b><small>Agents graded against your team.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="agents.html"><span class="fit-k">4 · Agents</span><b>Only what passed goes live</b><small>With your approvals and limits.</small></a></div>
         <div class="fit-links" aria-hidden="true"><span>learns from</span><span>learns from</span><span>learns from</span><span>powers</span></div>
         <a class="fit-ember on" href="ember.html">
-          <img src="assets/logos/ember.svg?v=2" alt="">
+          <span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span>
           <div><span class="fit-k">Barry Ember · the model underneath</span><b>Trained on your process maps, approved knowledge and RL results.</b><small>It powers the agents in step 4 and every chat in the Barry app, next to Claude and GPT.</small></div>
           <i class="arr" aria-hidden="true">→</i>
         </a>
@@ -157,13 +166,14 @@
   <div class="wrap foot-in">
     <div><a class="logo" href="home-v2.html">Barry<i>.</i></a><p>Find the work AI can do. Prove it. Then run it.</p></div>
     <nav aria-label="Footer"><b>Platform</b><a href="blueprint.html">Blueprint</a><a href="process-intelligence.html">Process Intelligence</a><a href="rl-environments.html">RL environments</a><a href="agents.html">Agents</a></nav>
-    <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="trust.html">Barry Shield</a><a href="packages.html">Pricing</a></nav>
-    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="partners.html">Partners</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
+    <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="voice-agent.html">Barry Voice Agent</a><a href="meetings.html">Barry Meetings</a><a href="trust.html">Barry Shield</a><a href="pricing.html">Pricing</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="msp-partners.html">For MSPs</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
   </div>
   <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
 </footer>
 
-<script src="nav2.js?v=1"></script>
+<script src="nav2.js?v=8"></script>
+<script src="barry-orb.js?v=5"></script>
 <script src="home-v2.js?v=1"></script>
 </body>
 </html>

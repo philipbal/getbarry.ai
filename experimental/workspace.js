@@ -79,7 +79,9 @@
     const meta = CLIENT[c.id] || {}, domain = meta.domain || `${slug(c.name.split(" ")[0])}.example`;
     if (c.id === HOME_WS) return { id: c.id, client: c, domain, depts: PRISTINE.departments, ...PRISTINE };
     const r = rng(c.id), pick = (a) => a[Math.floor(r() * a.length)];
-    const depts = meta.depts || ["Operations", "Finance"], hasM = c.products.includes("m");
+    // Teams picked in onboarding (onboarding.js) become the departments the analytics group by.
+    const picked = (c.teams || []).filter((t) => t !== "Other");
+    const depts = meta.depts || (picked.length ? picked : ["Operations", "Finance"]), hasM = c.products.includes("m");
     const n = Math.min(14, Math.max(8, Math.round(c.seats / 16)));
     const used = new Set(), names = new Set();
     const employees = Array.from({ length: n }, (_, i) => {
@@ -125,7 +127,10 @@
   }
   if (dataWs() !== HOME_WS) apply(dataset(dataWs()));
 
-  const has = (p) => current === ALL || !p || clientById(dataWs()).products.includes(p);
+  // has("m" | "r" | "s") checks the products the workspace was built with; has("monitor" | "app" | "voice" |
+  // "meetings" | "rl" | "shield") checks the company's services (onboarding.js), read live from Billing.
+  const svcOf = (id = dataWs()) => (window.BARRY_SERVICES ? window.BARRY_SERVICES.of(clientById(id)) : []);
+  const has = (p) => current === ALL || !p || (p.length === 1 ? clientById(dataWs()).products.includes(p) : svcOf().includes(p));
   function switchTo(id, hash) {
     if (id !== ALL && !clientById(id)) return;
     try { localStorage.setItem(WS_KEY, id); } catch { /* private mode: nothing to keep */ }
@@ -177,7 +182,9 @@
       .concat(id === HOME_WS ? [["Ruth Mensah", "External auditor", "analyst", "ruth.mensah@auditwise.example"]] : [])
       .map(([name, role, tier, mail], i) => ({ id: `${id}-g${i}`, name, email: mail, role, tier, guest: true, org: i < 2 ? D.partner.name : "AuditWise", products: [], status: "active", last: i ? "yesterday" : "today", invitedBy: leads[0][0], added: "16 Nov" }));
     const byDept = (d) => members.filter((m) => m.emp && (ds.employees.find((e) => e.id === m.emp) || {}).dept === d).map((m) => m.id);
-    const groups = ds.depts.map((d) => ({ id: `${id}-t-${slug(d)}`, name: d, source: "Entra ID", desc: `Everyone in ${d}, synced from Entra ID`, members: byDept(d) }))
+    // One group per department. People join it when they pick their team in the Barry app (first launch);
+    // the teams are the ones the admin picked when setting up the workspace (onboarding.js).
+    const groups = ds.depts.map((d) => deptGroup(id, d, byDept(d)))
       .concat([
         { id: `${id}-c-leadership`, name: "Leadership", source: "Custom", desc: "Gets the weekly summary and the Shield risk report", members: members.filter((m) => /^(owner|admin)$/.test(m.tier)).map((m) => m.id) },
         { id: `${id}-c-dpo`, name: "Data protection", source: "Custom", desc: "Approves every name reveal", members: [...new Set(members.filter((m) => /data protection|compliance/i.test(m.role)).map((m) => m.id).concat(members[1] ? [members[1].id] : []))] },
@@ -195,7 +202,15 @@
         ["Mon", D.partnerUser.name, "Created the organisation MCP key \u201cClaude \u2014 Leadership\u201d"], ["2 Dec", (leads[1] || leads[0])[0], "Invited 3 people"],
         ["1 Dec", D.partnerUser.name, "Turned on Require SSO"]] };
   }
-  const ws = (id = dataWs()) => store[id] || (store[id] = seed(id));
+  const deptGroup = (id, d, members) => ({ id: `${id}-t-${slug(d)}`, name: d, source: "Barry app", dept: true, desc: `Everyone who picked ${d} as their team in the Barry app`, members });
+  // Workspaces saved before department groups came from the Barry app get the new source and wording.
+  const ws = (id = dataWs()) => {
+    if (!store[id]) store[id] = seed(id);
+    store[id].groups.forEach((g) => { if (g.id.startsWith(`${id}-t-`) && !g.dept) Object.assign(g, deptGroup(id, g.name, g.members)); });
+    return store[id];
+  };
+  // The department a member picked in the Barry app ("" before they have).
+  const deptOf = (wid, m) => (m.emp ? (dataset(wid).employees.find((e) => e.id === m.emp) || {}).dept || "" : "");
   const actor = () => (ctx && ctx.isClient() ? D.clientUser : D.partnerUser).name;
   const audit = (id, text) => { const st = ws(id); st.audit.unshift(["just now", actor(), text]); st.audit = st.audit.slice(0, 60); persist(); };
   // [when, who, what, category, severity, result]; older entries only have the first three.
@@ -213,6 +228,8 @@
   const ptags = (ps) => (ps.length ? `<span class="ptags">${ps.map((p) => `<span class="ptag on">${PROD[p]}</span>`).join("")}</span>` : '<span class="muted">—</span>');
   const statusPill = (m) => (m.status === "invited" ? ctx.pill("building", "Invited") : ctx.pill("live", "Active"));
   const tierSel = (wid, m) => `<select class="ws-select" data-wa="tier" data-ws="${wid}" data-mid="${m.id}" aria-label="Access tier for ${esc(m.name)}">${TIERS.map(([k, n]) => `<option value="${k}"${m.tier === k ? " selected" : ""}>${n}</option>`).join("")}</select>`;
+  // Seat type (price-list.js): Standard, or Max with 5x the usage. Changing it updates the Max seats on Billing.
+  const seatSel = (wid, m) => `<select class="ws-select seat-sel${m.seat === "max" ? " max" : ""}" data-wa="seat" data-ws="${wid}" data-mid="${m.id}" aria-label="Seat for ${esc(m.name)}"><option value="standard"${m.seat === "max" ? "" : " selected"}>Standard</option><option value="max"${m.seat === "max" ? " selected" : ""}>Max · 5x usage</option></select>`;
   const openAlerts = (ds, empId) => ds.findings.filter((f) => f.emp === empId && f.state !== "resolved");
   const SEVR = { critical: 0, high: 1, medium: 2, low: 3 };
   const rerender = () => { const y = window.scrollY; ctx.route(); window.scrollTo(0, y); };
@@ -236,7 +253,7 @@
 
   /* ── 2. People ─────────────────────────────────────── */
   const ins = { team: "All", group: "All", status: "All", q: "", sort: "hours", dir: -1 };
-  const mem = { q: "" };
+  const mem = { q: "", by: "none" };
   function insightRows() {
     return wsIds().flatMap((wid) => {
       const ds = dataset(wid), st = ws(wid);
@@ -315,21 +332,33 @@
       <td><div class="person">${av(m.name, "inv")}<span><b>${esc(m.email)}</b><small>${esc(m.role || "New member")}</small></span></div></td>${all ? `<td class="muted">${esc(wsName(wid))}</td>` : ""}
       <td>${tierSel(wid, m)}</td><td class="muted">${esc(m.invitedBy || "")}</td><td class="muted">${esc(m.sent || "today")}</td>
       <td class="right"><span class="row-acts"><button class="btn btn-sm" data-wa="resend" data-ws="${wid}" data-mid="${m.id}">Resend</button><button class="btn btn-sm btn-ghost" data-wa="remove" data-ws="${wid}" data-mid="${m.id}">Revoke</button></span></td></tr>`).join("")}</tbody></table>`;
-    return `<table class="table mem-table"><thead><tr><th>User <span class="muted">↑</span></th>${all ? "<th>Workspace</th>" : ""}<th>Groups</th><th>${kind === "guests" ? "Organisation" : "Licences"}</th><th>Access tier</th><th>Status</th><th>Last active</th><th class="right"></th></tr></thead><tbody>${rows.map(({ wid, m }) => {
+    if (kind === "members" && mem.by === "dept") return memberTableByDept(rows);
+    return `<table class="table mem-table"><thead><tr><th>User <span class="muted">↑</span></th>${all ? "<th>Workspace</th>" : ""}<th>Groups</th><th>${kind === "guests" ? "Organisation" : "Licences"}</th><th>Access tier</th>${kind === "guests" ? "" : "<th>Seat</th>"}<th>Status</th><th>Last active</th><th class="right"></th></tr></thead><tbody>${rows.map(({ wid, m }) => {
       const gs = ws(wid).groups.filter((g) => g.members.includes(m.id)).map((g) => g.name);
       return `<tr>
       <td><div class="person">${av(m.name, m.guest ? "guest" : "")}<span><b>${esc(m.name)}</b><small>${esc(m.email)}</small></span></div></td>${all ? `<td class="muted">${esc(wsName(wid))}</td>` : ""}
       <td>${gs.length ? `<span class="gtags">${gs.slice(0, 2).map((g) => `<span class="gtag">${esc(g)}</span>`).join("")}${gs.length > 2 ? `<span class="gtag more">+${gs.length - 2}</span>` : ""}</span>` : '<span class="muted">None</span>'}</td>
       <td>${kind === "guests" ? `<span class="muted">${esc(m.org)} · ${esc(m.role)}</span>` : ptags(m.products)}</td>
-      <td>${tierSel(wid, m)}</td><td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td>
+      <td>${tierSel(wid, m)}</td>${kind === "guests" ? "" : `<td>${seatSel(wid, m)}</td>`}<td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td>
       <td class="right"><button class="icon-btn" data-wa="remove" data-ws="${wid}" data-mid="${m.id}" title="Remove ${esc(m.name)}" aria-label="Remove ${esc(m.name)}">${icon("x", 14)}</button></td></tr>`; }).join("")}</tbody></table>`;
   }
+  // Members in sections, one per department (the team each person picked in the Barry app).
+  function memberTableByDept(rows) {
+    const all = current === ALL, by = new Map();
+    rows.forEach((r) => { const d = deptOf(r.wid, r.m) || "No team yet"; if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
+    const order = [...by.keys()].sort((a, b) => (a === "No team yet") - (b === "No team yet") || by.get(b).length - by.get(a).length || a.localeCompare(b));
+    const cols = all ? 7 : 6;
+    return `<table class="table mem-table mem-grouped"><thead><tr><th>User</th>${all ? "<th>Workspace</th>" : ""}<th>Licences</th><th>Access tier</th><th>Seat</th><th>Status</th><th>Last active</th></tr></thead>
+      ${order.map((d) => { const rs = by.get(d); return `<tbody><tr class="mem-sec"><td colspan="${cols}"><b>${esc(d)}</b><span class="muted">${rs.length} ${rs.length === 1 ? "person" : "people"}</span>${d === "No team yet" ? '<small class="muted">Haven\'t picked a team in the Barry app yet</small>' : ""}</td></tr>
+      ${rs.map(({ wid, m }) => `<tr><td><div class="person">${av(m.name)}<span><b>${esc(m.name)}</b><small>${esc(m.email)}</small></span></div></td>${all ? `<td class="muted">${esc(wsName(wid))}</td>` : ""}
+        <td>${ptags(m.products)}</td><td>${tierSel(wid, m)}</td><td>${seatSel(wid, m)}</td><td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td></tr>`).join("")}</tbody>`; }).join("")}</table>`;
+  }
   function groupsBody() {
-    const all = wsIds().flatMap((wid) => ws(wid).groups.map((g) => ({ wid, g })));
-    return `<div class="toolbar ws-toolbar"><span class="muted ws-lead">Groups decide who gets which report and who sees which team. Teams sync from your directory; add your own for anything else.</span><span class="spacer"></span><button class="btn btn-primary btn-sm" data-wa="group-new">${icon("plus", 14)} New group</button></div>
+    const all = wsIds().flatMap((wid) => ws(wid).groups.map((g) => ({ wid, g }))).sort((a, b) => (b.g.dept ? 1 : 0) - (a.g.dept ? 1 : 0));
+    return `<div class="toolbar ws-toolbar"><span class="muted ws-lead">Each department is a group: people join it when they pick their team in the Barry app. Groups decide who gets which report and who sees which team. Add your own for anything else.</span><span class="spacer"></span><button class="btn btn-primary btn-sm" data-wa="group-new">${icon("plus", 14)} New group</button></div>
       <div class="grid g-3 grp-grid">${all.map(({ wid, g }) => { const ms = g.members.map((id) => memberById(wid, id)).filter(Boolean); return `
         <section class="card card-pad grp-card">
-          <div class="grp-top"><b>${esc(g.name)}</b><span class="gsrc ${g.source === "Custom" ? "custom" : ""}">${g.source === "Custom" ? "Custom" : `${icon("branch", 12)} ${esc(g.source)}`}</span></div>
+          <div class="grp-top"><b>${esc(g.name)}</b><span class="gsrc ${g.source === "Custom" ? "custom" : g.dept ? "dept" : ""}">${g.source === "Custom" ? "Custom" : g.dept ? `${icon("people", 12)} Department` : `${icon("branch", 12)} ${esc(g.source)}`}</span></div>
           <small class="muted">${esc(g.desc || "")}</small>
           <div class="grp-av">${ms.slice(0, 6).map((m) => av(m.name)).join("")}${ms.length > 6 ? `<span class="avatar more">+${ms.length - 6}</span>` : ""}<span class="grp-n">${ms.length} ${ms.length === 1 ? "member" : "members"}</span></div>
           <div class="grp-acts"><button class="btn btn-sm" data-wa="group-edit" data-gid="${g.id}">Manage members</button>${g.source === "Custom" ? `<button class="btn btn-sm btn-ghost" data-wa="group-del" data-ws="${wid}" data-gid="${g.id}">Delete</button>` : ""}</div>
@@ -350,7 +379,7 @@
   function peopleSection(tab) {
     if (tab === "insights") return insightsBody();
     if (tab === "groups") return groupsBody();
-    return `<div class="toolbar ws-toolbar"><input class="search" id="mem-search" placeholder="Search by name or email" value="${esc(mem.q)}" aria-label="Search members"><span class="spacer"></span>
+    return `<div class="toolbar ws-toolbar"><input class="search" id="mem-search" placeholder="Search by name or email" value="${esc(mem.q)}" aria-label="Search members">${tab === "members" ? `<select class="ws-select" data-wa="mem-by" aria-label="Group members"><option value="none"${mem.by === "none" ? " selected" : ""}>No grouping</option><option value="dept"${mem.by === "dept" ? " selected" : ""}>Group by department</option></select>` : ""}<span class="spacer"></span>
       ${current === ALL ? '<span class="muted ws-lead">Open a client to invite people to it</span>' : `<div class="split"><button class="btn btn-primary btn-sm" data-wa="add">${icon("plus", 14)} Add members</button><button class="btn btn-primary btn-sm split-more" data-wa="add-menu" aria-label="More ways to add members">${icon("down", 14)}</button></div>`}</div>
       <div id="mem-table" data-kind="${tab}" class="card tbl-scroll">${memberTable(tab)}</div>`;
   }
@@ -486,14 +515,14 @@
   function scheduleReport(id, freq, to) { const s2 = ws().saved.find((x) => x.id === id); if (!s2) return false; s2.freq = freq; s2.to = to; persist(); audit(dataWs(), `Scheduled "${s2.name}": ${freq.toLowerCase()} to ${to}`); return true; }
 
   /* ── 4. Settings ───────────────────────────────────── */
-  const SET_NAV = [["general", "General", "gear"], ["people", "People", "people"], ["portal", "Client portal", "branch"], ["tiers", "Access tiers", "lock"], ["security", "Security and sign-in", "shield"], ["mcp", "MCP Server", "plug"], ["audit", "Audit log", "doc"]];
+  const SET_NAV = [["general", "General", "gear"], ["people", "People", "people"], ["monitor", "Barry Monitor", "download"], ["portal", "Client portal", "branch"], ["tiers", "Access tiers", "lock"], ["security", "Security and sign-in", "shield"], ["mcp", "MCP Server", "plug"], ["audit", "Audit log", "doc"]];
   const SET_TITLES = { account: "Your account", partner: "Partner" };
   function pageSettings(sec, sub) {
     const all = current === ALL, partner = !ctx.isClient();
     const nav = all ? [] : SET_NAV.filter(([k]) => !(ctx.isClient() && k === "portal"));
     const ok = ["account", ...(partner ? ["partner"] : []), ...nav.map(([k]) => k)];
     sec = ok.includes(sec) ? sec : "account";
-    const body = { account: setAccount, partner: setPartner, general: setGeneral, people: () => setPeople(sub), portal: setPortal, tiers: setTiers, security: setSecurity, mcp: setMcp, audit: setAudit }[sec]();
+    const body = { account: setAccount, partner: setPartner, general: setGeneral, people: () => setPeople(sub), monitor: setMonitor, portal: setPortal, tiers: setTiers, security: setSecurity, mcp: setMcp, audit: setAudit }[sec]();
     const lnk = (k, l, ic) => `<a href="#/settings/${k}" class="${k === sec ? "on" : ""}"${k === sec ? ' aria-current="page"' : ""}>${icon(ic, 16)}<span>${esc(l)}</span></a>`;
     const title = SET_TITLES[sec] || (nav.find(([k]) => k === sec) || [0, "Settings"])[1];
     return `${ctx.topbar([[all ? D.partner.name : D.org.name, all ? "#/partner" : "#/home"], ["Settings", "#/settings"], [title]])}
@@ -502,7 +531,7 @@
         <aside class="set-nav" aria-label="Settings">
           <div class="set-label">Account</div>
           ${lnk("account", actor(), "person")}
-          ${partner ? `<div class="set-label">Partner</div>${lnk("partner", D.partner.name, "branch")}<a href="#/billing">${icon("coins", 16)}<span>Plan and billing</span></a>` : ""}
+          ${partner ? `<div class="set-label">Partner</div>${lnk("partner", D.partner.name, "branch")}<a href="#/billing">${icon("coins", 16)}<span>Partner pricing</span></a>` : ""}
           ${all ? `<div class="set-label">Workspaces</div><p class="set-hint">Open a client from the switcher to change its own settings.</p>` : `<div class="set-label">Workspace · ${esc(D.org.name)}</div>${nav.map(([k, l, ic]) => lnk(k, l, ic)).join("")}`}
         </aside>
         <div class="set-main">${body}</div>
@@ -513,11 +542,23 @@
   const field = (l, v, help) => `<label class="set-field"><span>${l}</span><input class="set-input" value="${esc(v)}">${help ? `<small>${help}</small>` : ""}</label>`;
   const row = (title, help, control) => `<div class="set-row"><span><b>${title}</b>${help ? `<small>${help}</small>` : ""}</span>${control}</div>`;
   const tog = (wa, on, label, extra = "") => `<label class="toggle"><input type="checkbox" data-wa="${wa}" ${extra} ${on ? "checked" : ""} aria-label="${esc(label)}"><span class="sw"></span></label>`;
+  /* Appearance: light, dark or auto (follows the device). Kept in this browser and applied to <html data-theme>;
+     the inline script in dashboard.html applies it before the stylesheets so the page never flashes. */
+  const THEME_KEY = "barry.theme", THEMES = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];
+  const themeNow = () => { try { const t = localStorage.getItem(THEME_KEY); return THEMES.some(([k]) => k === t) ? t : "light"; } catch (e) { return "light"; } };
+  function themeSet(t) {
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* private mode: applies for this visit only */ }
+    document.documentElement.dataset.theme = t;
+    $$("[data-wa='theme']").forEach((b) => { const on = b.dataset.v === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    window.dispatchEvent(new CustomEvent("barry:theme", { detail: t }));
+  }
+  const themeSeg = () => { const t = themeNow(); return `<div class="view-seg theme-seg" role="radiogroup" aria-label="Appearance">${THEMES.map(([k, l]) => `<button role="radio" aria-checked="${k === t}" class="${k === t ? "on" : ""}" data-wa="theme" data-v="${k}">${l}</button>`).join("")}</div>`; };
   function setGeneral() {
     const ds = dataset(dataWs());
     return `${setHead("General", `The basics for ${esc(D.org.name)}'s workspace.`)}
       <section class="set-card">${field("Workspace name", D.org.name)}${field("Email domain", ds.domain, "People with this domain can join through the invite link")}
         ${field("Time zone", "Europe/Amsterdam (CET)")}${row("Data region", "Where Barry keeps this workspace's data", '<span class="gtag">EU · Frankfurt</span>')}
+        ${row("Appearance", "Light, dark, or Auto to follow your device. Applies to this browser", themeSeg())}
         <div class="set-actions"><button class="btn btn-primary btn-sm" data-wa="toast" data-msg="Workspace settings saved">Save changes</button></div></section>`;
   }
   function setPeople(sub) {
@@ -597,8 +638,8 @@
         <p class="am-err" id="acc-err" role="alert"></p>
         <div class="set-actions"><button class="btn btn-primary btn-sm" data-wa="acc-save">Save changes</button></div>
       </section>
-      <div class="set-sub"><h2>Appearance</h2><p>Choose how the dashboard looks. Automatic follows your device.</p></div>
-      <div class="theme-pick" role="radiogroup" aria-label="Appearance">${[["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]].map(([k, l]) => `<button role="radio" aria-checked="${k === "light"}" class="theme-opt${k === "light" ? " on" : ""}"${k === "light" ? "" : ' disabled title="Coming soon"'}><span class="tp tp-${k}"></span>${l}${k === "light" ? "" : '<small>Soon</small>'}</button>`).join("")}</div>
+      <div class="set-sub"><h2>Appearance</h2><p>Choose how the dashboard looks in this browser. Auto follows your device.</p></div>
+      <div class="theme-pick" role="radiogroup" aria-label="Appearance">${THEMES.map(([k, l]) => `<button role="radio" aria-checked="${k === themeNow()}" class="theme-opt${k === themeNow() ? " on" : ""}" data-wa="theme" data-v="${k}"><span class="tp tp-${k}"></span>${l}</button>`).join("")}</div>
       <div class="set-sub"><h2>Download Barry Monitor</h2><p>Install Barry Monitor on your own laptop to try it, or push it to everyone from <a class="link" href="#/rollout">Rollout</a>.</p></div>
       <div class="dl-row"><button class="btn" data-wa="toast" data-msg="BarryMonitor-Setup-Win.zip downloaded (demo)">${icon("download", 15)} Windows</button><button class="btn" data-wa="toast" data-msg="BarryMonitor-Setup.zip for macOS downloaded (demo)">${icon("download", 15)} macOS</button></div>
       <div class="set-sub"><h2>Legal</h2><p>The documents that govern your use of Barry.</p></div>
@@ -669,6 +710,55 @@
     return rows.length ? `<table class="table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Category</th><th>Severity</th><th>Result</th></tr></thead><tbody>${rows.map((e) => `<tr><td class="muted">${esc(e[0])}</td><td>${esc(e[1])}</td><td>${esc(e[2])}</td><td class="muted">${esc(e[3])}</td><td>${SEV[e[4]] || SEV.info}</td><td class="${e[5] === "failure" ? "res-fail" : "muted"}">${e[5] === "failure" ? "Failed" : "Success"}</td></tr>`).join("")}</tbody></table>`
       : '<div class="empty" style="min-height:120px"><p>No events match these filters.</p></div>';
   }
+  /* ── Settings › Barry Monitor: who is live, and which Monitor version each laptop runs ── */
+  const monF = { f: "all", q: "", ver: "all" };
+  function monitorRows() {
+    const ds = dataset(dataWs()), R = window.BARRY_ROLLOUT || { notDeployed: () => [], latest: "2.4.1" }, pre = (D.org.initials || "BA").toUpperCase();
+    const lap = (id) => { let h = 0; for (const ch of id) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return `${pre}-MBP-${1000 + (h % 8999)}`; };
+    const live = ds.employees.map((e) => {
+      const st = e.monitor[1] === "connected" ? "live" : e.monitor[1] === "update" ? "update" : "paused";
+      return { who: whoE(e), id: e.id, team: e.dept, laptop: lap(e.id), st, stl: { live: "Live", update: "Update due", paused: "Paused" }[st], ver: e.monitor[0], latest: e.monitor[0] === R.latest, last: e.monitor[2] };
+    });
+    const pending = R.notDeployed().map((x) => ({ who: x.id, id: x.id, team: x.team, laptop: x.laptop, st: "none", stl: x.st[1], ver: "", latest: false, last: `waiting ${x.since}` }));
+    return { rows: live.concat(pending), latest: R.latest };
+  }
+  function monitorTable() {
+    const { rows, latest } = monitorRows(), q = monF.q.toLowerCase();
+    const show = rows.filter((r) => (monF.f === "all" || (monF.f === "live" ? r.st === "live" : monF.f === "attention" ? r.st === "update" || r.st === "paused" : r.st === "none"))
+      && (monF.ver === "all" || (monF.ver === "none" ? !r.ver : r.ver === monF.ver)) && (!q || `${r.who} ${r.id} ${r.team} ${r.laptop} ${r.ver}`.toLowerCase().includes(q)));
+    if (!show.length) return `<div class="empty" style="min-height:160px"><p>No one matches these filters.</p></div>`;
+    const pill = (r) => `<span class="mon-st mon-${r.st === "none" ? "none" : r.st}">${esc(r.stl)}</span>`;
+    return `<table class="table mon-table"><thead><tr><th>Person</th><th>Team</th><th>Laptop</th><th>Status</th><th>Monitor version</th><th>Last data</th><th class="right"></th></tr></thead><tbody>${show.map((r) => `<tr>
+      <td><div class="person"><span class="avatar">${esc(showNames() && r.who !== r.id ? initialsOf(r.who) : r.id.slice(4, 6))}</span><b>${r.who}</b></div></td>
+      <td class="muted">${esc(r.team)}</td><td class="mono-cell">${r.laptop}</td><td>${pill(r)}</td>
+      <td>${r.ver ? `<span class="num">v${esc(r.ver)}</span> ${r.latest ? '<span class="mon-tag ok">Latest</span>' : `<span class="mon-tag">v${esc(latest)} available</span>`}` : '<span class="muted">Not installed</span>'}</td>
+      <td class="muted">${esc(r.last)}</td>
+      <td class="right">${r.st === "update" ? `<button class="btn btn-sm" data-wa="mon-push" data-id="${r.id}">Push update</button>` : r.st === "paused" ? `<button class="btn btn-sm btn-ghost" data-wa="mon-nudge" data-id="${r.id}">Ask to resume</button>` : r.st === "none" ? `<button class="btn btn-sm btn-ghost" data-wa="mon-nudge" data-id="${r.id}">Remind</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  }
+  function setMonitor() {
+    if (!clientById(dataWs()).products.includes("m")) return `${setHead("Barry Monitor", `Barry Monitor isn't in ${esc(D.org.name)}'s plan.`)}<section class="set-card"><p class="muted">Add Barry Monitor to see which laptops are live and which version they run.</p></section>`;
+    const { rows, latest } = monitorRows(), n = (st) => rows.filter((r) => r.st === st).length;
+    const vers = [...new Set(rows.filter((r) => r.ver).map((r) => r.ver))].sort().reverse();
+    const cfg = installCard();
+    const chip = (k, l, c) => `<button class="chip${monF.f === k ? " on" : ""}" data-wa="mon-f" data-f="${k}">${l}<span class="c">${c}</span></button>`;
+    return `${setHead("Barry Monitor", `Who has Barry Monitor live at ${esc(D.org.name)}, and which version each laptop runs. Updates install on their own at the next restart, or push them now.`,
+        `<span class="set-head-acts">${ctx.namesToggle ? ctx.namesToggle() : ""}</span>`)}
+      ${cfg}
+      <div class="grid g-4" style="margin-bottom:16px">
+        ${ctx.kpi("Live and monitoring", `${fmt(D.org.seatsLive)}<small> / ${fmt(D.org.seats)}</small>`, `${Math.round((D.org.seatsLive / Math.max(1, D.org.seats)) * 100)}% of seats sending data`)}
+        ${ctx.kpi("On the latest version", `${rows.filter((r) => r.latest).length}<small> / ${rows.filter((r) => r.ver).length}</small>`, `v${esc(latest)} · in the table below`)}
+        ${ctx.kpi("Need attention", n("update") + n("paused"), `${n("update")} update due · ${n("paused")} paused`)}
+        ${ctx.kpi("Not installed yet", n("none"), "seats without a laptop sending data")}
+      </div>
+      <section class="card">
+        <div class="toolbar ws-toolbar"><div class="chips">${chip("all", "Everyone", rows.length)}${chip("live", "Live", n("live"))}${chip("attention", "Need attention", n("update") + n("paused"))}${chip("none", "Not installed", n("none"))}</div>
+          <select class="ws-select" data-wa="mon-ver" aria-label="Monitor version"><option value="all">Any version</option>${vers.map((v) => `<option value="${v}"${monF.ver === v ? " selected" : ""}>v${v}${v === latest ? " (latest)" : ""}</option>`).join("")}<option value="none"${monF.ver === "none" ? " selected" : ""}>Not installed</option></select>
+          <span class="spacer"></span><input class="search" id="mon-search" placeholder="Search person, team or laptop" value="${esc(monF.q)}" aria-label="Search">
+          <button class="btn btn-sm" data-wa="mon-csv">${icon("download", 14)} Export CSV</button></div>
+        <div id="mon-table" class="tbl-scroll">${monitorTable()}</div>
+      </section>
+      <p class="muted ws-fine">Barry Monitor records which apps are used and for how long, never content. People show by pseudonym; names need a DPO-approved reveal, and every reveal is logged. The table shows a sample of people plus every seat not installed yet.</p>`;
+  }
   function setAudit() {
     const all = auditRows(ws()), n = (sv) => all.filter((e) => e[4] === sv).length;
     const sel = (wa, val, opts) => `<select class="ws-select" data-wa="${wa}">${opts.map(([v, l]) => `<option value="${v}"${v === val ? " selected" : ""}>${l}</option>`).join("")}</select>`;
@@ -694,10 +784,57 @@
   }
 
   /* ── Not in plan ───────────────────────────────────── */
-  const notInPlan = (page, p) => `${ctx.topbar([[D.org.name, "#/home"], [ctx.TITLES[page] || "Page"]])}
-    <div class="page"><div class="card locked"><span class="locked-ico">${icon("lock", 22)}</span><span class="eyebrow">Barry ${PROD[p]}</span><h1>Not in ${esc(D.org.name)}'s plan</h1>
-      <p>${esc(D.org.name)} has ${clientById(dataWs()).products.map((x) => `Barry ${PROD[x]}`).join(" and ")}. ${ctx.isClient() ? `Ask ${esc(D.partner.name)} about adding Barry ${PROD[p]}.` : `Add Barry ${PROD[p]} to see this page for them.`}</p>
-      ${ctx.isClient() ? "" : `<a class="btn btn-primary" href="#/billing">Add Barry ${PROD[p]} ${icon("arrow")}</a>`}</div></div>`;
+  // p is a product (m, r, s) or a service key. Services are changed on the Billing page (#/plan).
+  const SVC_OF = { m: "monitor", r: "rl", s: "shield" };
+  const notInPlan = (page, p) => {
+    const S = window.BARRY_SERVICES, k = SVC_OF[p] || p, n = S && S.byKey(k) ? S.byKey(k).n : `Barry ${PROD[p] || p}`;
+    const have = S ? S.names(svcOf()) : clientById(dataWs()).products.map((x) => `Barry ${PROD[x]}`);
+    const why = k === "app" ? `${esc(ctx.TITLES[page] || "This page")} comes with the Barry app, AI models and Barry Ember: Barry Plus. ${esc(D.org.name)} is on Barry Core, headless analytics over MCP.`
+      : `${esc(D.org.name)} has ${esc(have.join(", "))}.`;
+    return `${ctx.topbar([[D.org.name, "#/home"], [ctx.TITLES[page] || "Page"]])}
+    <div class="page"><div class="card locked"><span class="locked-ico">${icon("lock", 22)}</span><span class="eyebrow">${esc(n)}</span><h1>Not in ${esc(D.org.name)}'s plan</h1>
+      <p>${why} ${ctx.isClient() ? `An admin can add ${esc(k === "app" ? "Barry Plus" : n)} in Billing.` : `Add ${esc(k === "app" ? "Barry Plus" : n)} to see this page for them.`}</p>
+      <a class="btn btn-primary" href="#/plan/services">${k === "app" ? "Add the Barry app" : `Add ${esc(n)}`} ${icon("arrow")}</a></div></div>`;
+  };
+
+  /* ── Employee app config: what each Mac's Barry app gets, and the provisioning file the company installer
+     writes to /Library/Application Support/Barry/provisioning.json (the Mac app reads it at launch). ── */
+  function installCard(id = dataWs()) {
+    const S = window.BARRY_SERVICES, c = clientById(id); if (!S || !c) return "";
+    const sv = S.of(c), json = S.provisioning(c);
+    return `<section class="card card-pad inst-cfg" id="install-config">
+      <div class="ic-head"><div><span class="eyebrow">Employee app config</span><h3>What employees see in the Barry app</h3>
+        <p class="muted">From the services ${esc(c.name)} chose. The company installer writes this file on every Mac, and the Barry app reads it at launch.</p></div>
+        <a class="btn btn-sm" href="#/plan/services">${icon("gear", 14)} Change services</a></div>
+      <div class="ic-grid">
+        <ul class="ic-see">${S.employeeView(sv).map(([l, on, d]) => `<li class="${on ? "on" : "off"}"><span class="ic-dot" aria-hidden="true"></span><span><b>${esc(l)}: ${on ? "on" : "off"}</b><small>${esc(d)}</small></span></li>`).join("")}</ul>
+        <div class="ic-file">
+          <div class="ic-code"><span>Company code</span><code>${esc(S.codeOf(c))}</code></div>
+          <span class="ic-path">/Library/Application Support/Barry/provisioning.json</span>
+          <div class="code-box"><pre>${esc(json)}</pre><button class="btn btn-sm" data-wa="copy-prov" data-url="${esc(json)}">Copy</button></div>
+          <small class="muted">Plan and services follow Billing. Change a service and the file changes here; push it again with the installer.</small>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  /* ── Meetings (Barry Meetings): meeting transcripts and reports from the Barry app ── */
+  function pageMeetings() {
+    const B = window.BARRY_BILLING, pl = B ? B.planNow() : {}, P = window.BARRY_PLANS, pack = P && P.mpack ? P.mpack(pl.meetings) : null;
+    return `${ctx.topbar([[D.org.name, "#/home"], ["Meetings"]])}
+    <div class="page">
+      <div class="page-head"><div><span class="eyebrow">Barry Meetings</span><h1>Meetings</h1>
+        <p>People record a meeting or call from the Meetings tab in the Barry app. Barry writes the transcript and a report: decisions, action items and who said what.</p></div>
+        <div class="actions"><a class="btn btn-sm" href="#/plan/services">${icon("coins", 14)} Billing</a></div></div>
+      <div class="grid g-3" style="margin-bottom:16px">
+        ${ctx.kpi("Meetings tab", "On", "in every employee's Barry app")}
+        ${ctx.kpi("Hours a month", pack ? fmt(pack.hours) : "From credits", pack ? `${esc(pack.n)} pack, then ${P.money(P.meetings.over)} an hour from credits` : "paid at model API prices")}
+        ${ctx.kpi("Reports so far", 0, "they appear here after the first recorded meeting")}
+      </div>
+      <section class="card card-pad"><div class="empty" style="min-height:140px"><p>No meeting reports yet. When someone records a meeting in the Barry app, its report lands here for the people who were in it.</p></div></section>
+      <p class="muted ws-fine">Recording starts only when someone presses Record, and everyone in the meeting is told. Each person sees the reports of meetings they were in; admin views show speakers by role and team, and names need a DPO-approved reveal.</p>
+    </div>`;
+  }
 
   /* ── Workspace switcher (sidebar) ─────────────────── */
   function switcherButton() {
@@ -772,7 +909,7 @@
     const st = ws(), def = REPORTS.find((r) => r.key === key);
     modal("Save and schedule", `<label class="set-field"><span>Name</span><input class="set-input" id="sc-name" value="${esc(def.name)}${rep.scope === "all" ? " · all clients" : ""}"></label>
       ${!window.BARRY_FEATURE || window.BARRY_FEATURE("scheduledReports") ? `<label class="set-field"><span>How often</span><select class="ws-select" id="sc-freq"><option>Weekly · Monday 08:00</option><option>Monthly · 1st</option><option value="">Don't schedule, just save</option></select></label>`
-        : `<label class="set-field"><span>How often</span><select class="ws-select" id="sc-freq" disabled><option value="">Saved only, not emailed</option></select></label><p class="plan-lock-line">Weekly and monthly emails come with Monitor Plus. ${window.BARRY_LOCK("scheduledReports")}</p>`}
+        : `<label class="set-field"><span>How often</span><select class="ws-select" id="sc-freq" disabled><option value="">Saved only, not emailed</option></select></label><p class="plan-lock-line">Weekly and monthly emails come with Barry Plus. ${window.BARRY_LOCK("scheduledReports")}</p>`}
       <label class="set-field"><span>Send to</span><select class="ws-select" id="sc-to"><option>Just me</option>${st.groups.map((g) => `<option>${esc(g.name)}</option>`).join("")}</select></label>
       <p class="am-err" id="am-err" role="alert"></p>`, `<button class="btn btn-sm" data-wa="modal-close">Cancel</button><button class="btn btn-primary btn-sm" data-wa="sched-save" data-key="${key}">Save report</button>`);
   }
@@ -824,9 +961,11 @@
         const st = ws(wid), g = st.groups.find((x) => x.id === el.dataset.gid); if (!g || !twoStep(el, "Confirm delete", "Delete")) break;
         st.groups = st.groups.filter((x) => x !== g); persist(); audit(wid, `Deleted the group ${g.name}`); ctx.toast(`Group ${g.name} deleted`); rerender(); break;
       }
+      case "copy-prov": if (navigator.clipboard) navigator.clipboard.writeText(el.dataset.url).catch(() => {}); ctx.toast("provisioning.json copied. Push it with the company installer"); break;
       case "link-copy": case "copy": if (navigator.clipboard) navigator.clipboard.writeText(el.dataset.url).catch(() => {}); ctx.toast("Link copied"); break;
       case "link-new": ws().link.token = Math.floor(Math.random() * 0xffffff).toString(36); persist(); audit(dataWs(), "Made a new invite link; the old one stopped working"); ctx.toast("New invite link made. The old one no longer works"); rerender(); break;
       case "scope": rep.scope = el.dataset.v; rerender(); break;
+      case "theme": themeSet(el.dataset.v); break;
       case "rep-csv": if (rep.last) { download(rep.last.name, rep.last.out.cols, rep.last.out.rows); audit(dataWs(), `Exported ${rep.last.name} (CSV)`); ctx.toast(`${rep.last.name} exported. Logged in the audit log`); } break;
       case "rep-save": openSchedule(el.dataset.key); break;
       case "sched-save": {
@@ -890,6 +1029,10 @@
         const st = more(), k = st.keys.find((x) => x.id === el.dataset.id); if (!k || !twoStep(el, "Confirm revoke", "Revoke")) break;
         st.keys = st.keys.filter((x) => x !== k); persist(); audit(dataWs(), `Revoked the MCP key “${k.label}”`); ctx.toast(`Key “${k.label}” revoked. Clients using it lose access now`); rerender(); break;
       }
+      case "mon-f": monF.f = el.dataset.f; $$("[data-wa=mon-f]").forEach((b) => b.classList.toggle("on", b === el)); $("#mon-table").innerHTML = monitorTable(); break;
+      case "mon-push": el.textContent = "Update sent"; el.disabled = true; audit(dataWs(), `Pushed the Barry Monitor update to ${el.dataset.id}`); ctx.toast(`Update sent to ${el.dataset.id}'s laptop`); break;
+      case "mon-nudge": el.textContent = "Reminded"; el.disabled = true; ctx.toast(`Reminder sent to ${el.dataset.id}`); break;
+      case "mon-csv": { const { rows } = monitorRows(); download(`barry-monitor-${dataWs()}`, [{ k: "who", l: "Person" }, { k: "team", l: "Team" }, { k: "laptop", l: "Laptop" }, { k: "stl", l: "Status" }, { k: "ver", l: "Monitor version" }, { k: "last", l: "Last data" }], rows); audit(dataWs(), "Exported Barry Monitor status (CSV)"); break; }
       case "aud-csv": {
         const rows = auditFiltered().map((e) => ({ when: e[0], who: e[1], what: e[2], cat: e[3], sev: e[4], res: e[5] }));
         download(`${D.org.name} audit log`, [{ k: "when", l: "When" }, { k: "who", l: "Who" }, { k: "what", l: "Action" }, { k: "cat", l: "Category" }, { k: "sev", l: "Severity" }, { k: "res", l: "Result" }], rows);
@@ -908,6 +1051,21 @@
       m.tier = el.value; persist(); audit(wid, `Changed ${m.email} from ${TIER[was]} to ${TIER[m.tier]}`);
       ctx.toast(`${m.name} is now ${TIER[m.tier]}${m.status === "invited" ? " when they join" : ""}`); return;
     }
+    if (wa === "seat") {
+      const m = st.members.find((x) => x.id === el.dataset.mid); if (!m) return;
+      const was = m.seat === "max"; m.seat = el.value; el.classList.toggle("max", m.seat === "max"); persist();
+      if (was !== (m.seat === "max")) {
+        try {
+          const k = "barry.billing.v1", b = JSON.parse(localStorage.getItem(k)) || {}, c = clientById(wid) || {}, cur = (b[wid] || {}).plan || {};
+          const base = cur.max != null ? cur.max : (c.plan && c.plan.max != null ? c.plan.max : Math.round((c.seats || 0) * 0.03));
+          b[wid] = Object.assign({}, b[wid], { plan: Object.assign({}, cur, { max: Math.max(0, base + (m.seat === "max" ? 1 : -1)) }) });
+          localStorage.setItem(k, JSON.stringify(b));
+        } catch { /* private mode */ }
+      }
+      audit(wid, `Changed ${m.email} to a ${m.seat === "max" ? "Max" : "Standard"} seat`);
+      ctx.toast(`${m.name} now has a ${m.seat === "max" ? "Max seat, with 5x the usage" : "Standard seat"}`); return;
+    }
+    if (wa === "mem-by") { mem.by = el.value; const t = $("#mem-table"); if (t) t.innerHTML = memberTable(t.dataset.kind); return; }
     if (wa === "f-team" || wa === "f-group" || wa === "f-status") { ins[wa.slice(2)] = el.value; $("#ins-table").innerHTML = insightTable(); return; }
     if (wa === "link-toggle") { st.link.on = el.checked; persist(); audit(wid, `Turned the invite link ${el.checked ? "on" : "off"}`); ctx.toast(el.checked ? "Invite link on" : "Invite link off. The link stops working"); const b = $(".il-copy"); if (b) b.disabled = !el.checked; return; }
     if (wa === "default-tier") { st.defaultTier = el.value; persist(); audit(wid, `Set the tier for new members to ${TIER[el.value]}`); ctx.toast(`New members join as ${TIER[el.value]}`); return; }
@@ -920,11 +1078,13 @@
       o[k] = el.checked; persist(); audit(wid, `Turned ${l} ${el.checked ? "on" : "off"}`);
       ctx.toast(k === "require" && el.checked ? "Password sign-in is off. Laptops must enrol through SSO" : `${l} ${el.checked ? "on" : "off"}`); return;
     }
+    if (wa === "mon-ver") { monF.ver = el.value; $("#mon-table").innerHTML = monitorTable(); return; }
     if (wa === "aud-sev" || wa === "aud-cat") { aud[wa.slice(4)] = el.value; $("#aud-table").innerHTML = auditTable(); return; }
     if (wa === "scim" || wa === "twofa") { const l = wa === "scim" ? "Directory sync" : "Two-step sign-in"; st.portal[wa] = el.checked; persist(); audit(wid, `Turned ${l.toLowerCase()} ${el.checked ? "on" : "off"}`); ctx.toast(`${l} ${el.checked ? "on" : "off"}`); }
   });
   document.addEventListener("input", (ev) => {
     if (ev.target.id === "ins-search") { ins.q = ev.target.value; $("#ins-table").innerHTML = insightTable(); }
+    if (ev.target.id === "mon-search") { monF.q = ev.target.value; $("#mon-table").innerHTML = monitorTable(); }
     if (ev.target.id === "aud-search") { aud.q = ev.target.value; $("#aud-table").innerHTML = auditTable(); }
     if (ev.target.id === "mem-search") { mem.q = ev.target.value; const t = $("#mem-table"); t.innerHTML = memberTable(t.dataset.kind); }
     if (ev.target.id === "gr-filter") { const q = ev.target.value.toLowerCase(); $$(".gr-person").forEach((l) => { l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); }
@@ -947,10 +1107,43 @@
     c.pages.people = (tab) => { location.replace(`#/settings/people/${tab || "insights"}`); return ""; }; // People lives in Settings now
     c.pages.reports = (key, id) => pageReports(key, id);
     c.pages.settings = (sec, sub) => pageSettings(sec, sub);
-    Object.assign(c.TITLES, { people: "People", reports: "Reports", settings: "Settings" });
+    c.pages.meetings = () => pageMeetings();
+    Object.assign(c.TITLES, { people: "People", reports: "Reports", settings: "Settings", meetings: "Meetings" });
   });
+  /* Admin actions for Barry Ember (ember-chat.js): the same changes the Settings pages make, each written to
+     the audit log. Ember asks for a confirmation in the chat before it calls any of these. */
+  const findMember = (q, wid = dataWs()) => { const t = String(q || "").trim().toLowerCase(); if (!t) return null;
+    return ws(wid).members.find((m) => m.email.toLowerCase() === t || (m.emp || "").toLowerCase() === t || m.name.toLowerCase() === t)
+      || ws(wid).members.find((m) => m.email.toLowerCase().startsWith(t) || m.name.toLowerCase().includes(t)); };
+  const admin = {
+    findMember,
+    audit: (text) => audit(dataWs(), `${text} (via Barry Ember)`),
+    auditRows: () => auditRows(ws()),
+    members: () => ws().members, groups: () => ws().groups, link: () => ws().link, portal: () => ws().portal, defaultTier: () => ws().defaultTier,
+    monitorRows: () => monitorRows(),
+    invite(emails, tier = "member") {
+      const st = ws(), list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(e)))].filter((e) => !st.members.some((m) => m.email === e));
+      list.forEach((e, i) => { const name = e.split("@")[0].split(/[._-]+/).filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1)).join(" ");
+        st.members.push({ id: `${dataWs()}-n${Date.now().toString(36)}${i}`, name, email: e, role: "", tier, products: clientById(dataWs()).products.filter((x) => x !== "r"), status: "invited", last: "", invitedBy: actor(), sent: "just now", added: "today" }); });
+      if (list.length) { persist(); audit(dataWs(), `Invited ${list.length === 1 ? list[0] : list.length + " people"} as ${TIER[tier]} (via Barry Ember)`); }
+      return list;
+    },
+    setTier(m, tier) { const was = m.tier; m.tier = tier; persist(); audit(dataWs(), `Changed ${m.email} from ${TIER[was]} to ${TIER[tier]} (via Barry Ember)`); },
+    setSeat(m, seat) {
+      const was = m.seat === "max"; m.seat = seat; persist();
+      if (was !== (seat === "max")) { try { const k = "barry.billing.v1", b = JSON.parse(localStorage.getItem(k)) || {}, wid = dataWs(), c = clientById(wid) || {}, cur = (b[wid] || {}).plan || {};
+        const base = cur.max != null ? cur.max : (c.plan && c.plan.max != null ? c.plan.max : Math.round((c.seats || 0) * 0.03));
+        b[wid] = Object.assign({}, b[wid], { plan: Object.assign({}, cur, { max: Math.max(0, base + (seat === "max" ? 1 : -1)) }) }); localStorage.setItem(k, JSON.stringify(b)); } catch { /* private mode */ } }
+      audit(dataWs(), `Changed ${m.email} to a ${seat === "max" ? "Max" : "Standard"} seat (via Barry Ember)`);
+    },
+    setLink(on) { ws().link.on = on; persist(); audit(dataWs(), `Turned the invite link ${on ? "on" : "off"} (via Barry Ember)`); },
+    setDefaultTier(tier) { ws().defaultTier = tier; persist(); audit(dataWs(), `Set the tier for new members to ${TIER[tier]} (via Barry Ember)`); },
+    setPortal(on) { ws().portal.on = on; persist(); audit(dataWs(), `Turned the client portal ${on ? "on" : "off"} (via Barry Ember)`); },
+    setPortalSection(k, on) { if (k in ws().portal.sections) { ws().portal.sections[k] = on; persist(); audit(dataWs(), `${on ? "Showed" : "Hid"} ${(SECTIONS.find((x) => x[0] === k) || [0, k])[1]} in the client portal (via Barry Ember)`); } },
+    SECTIONS
+  };
   window.BARRY_WS = {
-    current: () => current, dataWs, isAll: () => current === ALL, has, switchTo, switcherButton, notInPlan, closeSwitcher,
-    dataset, ws, wsName, allIds: () => D.clients.map((c) => c.id), TIER, PROD, insightRows, runReport, REPORTS, saveSnapshot, saveReport, scheduleReport
+    current: () => current, dataWs, isAll: () => current === ALL, has, services: svcOf, installCard, switchTo, switcherButton, notInPlan, closeSwitcher,
+    dataset, ws, wsName, allIds: () => D.clients.map((c) => c.id), TIER, PROD, insightRows, runReport, REPORTS, saveSnapshot, saveReport, scheduleReport, admin
   };
 })();

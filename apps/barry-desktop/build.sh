@@ -9,7 +9,7 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "› Compiling"
 swiftc -O -swift-version 5 -target arm64-apple-macos13.0 \
-  -framework Cocoa -framework WebKit -framework PDFKit -framework Security -framework UserNotifications \
+  -framework Cocoa -framework WebKit -framework PDFKit -framework Security -framework UserNotifications -framework EventKit -framework CoreAudio \
   Sources/*.swift -o "$APP/Contents/MacOS/Barry"
 
 echo "› Bundling"
@@ -40,6 +40,12 @@ codesign --force --deep --sign "${IDENTITY:--}" "$APP"
 
 if [ "${1:-}" != "--no-install" ]; then
   DEST=/Applications; [ -w "$DEST" ] || DEST="$HOME/Applications"; mkdir -p "$DEST"
+  # Never close Barry in the middle of a meeting recording: its file is written every 100 ms.
+  MEET_DIR="$HOME/Library/Application Support/Barry/Meetings"
+  if pgrep -x Barry >/dev/null && [ -d "$MEET_DIR" ] && [ -n "$(find "$MEET_DIR" -name '*.wav' -mtime -15s 2>/dev/null | head -1)" ]; then
+    echo "✗ Barry is recording a meeting. Built $APP but didn't install it; run ./build.sh again after the meeting." >&2
+    exit 3
+  fi
   pkill -x Barry 2>/dev/null || true
   rm -rf "$DEST/Barry.app"; cp -R "$APP" "$DEST/Barry.app"
   echo "✓ Installed $DEST/Barry.app"

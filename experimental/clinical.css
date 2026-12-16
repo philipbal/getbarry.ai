@@ -21,7 +21,7 @@ body { background: var(--bg); font-size: 13.5px; color: var(--text); }
 .nav-label { color: var(--ink-400); }
 .proc-card { background: var(--surface-soft) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
 .brand-foot img { filter: grayscale(1); opacity: .8; }
-.topbar { background: rgba(255,255,255,.88); border-bottom-color: var(--line); }
+.topbar { background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom-color: var(--line); }
 .demo-tag { border-style: solid; border-color: var(--line); }
 
 /* Type */
@@ -70,7 +70,7 @@ h3, h4 { font-weight: 500; }
 .hero-stat .v { font-weight: 500; }
 .hero-stat .l { color: var(--ink-500); opacity: 1; }
 .step-n { box-shadow: none; }
-.ns-current .step-n, .sb-current .step-n, .ps-current .step-n { background: var(--ink-900); color: #fff; border-color: var(--ink-900); }
+.ns-current .step-n, .sb-current .step-n, .ps-current .step-n { background: var(--ink-900); color: var(--bg); border-color: var(--ink-900); }
 .path-step.ps-current { border-color: var(--ink-900); box-shadow: none; }
 .bicon, .pkg-kicker .bicon { color: var(--ink-500); }
 .credit-chip svg { color: var(--ink-500); }
@@ -148,7 +148,7 @@ h3, h4 { font-weight: 500; }
 /* Semantic graph */
 .sg { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); }
 .sg-canvas { position: relative; padding: 12px; border-right: 1px solid var(--line); background:
-  radial-gradient(circle at 1px 1px, rgba(34,31,29,.07) 1px, transparent 0) 0 0 / 16px 16px; }
+  radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink-900) 7%, transparent) 1px, transparent 0) 0 0 / 16px 16px; }
 .sg-canvas svg { display: block; width: 100%; height: auto; }
 .sg-edge { fill: none; stroke: var(--ink-400); stroke-width: 1; opacity: .55; transition: opacity .2s, stroke .2s; }
 .sg-edge.g { stroke-dasharray: 3 4; opacity: .35; }

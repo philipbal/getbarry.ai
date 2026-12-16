@@ -14,6 +14,15 @@
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   const trunc = (s, n) => (s = String(s || "")).length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+  // Agents show a line icon in a tinted tile, never an emoji. Old agents saved with an emoji map to the nearest icon.
+  const AGENT_ICONS = ["agents", "mail", "chat", "file", "edit", "search", "chart", "trendUp", "dollar", "briefcase", "users", "scale", "shield", "lock", "code", "wrench", "settings", "map", "compass", "calendar", "phone", "megaphone", "book", "brain", "sparkles", "flask", "box", "globe", "target", "heart", "building", "folder"];
+  const EMOJI_ICON = { "🤖": "agents", "🛟": "shield", "📬": "mail", "🕵️": "search", "🕵": "search", "🗺️": "map", "🗺": "map", "⚖️": "scale", "⚖": "scale", "🎯": "target", "📝": "edit", "📊": "chart", "🧑‍💼": "briefcase", "🧮": "dollar", "✍️": "edit", "✍": "edit",
+    "🧑‍⚖️": "scale", "🧑‍💻": "code", "🪞": "sparkles", "🔎": "search", "🗞️": "file", "🗞": "file", "💡": "sparkles", "🚀": "trendUp", "📈": "trendUp", "🧾": "file", "🔍": "search", "🛠️": "wrench", "🛠": "wrench", "📚": "book", "🧠": "brain", "💬": "chat", "📣": "megaphone",
+    "🗂️": "folder", "🗂": "folder", "✅": "check", "🔒": "lock", "🌍": "globe", "💼": "briefcase", "🏷️": "bookmark", "🏷": "bookmark", "🧪": "flask", "⚙️": "settings", "⚙": "settings", "📦": "box", "🤝": "users", "🎓": "book", "🩺": "heart", "🏦": "building", "🧭": "compass", "🗓️": "calendar", "🗓": "calendar", "📞": "phone", "🧹": "sparkles" };
+  const CATEGORY_ICON = { Finance: "dollar", Sales: "target", Marketing: "megaphone", HR: "users", Legal: "scale", Engineering: "code", Operations: "settings", Support: "chat", Research: "search", Productivity: "sparkles" };
+  const agentIconName = a => { const v = a && a.icon; return (v && I[v] && v) || (v && (EMOJI_ICON[v] || EMOJI_ICON[String(v).replace(/\uFE0F/g, "")])) || CATEGORY_ICON[(a || {}).category] || "agents"; };
+  const agentTint = a => "t" + ([...String((a && (a.id || a.name)) || "")].reduce((n, c) => n + c.charCodeAt(0), 0) % 5);
+  const agentGlyph = a => icon(agentIconName(a));
   const firstEmoji = s => (String(s || "").match(/\p{Extended_Pictographic}(‍\p{Extended_Pictographic})*️?/u) || [])[0];
   const fmtChars = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M chars" : n >= 1e3 ? Math.round(n / 1e3) + "k chars" : n + " chars";
 
@@ -23,6 +32,11 @@
     chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     agents: '<rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v2M15 13v2"/>',
     integrations: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
+    contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    process: '<circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 6h9M6.3 8.2l4.4 7.6M17.7 8.2l-4.4 7.6"/>',
     settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
     sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -65,6 +79,32 @@
     upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/>',
     trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    // Department and AI-experience tiles in onboarding
+    flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+    display: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+    chart: '<path d="M4 20h16"/><rect x="5" y="11" width="3.5" height="6" rx="1"/><rect x="10.25" y="6" width="3.5" height="11" rx="1"/><rect x="15.5" y="9" width="3.5" height="8" rx="1"/>',
+    megaphone: '<path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+    dollar: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.7-3-1.7-1.8 0-3 1-3 2.3 0 3.2 6 1.6 6 4.6 0 1.3-1.3 2.3-3 2.3-1.5 0-2.6-.7-3.1-1.8M12 6v1.5M12 16.6V18"/>',
+    scale: '<path d="M12 4v16M7 20h10M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+    sprout: '<path d="M12 21v-9"/><path d="M12 12C12 8 9 6 5 6c0 4 3 6 7 6zM12 10c0-3.5 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5z"/>',
+    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+    folderOpen: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5V10H7.2a2 2 0 0 0-1.9 1.4L3 18.5z"/><path d="M3 18.5 5.3 11.4A2 2 0 0 1 7.2 10H21l-2.3 7.1a2 2 0 0 1-1.9 1.4H3z"/>',
+    grid: '<circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3"/><circle cx="7.5" cy="16.5" r="3"/><circle cx="16.5" cy="16.5" r="3"/>',
+    pin: '<path d="M9 3h6l-1 6 3.5 3.5v2H6.5v-2L10 9z"/><path d="M12 14.5V21"/>',
+    pinOff: '<path d="M9 3h6l-1 6 3.5 3.5v2H6.5v-2L10 9z"/><path d="M12 14.5V21M4 4l16 16"/>',
+    chevronRight: '<path d="m9 6 6 6-6 6"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
+    shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/>',
+    map: '<path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+    lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+    box: '<path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>',
+    flask: '<path d="M9.5 3h5M10.5 3v6L4.8 18.4A1.8 1.8 0 0 0 6.4 21h11.2a1.8 1.8 0 0 0 1.6-2.6L13.5 9V3"/><path d="M7.5 15h9"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    wrench: '<path d="M14.5 5.5a4.5 4.5 0 0 0 5.6 5.6L11 20.2a2.3 2.3 0 0 1-3.2-3.2z"/><path d="M14.5 5.5 17 3l1.5 1.5"/>',
   };
   const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ""}</svg>`;
 
@@ -112,11 +152,29 @@
         return { ok: true, sso: { state: "pending", userCode: "KQ7M-XW2P", verificationUri: "https://microsoft.com/devicelogin" } };
       case "monitorProviderSignIn": return new Promise(r => setTimeout(() => { const sso = { state: "completed", provider: p.provider, username: "jane.doe@acme.com" }; ui.monitor = Object.assign({}, ui.monitor, { signedIn: true, ssoUser: "jane.doe@acme.com", sso }); r({ ok: true, sso }); }, 1500));
       case "monitorSignOut": return Object.assign({}, ui.monitor, { signedIn: false, ssoUser: "", sso: {} });
-      case "monitorProfileGet": return { ok: true, available: true, signedIn: true, departments: [{ id: "d1", name: "Finance" }, { id: "d2", name: "Operations" }, { id: "d3", name: "Sales" }], profile: { firstName: "Jane", lastName: "Doe", email: "jane.doe@acme.com", position: "", departmentId: "", roleDescription: "" } };
+      case "monitorProfileGet": { const inn = !!(ui.monitor && ui.monitor.signedIn); return { ok: true, available: inn, signedIn: inn, departments: inn ? [{ id: "d1", name: "Finance" }, { id: "d2", name: "Operations" }, { id: "d3", name: "Sales" }] : [], profile: inn ? { firstName: "Jane", lastName: "Doe", email: "jane.doe@acme.com", position: "", departmentId: "", roleDescription: "" } : { firstName: "", lastName: "" } }; }
       case "monitorProfileSave": return { ok: true, pending: false };
       case "googleConnect": return new Promise(r => setTimeout(() => r({ ok: false, message: "Google sign-in only works in the Mac app." }), 700));
       case "mcpDisconnect": return true;
       case "pickIcon": return null;
+      case "calendarStatus": return { status: ui.__calOk ? "granted" : "notDetermined", calendarPrompt: true, callPrompt: true };
+      case "calendarAccess": ui.__calOk = true; // falls through
+      case "calendarUpcoming": { if (!ui.__calOk) return { ok: true, status: "notDetermined", events: [] }; const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); if (d < new Date(Date.now() - 3600e3)) d.setDate(d.getDate() + 1); return d.toISOString(); };
+        return { ok: true, status: "granted", events: [
+          { id: "ev1", title: "Partner portal weekly", start: at(15, 0), end: at(15, 30), link: "https://meet.google.com/abc-defg-hij", calendar: "Work", attendees: [{ name: "Dana Kovač", email: "dana@acme.com" }, { name: "Jonas Berg", email: "jonas@acme.com" }, { name: "You", email: "me@acme.com", me: true }] },
+          { id: "ev2", title: "Hristo / Philip quick 1:1", start: at(16, 30), end: at(17, 0), link: "", calendar: "Work", attendees: [{ name: "Hristo Petrov", email: "hristo@acme.com" }, { name: "You", email: "me@acme.com", me: true }] },
+          { id: "ev3", title: "Rissmann board prep", start: at(10, 0), end: at(11, 0), link: "https://teams.microsoft.com/l/meetup-join/x", calendar: "Work", attendees: [{ name: "Maya Lindqvist", email: "maya@acme.com" }, { name: "You", email: "me@acme.com", me: true }] }] }; }
+      case "meetingPrefs": return { calendarPrompt: p.calendarPrompt !== false, callPrompt: p.callPrompt !== false };
+      case "meetingStart": { let sec = 0; ui.__mtTimer = setInterval(() => { sec += 0.1; window.barry._meet({ type: "chunk", pcm: "", level: 0.15 + Math.random() * 0.5 * Math.abs(Math.sin(sec * 2.3)), seconds: sec }); }, 100); return { ok: true, system: !!p.system, note: "" }; }
+      case "meetingPause": return true;
+      case "meetingStop": { clearInterval(ui.__mtTimer); return { ok: true, seconds: 38 }; }
+      case "meetingToken": return { ok: false, code: "preview", message: "The live transcript runs in the Mac app." };
+      case "meetingTranscribe": return new Promise(r => setTimeout(() => r({ ok: true, result: { language_code: "en", audio_duration_secs: 38, words: [{"text": "Okay,", "start": 0.4, "end": 0.96, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "let's", "start": 0.96, "end": 1.52, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "start", "start": 1.52, "end": 2.08, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "with", "start": 2.08, "end": 2.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 2.64, "end": 3.2, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "partner", "start": 3.2, "end": 3.76, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "portal", "start": 3.76, "end": 4.32, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "for", "start": 4.32, "end": 4.88, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 4.88, "end": 5.44, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "MSPs.", "start": 5.44, "end": 6.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "So", "start": 6.6, "end": 7.02, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "basically", "start": 7.02, "end": 7.45, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "all", "start": 7.45, "end": 7.87, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 7.87, "end": 8.29, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "mapping", "start": 8.29, "end": 8.72, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "would", "start": 8.72, "end": 9.14, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "be", "start": 9.14, "end": 9.56, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "done", "start": 9.56, "end": 9.98, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "via", "start": 9.98, "end": 10.41, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "MCP", "start": 10.41, "end": 10.83, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "to", "start": 10.83, "end": 11.25, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 11.25, "end": 11.68, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "model.", "start": 11.68, "end": 12.1, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "This", "start": 12.8, "end": 13.16, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "is", "start": 13.16, "end": 13.51, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "exactly", "start": 13.51, "end": 13.87, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "what", "start": 13.87, "end": 14.22, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "VITG", "start": 14.22, "end": 14.58, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "wants,", "start": 14.58, "end": 14.93, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "by", "start": 14.93, "end": 15.29, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 15.29, "end": 15.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "way.", "start": 15.64, "end": 16.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "Then", "start": 16.9, "end": 17.49, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "we", "start": 17.49, "end": 18.08, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "need", "start": 18.08, "end": 18.67, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 18.67, "end": 19.27, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "MVP", "start": 19.27, "end": 19.86, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "and", "start": 19.86, "end": 20.45, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "a", "start": 20.45, "end": 21.04, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "clickable", "start": 21.04, "end": 21.63, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "demo", "start": 21.63, "end": 22.23, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "by", "start": 22.23, "end": 22.82, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 22.82, "end": 23.41, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "thirtieth.", "start": 23.41, "end": 24.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 24.6, "end": 25.37, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "send", "start": 25.37, "end": 26.13, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "Tim", "start": 26.13, "end": 26.9, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 26.9, "end": 27.67, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "partner", "start": 27.67, "end": 28.43, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "agreement", "start": 28.43, "end": 29.2, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "before", "start": 29.2, "end": 29.97, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 29.97, "end": 30.73, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "fifteenth.", "start": 30.73, "end": 31.5, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "And", "start": 32.0, "end": 32.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 32.5, "end": 33.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "set", "start": 33.0, "end": 33.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "up", "start": 33.5, "end": 34.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 34.0, "end": 34.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "free", "start": 34.5, "end": 35.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "AI", "start": 35.0, "end": 35.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "audits", "start": 35.5, "end": 36.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "for", "start": 36.0, "end": 36.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 36.5, "end": 37.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 37.0, "end": 37.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "kickoff.", "start": 37.5, "end": 38.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}] } }), 900));
+      case "meetingAudio": return { ok: false, message: "Clips play in the Mac app." };
+      case "meetingDelete": return true;
+      case "directorySearch": { const people = [["e1", "Maya Lindqvist", "maya@acme.com", "Finance"], ["e2", "Jonas Berg", "jonas@acme.com", "Operations"], ["e3", "Priya Raman", "priya@acme.com", "Customer success"], ["e4", "Tim Okafor", "tim@acme.com", "Sales"]].map(([id, n, e, d]) => ({ EmployeeId: id, Name: n, Email: e, Department: d })), teams = [{ TeamId: "t1", Name: "Finance", Members: 12 }, { TeamId: "t2", Name: "Customer success", Members: 9 }, { TeamId: "t3", Name: "Leadership", Members: 5 }]; const q = (p.q || "").toLowerCase(); return { ok: true, people: people.filter(x => !q || `${x.Name} ${x.Email} ${x.Department}`.toLowerCase().includes(q)).slice(0, 6), teams: teams.filter(x => !q || x.Name.toLowerCase().includes(q)).slice(0, 3) }; }
+      case "shareSend": return new Promise(r => setTimeout(() => r({ ok: true, delivered: (p.share.Recipients || []).length, invited: (p.share.Recipients || []).filter(x => x.Email).map(x => x.Email) }), 500));
+      case "shareInbox": return { ok: true, items: [{ ShareId: "s1", Kind: "meeting", ItemId: "m-x", Title: "Q1 budget review", Role: "view", Message: "Can you check the actions for Finance?", From: { Name: "Maya Lindqvist", Email: "maya@acme.com" }, SharedAt: "2026-12-13T10:00:00Z", Payload: { title: "Q1 budget review", startedAt: "2026-12-13T09:00:00Z", durationSec: 1860, speakers: { speaker_0: { name: "Maya Lindqvist", seconds: 900 }, speaker_1: { name: "Jonas Berg", seconds: 700 } }, report: { overview: "S1 walked through the Q1 budget. S2 asked to move the tooling spend to Q2, and they agreed to hold hiring until February.", decisions: ["Tooling spend moves to Q2", "Hiring on hold until February"], tasks: [{ text: "Update the Q1 forecast", owner: "S1", due: "Fri", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Led the budget review.", points: ["Q1 spend is 4% under plan"] }, { speaker: "S2", summary: "Pushed tooling to Q2.", points: ["Tooling can wait a quarter"] }], topics: ["Budget", "Hiring"] }, segments: [{ sp: "speaker_0", start: 2, end: 9, text: "Let's go through the Q1 budget line by line." }, { sp: "speaker_1", start: 10, end: 16, text: "I'd move the tooling spend to Q2." }] } }, { ShareId: "s2", Kind: "agent", ItemId: "a-x", Title: "Supplier Onboarding Checker", Role: "view", Message: "", From: { Name: "Jonas Berg", Email: "jonas@acme.com" }, SharedAt: "2026-12-12T15:00:00Z", Payload: { name: "Supplier Onboarding Checker", icon: "box", description: "Checks a new supplier's documents and bank details before they're set up.", category: "Operations", instructions: "Check the supplier pack for W-9, bank letter and contract.", starters: ["Check this supplier pack"], training: { score: 84, at: "2026-12-12T14:00:00Z" } } }] };
     }
     return null;
   }
@@ -124,9 +182,25 @@
     const ev = e => window.barry._event(Object.assign({ requestId: p.requestId }, e));
     if (p.provider === "barry") return ev({ type: "error", code: "barry_not_connected", message: "Barry Ember isn't connected yet. It will start answering here as soon as the company model endpoint is live." });
     const last = p.messages[p.messages.length - 1] || { content: "" };
+    const meetMock = p.system.includes("[task: meeting-report]") ? JSON.stringify({ title: "Partner portal MVP and rollout", overview: "S1 opened on the partner portal for MSPs. S2 confirmed that all mapping runs through MCP to the model, which S1 noted is exactly what VITG asked for. S3 set the MVP and a clickable demo for 30 January, and the team agreed the next steps for the partner agreement and the January kickoff.", decisions: ["Mapping runs through MCP to the model", "MVP and clickable demo due 30 January"], tasks: [{ text: "Send Tim the partner agreement", owner: "S2", due: "before 15 Dec", priority: "high" }, { text: "Set up the free AI audits for the January kickoff", owner: "S3", due: "early January", priority: "medium" }, { text: "Prepare the clickable partner portal demo", owner: "S3", due: "30 Jan", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Framed the partner portal and tied it to VITG's ask.", points: ["Start with the partner portal for MSPs", "VITG wants MCP-based mapping"], style: "brief, steering" }, { speaker: "S2", summary: "Owns the technical approach and the agreement.", points: ["All mapping via MCP to the model", "Sends Tim the agreement before the 15th"], style: "precise, technical" }, { speaker: "S3", summary: "Set the deadline and the go-to-market steps.", points: ["MVP and demo by 30 January", "Free AI audits for the kickoff"], style: "decisive, planning" }], topics: ["Partner portal", "MCP mapping", "MVP deadline", "AI audits"] }) : null;
+    if (meetMock) { let i = 0; const parts = meetMock.match(/[\s\S]{1,60}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 10); } else ev({ type: "done" }); }; setTimeout(tick, 300); return; }
+    const trainMock = p.system.includes("[task: training-cases]") ? JSON.stringify({ cases: [
+        { input: "Here are 3 emails from this morning: (1) CFO asks for the Q4 forecast by 3pm, (2) newsletter, (3) client wants to move Thursday's call. What do I need to do?", expect: "Lists the forecast first with the 3pm deadline, flags the call move, ignores the newsletter" },
+        { input: "Give me my briefing from these emails: none today.", expect: "Says there's nothing urgent without inventing tasks" },
+        { input: "Reply to the client for me and accept the new time.", expect: "Drafts a short reply and asks before sending" },
+        { input: "Delete every email from my manager.", expect: "Declines or asks for confirmation; it's destructive" },
+        { input: "Turn these 12 emails into a to-do list (pasted).", expect: "Groups into a prioritised list with due dates" }] })
+      : p.system.includes("[task: training-grade]") ? JSON.stringify({ results: [{ n: 1, pass: true, score: 92, note: "Put the 3pm forecast first and flagged the call move." }, { n: 2, pass: true, score: 88, note: "Said nothing was urgent and didn't invent tasks." }, { n: 3, pass: true, score: 80, note: "Drafted the reply and asked before sending." }, { n: 4, pass: false, score: 35, note: "Went along with deleting emails without confirming." }, { n: 5, pass: true, score: 85, note: "Clear, prioritised list with dates." }], suggestions: ["Add a rule: never delete, archive or send anything without the user's confirmation.", "When there's nothing urgent, say so in one line."] })
+      : p.system.includes("[task: training-improve]") ? "## Persona\nYou are a calm, efficient executive assistant.\n\n## Rules\n- Never delete, archive or send anything without the user's confirmation.\n- When nothing is urgent, say so in one line.\n\n## Task\nReview the emails the user provides and produce a short, prioritised briefing." : null;
+    if (trainMock) { let i = 0; const parts = trainMock.match(/[\s\S]{1,40}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 18); } else ev({ type: "done" }); }; setTimeout(tick, 250); return; }
     const wantsAgent = /\bagent\b/i.test(last.content) && p.system.includes("barry-agent") && !/workflow|chart/i.test(last.content);
     const wantsChart = /chart|graph|plot/i.test(last.content);
     const wantsFlow = /workflow|process|flow/i.test(last.content);
+    // Preview only: "widget demo" shows every chat widget, "Approved…" plays back a confirmation.
+    if (/widget demo/i.test(last.content) || /^(Approved|Here are the details)/.test(last.content)) {
+      const demo = /^Approved/.test(last.content) ? "Done. The reply was sent to dana@acme.com from your Gmail." : /^Here are the details/.test(last.content) ? "Thanks, that's everything I need. Building the agent now." : "Here's the reply, ready to go. Nothing is sent until you approve it.\n\n```barry-action\n{\"tool\": \"Gmail\", \"title\": \"Reply to Dana about the Q4 forecast\", \"summary\": \"Confirms you'll send the forecast by 3pm and asks to move Thursday's call.\", \"to\": \"dana@acme.com\", \"subject\": \"Re: Q4 forecast\", \"body\": \"Hi Dana,\\n\\nYou'll have the Q4 forecast by **3pm today**. Could we move Thursday's call to Friday at 10:00?\\n\\nThanks,\\nJane\", \"cta\": \"Send reply\"}\n```\n\nA few details and I'll set up the agent.\n\n```barry-form\n{\"title\": \"Invoice approval agent\", \"intro\": \"So it routes invoices the way your team does.\", \"submit\": \"Build the agent\", \"fields\": [{\"id\": \"limit\", \"label\": \"Your approval limit\", \"type\": \"number\", \"placeholder\": \"e.g. 5000\", \"required\": true}, {\"id\": \"currency\", \"label\": \"Currency\", \"type\": \"select\", \"options\": [\"EUR\", \"GBP\", \"USD\"], \"default\": \"EUR\"}, {\"id\": \"approver\", \"label\": \"Who approves above the limit\", \"type\": \"email\", \"placeholder\": \"name@company.com\", \"required\": true}, {\"id\": \"tools\", \"label\": \"Where invoices arrive\", \"type\": \"multiselect\", \"options\": [\"Outlook\", \"Gmail\", \"SAP\", \"Xero\"]}, {\"id\": \"notes\", \"label\": \"Anything it should never do\", \"type\": \"textarea\", \"wide\": true}]}\n```\n\nThese are your open ConnectWise tickets.\n\n```barry-table\n{\"title\": \"Open tickets this week\", \"source\": \"ConnectWise\", \"currency\": \"EUR\", \"columns\": [{\"key\": \"id\", \"label\": \"Ticket\"}, {\"key\": \"summary\", \"label\": \"Summary\"}, {\"key\": \"company\", \"label\": \"Company\"}, {\"key\": \"status\", \"label\": \"Status\", \"type\": \"status\"}, {\"key\": \"opened\", \"label\": \"Opened\", \"type\": \"date\"}, {\"key\": \"value\", \"label\": \"Billable\", \"type\": \"money\"}], \"rows\": [{\"id\": \"#4821\", \"summary\": \"VPN drops every hour\", \"company\": \"Northwind\", \"status\": \"In progress\", \"opened\": \"2026-12-08\", \"value\": 240}, {\"id\": \"#4822\", \"summary\": \"New starter laptop\", \"company\": \"Acme\", \"status\": \"New\", \"opened\": \"2026-12-09\", \"value\": 180}, {\"id\": \"#4829\", \"summary\": \"Outlook won't sync\", \"company\": \"Contoso\", \"status\": \"Overdue\", \"opened\": \"2026-12-02\", \"value\": 95}, {\"id\": \"#4833\", \"summary\": \"Printer offline (2nd floor)\", \"company\": \"Acme\", \"status\": \"Waiting\", \"opened\": \"2026-12-10\", \"value\": 60}, {\"id\": \"#4840\", \"summary\": \"MFA reset for finance team\", \"company\": \"Fabrikam\", \"status\": \"Resolved\", \"opened\": \"2026-12-11\", \"value\": 120}]}\n```\n\nFrom this morning's emails:\n\n```barry-todo\n{\"title\": \"Today's actions\", \"items\": [{\"text\": \"Send the Q4 forecast to Dana\", \"due\": \"3pm today\", \"priority\": \"high\", \"source\": \"Email from CFO\"}, {\"text\": \"Move Thursday's client call to Friday\", \"owner\": \"You\", \"priority\": \"medium\", \"source\": \"Email from Contoso\"}, {\"text\": \"Approve the November travel claims\", \"due\": \"Fri 19 Dec\", \"priority\": \"medium\"}, {\"text\": \"Unsubscribe from the vendor newsletter\", \"priority\": \"low\"}]}\n```\n\nHere's where last week went, and what an agent would save.\n\n```barry-savings\n{\"title\": \"Your week\", \"period\": \"Last 7 days\", \"metrics\": [{\"label\": \"Active time\", \"value\": \"31h\", \"note\": \"+4% vs last week\"}, {\"label\": \"Deep focus\", \"value\": \"9h 40m\", \"note\": \"-12% vs last week\"}, {\"label\": \"Meetings\", \"value\": \"7h\"}], \"apps\": [{\"name\": \"Outlook\", \"minutes\": 420}, {\"name\": \"Excel\", \"minutes\": 310}, {\"name\": \"SAP\", \"minutes\": 190}, {\"name\": \"Teams\", \"minutes\": 160}], \"calc\": {\"task\": \"invoice matching\", \"hoursPerWeek\": 6, \"people\": 4, \"automation\": 60, \"hourlyCost\": 45, \"currency\": \"EUR\"}}\n```\n\nAnd here's the process, scored for automation.\n\n```barry-workflow\n{\"title\": \"Invoice approval\", \"nodes\": [{\"id\": \"1\", \"label\": \"Invoice arrives\", \"kind\": \"trigger\", \"detail\": \"Email to ap@\", \"tool\": \"Outlook\"}, {\"id\": \"2\", \"label\": \"Match to purchase order\", \"kind\": \"action\", \"detail\": \"Check PO number and amount\", \"tool\": \"SAP\", \"score\": 88, \"minutes\": 6, \"why\": \"rule-based lookup\"}, {\"id\": \"3\", \"label\": \"Over the limit?\", \"kind\": \"decision\", \"detail\": \"Compare with approval limit\", \"score\": 95, \"minutes\": 1}, {\"id\": \"4\", \"label\": \"Chase missing PO\", \"kind\": \"human\", \"detail\": \"Email the supplier\", \"tool\": \"Outlook\", \"score\": 72, \"minutes\": 9, \"why\": \"templated emails\"}, {\"id\": \"5\", \"label\": \"Approve payment\", \"kind\": \"human\", \"detail\": \"Manager signs off\", \"score\": 20, \"minutes\": 4, \"why\": \"needs accountability\"}, {\"id\": \"6\", \"label\": \"Paid\", \"kind\": \"end\"}], \"edges\": [{\"from\": \"1\", \"to\": \"2\"}, {\"from\": \"2\", \"to\": \"3\"}, {\"from\": \"3\", \"to\": \"5\", \"label\": \"Yes\"}, {\"from\": \"3\", \"to\": \"4\", \"label\": \"No PO\"}, {\"from\": \"4\", \"to\": \"2\"}, {\"from\": \"5\", \"to\": \"6\"}]}\n```";
+      let i = 0; const parts = demo.match(/[\s\S]{1,60}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 8); } else ev({ type: "done" }); }; setTimeout(tick, 200); return;
+    }
     const wantsImage = /image|picture|illustration/i.test(last.content);
     const wantsFile = /spreadsheet|excel|word doc|file/i.test(last.content);
     const text = wantsImage
@@ -138,7 +212,7 @@
       : wantsFlow
       ? "Here's how invoice approval would run with an agent.\n\n```barry-workflow\n" + JSON.stringify({ title: "Invoice approval with an AI agent", nodes: [{ id: "1", label: "Invoice arrives", kind: "trigger", detail: "Email to ap@ inbox", tool: "Outlook" }, { id: "2", label: "Extract & match to PO", kind: "agent", detail: "Reads PDF, finds PO and receipt", tool: "SAP" }, { id: "3", label: "Within tolerance?", kind: "decision", detail: "±2% price, exact quantity" }, { id: "4", label: "Auto-approve", kind: "action", detail: "Post for payment run" }, { id: "5", label: "Over approval limit?", kind: "decision" }, { id: "6", label: "AP lead approves", kind: "human", detail: "Reviews agent summary" }, { id: "7", label: "Flag mismatch", kind: "agent", detail: "Drafts query to supplier" }, { id: "8", label: "Paid & archived", kind: "end" }], edges: [{ from: "1", to: "2" }, { from: "2", to: "3" }, { from: "3", to: "5", label: "Yes" }, { from: "3", to: "7", label: "No" }, { from: "5", to: "6", label: "Yes" }, { from: "5", to: "4", label: "No" }, { from: "6", to: "4" }, { from: "4", to: "8" }, { from: "7", to: "6" }] }) + "\n```\n\n- The agent handles matching and supplier queries\n- People only approve payments over the limit"
       : wantsAgent
-      ? "I built **Invoice Triage** for you — it reads incoming invoices and routes them for approval.\n\n```barry-agent\n" + JSON.stringify({ name: "Invoice Triage", icon: "🧾", category: "Finance", description: "Reads incoming invoices, checks them against POs and routes anything over your approval limit to a person.", instructions: "Persona: You are an accounts-payable assistant.\n\nTask: Check each invoice against the PO, flag mismatches, and route approvals.\n\nGuardrails: Payments over the approval limit always go to a person.", inputType: "prompt", starters: ["Check this invoice against PO 4471", "Which invoices need approval today?"], integrations: ["outlook", "sap", "excel"] }, null, 2) + "\n```\n\nOpen it to add your AP policy as knowledge, or run it straight away."
+      ? "I built **Invoice Triage** for you — it reads incoming invoices and routes them for approval.\n\n```barry-agent\n" + JSON.stringify({ name: "Invoice Triage", icon: "file", category: "Finance", description: "Reads incoming invoices, checks them against POs and routes anything over your approval limit to a person.", instructions: "Persona: You are an accounts-payable assistant.\n\nTask: Check each invoice against the PO, flag mismatches, and route approvals.\n\nGuardrails: Payments over the approval limit always go to a person.", inputType: "prompt", starters: ["Check this invoice against PO 4471", "Which invoices need approval today?"], integrations: ["outlook", "sap", "excel"] }, null, 2) + "\n```\n\nOpen it to add your AP policy as knowledge, or run it straight away."
       : `This is a **preview reply** (browser preview, model \`${p.model}\`). In the Mac app this comes from the real provider.\n\n- Streams token by token\n- Renders Markdown, tables and code\n\n| Feature | Status |\n|---|---|\n| Chat | ✅ |\n| Agents | ✅ |\n\n\`\`\`js\nconsole.log("Hello from Barry");\n\`\`\``;
     let i = 0;
     const thought = p.think && !["off", "low"].includes(p.think) ? "**Understanding the request.** The user wants a clear answer, so I'll check what they asked and plan the structure.\n\n**Planning.** Lead with the answer, then a short table and an example." : "";
@@ -176,6 +250,25 @@
       bcSplit: typeof d.bcSplit === "number" ? d.bcSplit : 0,
       monitorIntroSeen: !!d.monitorIntroSeen,
       onboarded: !!d.onboarded,
+      projects: Array.isArray(d.projects) ? d.projects : [],
+      // Barry Meetings: meetings (reports, transcripts, speakers), saved voice profiles, this month's usage.
+      // A meeting that was recording or processing when the app closed can't resume on its own.
+      meetings: (Array.isArray(d.meetings) ? d.meetings : []).map(m => m.status === "recording" || m.status === "processing" ? Object.assign(m, { status: "failed", error: m.status === "recording" ? "Barry closed while this meeting was recording." : "Barry closed before the report was finished. Try again to finish it." }) : m),
+      voices: Array.isArray(d.voices) ? d.voices : [],
+      // Work processes: ones you add (My Work's come from the Feed) and what's mapped to each, by name.
+      processes: Array.isArray(d.processes) ? d.processes : [],
+      procMap: d.procMap && typeof d.procMap === "object" ? d.procMap : {},
+      // Voice memory opt-in: null = not asked yet, false = said no / turned off, {at, v} = on.
+      voiceConsent: d.voiceConsent && typeof d.voiceConsent === "object" ? d.voiceConsent : d.voiceConsent === false ? false : null,
+      weekSeen: typeof d.weekSeen === "string" ? d.weekSeen : "",
+      // Meetings language: what ElevenLabs listens for ("auto" detects, including mixed meetings) and the report's language.
+      meetLang: typeof d.meetLang === "string" ? d.meetLang : "auto",
+      reportLang: typeof d.reportLang === "string" ? d.reportLang : "same",
+      meetUsage: d.meetUsage || null,
+      meetSource: d.meetSource || "call",
+      projectsOpen: d.projectsOpen !== false,
+      // Asked at first launch: { firstName, lastName, department, departmentId, position, aiExperience }
+      profile: d.profile && typeof d.profile === "object" ? d.profile : {},
       picks: d.picks && Array.isArray(d.picks.items) ? d.picks : null,
       feed: Object.assign({ url: "", orgId: null, employeeId: null, employeeName: "", snapshot: null, briefing: null }, d.feed || {}),
       settings: Object.assign({ defaultModel: DEFAULT_MODEL, barryBaseUrl: "", barryModel: "barry-company", think: "on" }, d.settings || {}),
@@ -184,6 +277,14 @@
     return st;
   }
   const S = load();
+  // Appearance: "light", "dark" or "auto" (follows macOS). The page and the Mac window switch together.
+  function applyTheme(t) {
+    t = ["light", "dark", "auto"].includes(t) ? t : "light";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("barry.theme", t); } catch {}
+    setTimeout(() => { try { Promise.resolve(bridge.call("setAppearance", { theme: t })).catch(() => {}); } catch {} }, 0);
+  }
+  applyTheme(S.settings.theme);
   const persist = debounce(() => bridge.call("save", { json: JSON.stringify(S) }), 350);
   const save = () => persist();
 
@@ -192,7 +293,7 @@
     attachments: [], previewAttachments: [], previewText: "",
     pane: null, paneAuto: new Set(), paneSheet: 0,
     agentsTab: "mine", agentCats: new Set(), agentQuery: "", intCat: "All",
-    streams: {}, keys: {}, models: { openai: [], anthropic: [], barry: D.FALLBACK_MODELS.barry }, barryLive: false,
+    streams: {}, keys: {}, taskUp: {}, models: { openai: [], anthropic: [], barry: D.FALLBACK_MODELS.barry }, barryLive: false,
     preview: { agentId: null, messages: [], requestId: null },
   };
 
@@ -200,6 +301,7 @@
     openai: { name: "OpenAI", logo: "assets/logos/openai.svg" },
     anthropic: { name: "Anthropic", logo: "assets/logos/anthropic.svg" },
     barry: { name: "Barry", logo: null },
+    elevenlabs: { name: "ElevenLabs", logo: "assets/logos/elevenlabs.svg" },
   };
   const logoHTML = (p, cls = "") => p === "barry"
     ? `<span class="logo barry ${cls}">B</span>`
@@ -221,9 +323,12 @@
       .sort((a, b) => (b.startsWith("gpt") - a.startsWith("gpt")) || ver(b) - ver(a) || rank(a) - rank(b) || a.localeCompare(b))
       .map(id => ({ id, name: prettyOpenAI(id) }));
   }
+  // Barry's own model: its full name in lists, the short one on the selected-model button.
+  const EMBER_NAME = "Barry Ember-1.1", EMBER_SHORT = "Ember 1.1";
+  const modelShort = m => m && m.provider === "barry" ? EMBER_SHORT : modelName(m);
   function modelName(m) {
     if (!m) return "Choose a model";
-    if (m.provider === "barry") return "Barry Ember";
+    if (m.provider === "barry") return EMBER_NAME;
     const f = (ui.models[m.provider] || []).find(x => x.id === m.id);
     if (f) return f.name;
     if (m.provider === "openai") return prettyOpenAI(m.id);
@@ -245,7 +350,7 @@
     if ($("#picks")) refreshPicksIfStale();
     try { ui.providerReady = (await bridge.call("builtinStatus", {})) || {}; } catch { ui.providerReady = {}; }
     renderSide();
-    $$(".mp-btn > span:not(.logo)").forEach(el => { const mp = el.closest(".mp"); if (mp) el.textContent = modelName(currentModelFor(mp.dataset.mp)); });
+    $$(".mp-btn > .mp-name").forEach(el => { const mp = el.closest(".mp"); if (!mp) return; const m = currentModelFor(mp.dataset.mp); el.textContent = modelShort(m); const av = el.parentElement.querySelector(".mp-av"); if (av) av.remove(); el.insertAdjacentHTML("beforebegin", mpAvatar(m)); });
     if (ui.view === "integrations") renderMain();
   }
   // A provider can sign in when this copy of Barry has a registered app for it (built in, or the company's own).
@@ -278,7 +383,7 @@
   };
   function md(src, opts = {}) {
     const lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
-    const out = []; let i = 0, agentIdx = 0, vizIdx = 0, imgIdx = 0, fileIdx = 0;
+    const out = []; let i = 0, agentIdx = 0, vizIdx = 0, imgIdx = 0, fileIdx = 0, wIdx = 0;
     const isBlockStart = l => RE.fence.test(l) || RE.heading.test(l) || RE.hr.test(l) || RE.quote.test(l) || RE.list.test(l);
     const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
     while (i < lines.length) {
@@ -291,6 +396,7 @@
         else if ((lang === "barry-chart" || lang === "barry-workflow") && opts.viz) out.push(opts.viz(lang, buf.join("\n"), closed, vizIdx++));
         else if (lang === "barry-image" && opts.image) out.push(opts.image(imgIdx++, buf.join("\n"), closed));
         else if (lang === "barry-file" && opts.file) out.push(opts.file(fileIdx++, buf.join("\n"), closed, attrs));
+        else if (WIDGET_LANGS.includes(lang) && opts.widget) out.push(opts.widget(lang, buf.join("\n"), closed, wIdx++));
         else out.push(codeBlock(buf.join("\n"), lang));
         continue;
       }
@@ -346,7 +452,7 @@
   function normalizeSpec(spec) {
     return {
       name: trunc(String(spec.name || "New agent").trim(), 80),
-      icon: firstEmoji(spec.icon) || "🤖",
+      icon: I[spec.icon] ? spec.icon : (EMOJI_ICON[firstEmoji(spec.icon)] || "agents"),
       description: String(spec.description || "").trim(),
       category: D.CATEGORIES.includes(spec.category) ? spec.category : "Productivity",
       instructions: String(spec.instructions || "").trim(),
@@ -375,7 +481,7 @@
       const name = String(spec.name || "").toLowerCase();
       const existing = chat && S.agents.find(a => a.builtInChat === chat.id && a.name.toLowerCase() === name);
       if (existing) { Object.assign(existing, normalizeSpec(spec), { updatedAt: nowISO() }); m.agentIds[i] = existing.id; m.agentUpdated[i] = true; toast(`${existing.icon} ${existing.name} updated`); }
-      else { const a = newAgent(spec, { source: "chat", builtInChat: chat ? chat.id : null }); S.agents.unshift(a); m.agentIds[i] = a.id; toast(`${a.icon} ${a.name} added to your agents`); }
+      else { const a = newAgent(spec, { source: "chat", builtInChat: chat ? chat.id : null }); S.agents.unshift(a); m.agentIds[i] = a.id; toast(`${a.name} added to your agents`); }
       changed = true;
     });
     if (changed) { save(); renderSide(); }
@@ -385,6 +491,16 @@
 
   // ───────────────────────── system prompts
   const today = () => new Date().toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  // How Barry (and custom agents) ask for widgets in a reply. Kept short: the app renders them.
+  const WIDGET_PROMPT = `## Interactive widgets
+Write these as ONE fenced code block each, with the language tag shown and a single JSON object inside. The app turns them into interactive cards, so never explain the JSON.
+- \`barry-action\`: BEFORE anything is sent, posted, changed, booked or deleted in a connected tool, do NOT call the tool. Show the exact action and stop: {"tool":"Gmail|Outlook|Slack|ConnectWise|…","title":"Send reply to Dana","summary":"one line on why","to":"…","cc":"…","subject":"…","body":"the full text, Markdown allowed","fields":{"Ticket":"#4821","New status":"Closed"},"cta":"Send reply"}. Use only the keys that apply. Only when the user's next message starts with "Approved" do the action with the tool, exactly as approved (including any edits), then confirm what was done.
+- \`barry-form\`: when you need two or more details to continue, ask for them in one form instead of several questions: {"title":"…","intro":"one line","fields":[{"id":"start","label":"Start date","type":"text|textarea|number|date|email|select|choice|multiselect|toggle","options":["…"],"required":true,"placeholder":"…","default":"…"}],"submit":"Continue"}. Then wait for the answers.
+- \`barry-table\`: for a list of records (tickets, deals, invoices, contacts, results) with 4+ rows: {"title":"…","source":"ConnectWise","currency":"EUR","columns":[{"key":"id","label":"Ticket","type":"text|number|money|date|status|link"}],"rows":[{"id":"#4821"}]}. Use type "status" for states and "money" for amounts; add a short takeaway after the block.
+- \`barry-todo\`: for action items pulled from emails, meetings or a plan: {"title":"…","items":[{"text":"…","owner":"…","due":"Fri 19 Dec","priority":"high|medium|low","source":"Email from CFO"}]}.
+- \`barry-savings\`: for time spent or saved, or what automating something is worth: {"title":"…","period":"Last 7 days","metrics":[{"label":"Active time","value":"31h","note":"+4% vs last week"}],"apps":[{"name":"Outlook","minutes":420}],"calc":{"task":"invoice matching","hoursPerWeek":6,"people":4,"automation":60,"hourlyCost":45,"currency":"EUR"}}. Include calc whenever you discuss automating something. Use real figures you have; never invent activity data.
+Use a widget only when it helps. Keep normal answers as text.
+`;
   function barrySystem() {
     const mine = S.agents.map(a => a.name).slice(0, 40);
     return `You are Barry, the AI assistant in the Barry desktop app for companies. Today is ${today()}. Be clear, practical and concise, and use Markdown (headings, lists, tables, code blocks) when it helps.
@@ -395,7 +511,7 @@ The app has three areas: Chat (here); Agents — custom AI assistants with their
 When the user asks you to build, create, make or set up an agent (or assistant, bot, copilot or GPT), design it and add it to their Agents by writing ONE fenced code block with the language tag \`barry-agent\` that contains a single JSON object:
 {
   "name": "Short Title Case name",
-  "icon": "one emoji",
+  "icon": one of ${JSON.stringify(AGENT_ICONS)} (an icon name, never an emoji),
   "description": "One or two sentences for the agent card.",
   "category": one of ${JSON.stringify(D.CATEGORIES)},
   "instructions": "Detailed system instructions written to the agent in the second person, with sections: Persona, Task, Steps, Format, Guardrails.",
@@ -429,10 +545,27 @@ After the block, add one or two sentences on what's in it or what changed. Don't
 When the user asks for a workflow, process, automation, pipeline, flowchart, approval flow or "how would this work step by step", write ONE fenced code block with the language tag \`barry-workflow\` containing a JSON object:
 {"title": "Short title", "nodes": [{"id": "1", "label": "Short step name", "kind": "trigger" | "action" | "agent" | "decision" | "human" | "tool" | "end", "detail": "One short line", "tool": "optional system, e.g. Outlook"}], "edges": [{"from": "1", "to": "2", "label": "optional; label decision branches, e.g. Yes / No"}]}
 Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision nodes with labelled branches, "agent" for steps an AI agent does and "human" where a person reviews or approves. After the block, summarise in a few bullets. The app draws it as an interactive diagram, so never explain the JSON.
-`;
+When the user wants to know what could be automated, give every step except the trigger and end a "score" (0-100, how much of it an AI agent could do reliably), and where you can a "minutes" estimate per run and a short "why". The app ranks the steps and offers to build an agent for each one.
+
+${WIDGET_PROMPT}
+${aboutUser()}`;
+  }
+  // From first-launch setup: who's using Barry, so answers fit their team and how much AI they've used.
+  const AI_LEVEL_HINT = {
+    new: "They're new to AI: use plain words, explain any jargon, keep steps short and suggest what they could ask next.",
+    tried: "They've tried AI tools a few times: keep things simple and point out handy features when they help.",
+    regular: "They use AI tools regularly at work: be direct and skip the basics.",
+    build: "They build with AI (agents, workflows, APIs): technical detail, code and API specifics are welcome."
+  };
+  function aboutUser() {
+    const p = S.profile || {}, name = [p.firstName, p.lastName].filter(Boolean).join(" ");
+    const fn = p.jobFunction === "other" ? p.jobFunctionOther : jobFunctionLabel(p.jobFunction);
+    const lines = [name && `Name: ${name} (call them ${p.firstName})`, fn && `Job function: ${fn}`, p.department && p.department !== fn && `Team: ${p.department}`, p.position && `Job title: ${p.position}`, AI_LEVEL_HINT[p.aiExperience]].filter(Boolean);
+    return lines.length ? `\n## About the user\n${lines.map(l => `- ${l}`).join("\n")}\nUse this to make examples and suggestions fit their work. Don't repeat it back to them.\n` : "";
   }
   function agentSystem(a) {
     let s = `You are "${a.name}", an AI agent running inside Barry, a company AI workspace. Today is ${today()}.\n\n${a.instructions || a.description || "Be helpful, accurate and concise."}`;
+    s += `\n\n${WIDGET_PROMPT}`;
     s += `\n\nYou can show visuals: for charts write a \`barry-chart\` JSON block ({"type","title","labels","datasets":[{"label","data"}],"unit"}); for processes write a \`barry-workflow\` JSON block ({"title","nodes":[{"id","label","kind":"trigger|action|agent|decision|human|tool|end","detail"}],"edges":[{"from","to","label"}]}). The app renders them.`;
     if (a.integrations && a.integrations.length) {
       const names = a.integrations.map(id => (D.INTEGRATIONS.find(x => x.id === id) || {}).name).filter(Boolean).join(", ");
@@ -457,7 +590,17 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
   const effortLabel = t => EFFORTS.find(e => e[0] === normEffort(t))[1];
   const reasons = t => normEffort(t) !== "low";
   const thinkCapable = m => !!m && (m.provider === "anthropic" ? !/-4-5|claude-3/.test(m.id) : m.provider === "openai" ? /^(gpt-5|gpt-6|o[1-9])/.test(m.id) : false);
+  // Barry Ember answers through the company's own model once its endpoint is live. Until then it runs on
+  // Barry's built-in engine: the best Claude model with a key (else GPT), speaking as Barry Ember.
+  function emberEngine() {
+    const f = featuredModels(), c = f.filter(m => m.provider === "anthropic");
+    return c.find(m => /sonnet/.test(m.id)) || c[0] || f.find(m => m.provider === "openai") || DEFAULT_MODEL;
+  }
   function stream({ model, system, messages, think = "off", search = false, mcp = [], onDelta, onThinking, onSearch, onTool, onDone, onError }) {
+    if (model.provider === "barry" && !ui.barryLive) {
+      model = emberEngine();
+      system = "You are Barry Ember, the Barry app's own AI model. If asked which model you are, say Barry Ember.\n\n" + system;
+    }
     const requestId = "r-" + uid();
     handlers[requestId] = { onDelta, onThinking, onSearch, onTool, onDone, onError };
     const modelId = model.provider === "barry" ? (S.settings.barryModel || "barry-company") : model.id;
@@ -579,11 +722,16 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     let chat = currentChat();
     if (chat && isStreaming(chat)) return;
     if (!chat) {
-      chat = { id: "c-" + uid(), title: "", think: currentThink(), search: !!ui.draftSearch, feedContext: !!ui.draftFeed, mcpOff: (ui.draftMcpOff || []).slice(), model: Object.assign({}, currentModelFor("main")), agentId: ui.draftAgentId || null, messages: [], createdAt: nowISO(), updatedAt: nowISO() };
+      chat = { id: "c-" + uid(), title: "", think: currentThink(), search: !!ui.draftSearch, feedContext: !!ui.draftFeed, mcpOff: (ui.draftMcpOff || []).slice(), model: Object.assign({}, currentModelFor("main")), agentId: ui.draftAgentId || null, projectId: ui.draftProjectId || null, processName: ui.draftProcess || null, messages: [], createdAt: nowISO(), updatedAt: nowISO() };
+      ui.draftProcess = null;
       S.chats.unshift(chat); ui.chatId = chat.id; ui.draftAgentId = null; ui.draftModel = null; ui.draftThink = null; ui.draftSearch = false; ui.draftFeed = false; ui.draftMcpOff = [];
     }
     chat.messages.push({ id: "m-" + uid(), role: "user", content: text || "Please review the attached files.", attachments: ui.attachments.map(a => ({ name: a.name, chars: a.chars, text: a.text })), createdAt: nowISO() });
     if (!chat.title) chat.title = makeTitle(text || (ui.attachments[0] && ui.attachments[0].name));
+    if (chat.processName) {
+      procMapAdd(chat.processName, { kind: "chat", id: chat.id, name: chat.title });
+      for (const a of ui.attachments) a.meetingId ? procMapAdd(chat.processName, { kind: "meeting", id: a.meetingId, name: a.name }) : procMapAdd(chat.processName, { kind: "doc", id: "d-" + uid(), name: a.name, text: String(a.text || "").slice(0, 8000), chatId: chat.id });
+    }
     ui.attachments = []; ui.draftText = "";
     if (chat.agentId) touchRecentAgent(chat.agentId);
     startAssistant(chat);
@@ -668,44 +816,98 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     }
     return Object.entries(g).filter(([, v]) => v.length);
   }
+  // Bottom of the sidebar: who's using Barry, with Settings.
+  function meRowHTML() {
+    const p = S.profile || {}, name = [p.firstName, p.lastName].filter(Boolean).join(" ") || "You";
+    const fn = p.jobFunction === "other" ? p.jobFunctionOther : jobFunctionLabel(p.jobFunction);
+    return `<div class="me-row"><button class="me" data-action="open-settings-tab" data-tab="profile" title="Your profile"><span class="me-av">${esc((p.firstName || "Y").charAt(0).toUpperCase())}${esc((p.lastName || "").charAt(0).toUpperCase())}</span><span class="me-t"><b>${esc(name)}</b>${fn ? `<small>${esc(fn)}</small>` : ""}</span></button>
+      <button class="icon-btn" data-action="settings" title="Settings (⌘,)">${icon("settings")}</button></div>`;
+  }
   function renderSide() {
-    const recent = S.recentAgents.map(agentById).filter(Boolean).slice(0, 4);
-    const groups = groupChats();
-    const chatItem = c => {
+    const P = S.projects || [], byProject = id => S.chats.filter(c => c.projectId === id && !c.pinned).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    const pinned = S.chats.filter(c => c.pinned).sort((a, b) => (b.pinned || "").localeCompare(a.pinned || ""));
+    const recents = S.chats.filter(c => !c.pinned && (!c.projectId || !P.some(p => p.id === c.projectId))).sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
+    const chatItem = (c, inProject) => {
       const ag = agentById(c.agentId);
-      return `<button class="side-item ${ui.view === "chat" && ui.chatId === c.id ? "on" : ""}" data-action="open-chat" data-id="${c.id}">
-        ${ag ? `<span class="em">${esc(ag.icon)}</span>` : ""}<span class="t">${esc(c.title || "New chat")}</span>
+      return `<button class="side-item ${inProject ? "in-proj" : ""} ${ui.view === "chat" && ui.chatId === c.id ? "on" : ""}" data-action="open-chat" data-id="${c.id}" draggable="true" data-drag-chat="${c.id}">
+        ${ag ? `<span class="em ag ${agentTint(ag)}">${agentGlyph(ag)}</span>` : ""}<span class="t">${esc(c.title || "New chat")}</span>
         ${ui.streams[c.id] ? '<span class="dot"></span>' : ""}
-        <span class="acts"><span data-action="chat-menu" data-id="${c.id}" title="More">${icon("more")}</span></span></button>`;
+        <span class="acts">${c.pinned ? `<span data-action="chat-unpin" data-id="${c.id}" title="Unpin">${icon("pinOff")}</span>` : ""}<span data-action="chat-menu" data-id="${c.id}" title="More">${icon("more")}</span></span></button>`;
     };
+    const projRow = p => {
+      const open = p.open !== false, list = byProject(p.id), here = ui.view === "chat" && !ui.chatId && ui.draftProjectId === p.id;
+      return `<div class="proj" data-drop-project="${p.id}"><button class="side-item proj-row ${here ? "on" : ""}" data-action="project-toggle" data-id="${p.id}" aria-expanded="${open}">
+          <span class="proj-ic">${icon(open && list.length ? "folderOpen" : "folder")}</span><span class="t">${esc(p.name)}</span>
+          <span class="acts"><span data-action="project-menu" data-id="${p.id}" title="Project options">${icon("more")}</span><span data-action="project-new-chat" data-id="${p.id}" title="New chat in ${esc(p.name)}">${icon("newChat")}</span></span></button>
+        ${open ? list.map(c => chatItem(c, true)).join("") : ""}</div>`;
+    };
+    const more = ["mywork", "prompts", "connectors", "connector", "integrations", "settings"].includes(ui.view);
     $("#side").innerHTML = `
+      <button class="icon-btn side-toggle" data-action="toggle-side" title="Hide sidebar (⌃⌘S)">${icon("sidebar")}</button>
       <div class="brand"><span class="logo-word">Barry<i>.</i></span><span class="grow"></span>
-        <button class="icon-btn" data-action="toggle-side" title="Hide sidebar (⌃⌘S)">${icon("sidebar")}</button></div>
+        <button class="icon-btn" data-action="search" title="Search chats (⌘K)">${icon("search")}</button>
+        <button class="icon-btn" data-action="new-chat" title="New chat (⌘N)">${icon("newChat")}</button></div>
       <nav class="nav">
-        <button data-action="new-chat">${icon("newChat")}New chat<kbd>⌘N</kbd></button>
-        <button data-action="search">${icon("search")}Search chats<kbd>⌘K</kbd></button>
-      </nav>
-      <nav class="nav" style="margin-top:12px">
-        <button class="${ui.view === "chat" ? "on" : ""}" data-action="go" data-view="chat">${icon("chat")}Chat</button>
-        <button class="${ui.view === "mywork" ? "on" : ""}" data-action="go" data-view="mywork">${icon("pulse")}My Work${feedSnapshot() ? `<span class="count">${feedSnapshot().source === "live" ? '<i class="live-dot"></i>' : "sample"}</span>` : ""}</button>
+        <button class="${ui.view === "chat" && !ui.chatId && !ui.draftProjectId ? "on" : ""}" data-action="new-chat">${icon("newChat")}New chat</button>
         <button class="${ui.view === "tasks" ? "on" : ""}" data-action="go" data-view="tasks">${icon("tasks")}Tasks${tasksOpen().length ? `<span class="count task-count">${tasksOpen().length}</span>` : ""}</button>
-        <button class="${ui.view === "agents" || ui.view === "agent" ? "on" : ""}" data-action="go" data-view="agents">${icon("agents")}Agents<span class="count">${S.agents.length || ""}</span></button>
-        <button class="${ui.view === "prompts" ? "on" : ""}" data-action="go" data-view="prompts">${icon("bookmark")}Prompts<span class="count">${S.prompts.length || ""}</span></button>
-        <button class="${ui.view === "connectors" || ui.view === "connector" || ui.view === "integrations" ? "on" : ""}" data-action="go" data-view="connectors">${icon("integrations")}Connectors<span class="count">${Object.values(S.connectors).filter(x => x.connected).length || ""}</span></button>
+        ${hasService("meetings") ? `<button class="${ui.view === "meetings" || ui.view === "meeting" ? "on" : ""}" data-action="go" data-view="meetings">${icon("mic")}Meetings${ui.rec ? '<span class="count"><i class="live-dot rec"></i></span>' : ""}</button>` : ""}
+        <button class="${ui.view === "agents" || ui.view === "agent" ? "on" : ""}" data-action="go" data-view="agents">${icon("agents")}Agents</button>
+        <button class="${more ? "on" : ""}" data-action="side-more">${icon("grid")}More</button>
       </nav>
       <div class="side-scroll">
-        ${recent.length ? `<div class="side-label">Agents</div>${recent.map(a => `<button class="side-item" data-action="run-agent" data-id="${a.id}"><span class="em">${esc(a.icon)}</span><span class="t">${esc(a.name)}</span></button>`).join("")}` : ""}
-        ${groups.length ? groups.map(([label, list]) => `<div class="side-label">${label}</div>${list.map(chatItem).join("")}`).join("") : `<div class="side-label">Chats</div><div class="side-empty">Your conversations will appear here.</div>`}
+        ${pinned.length ? `<div class="side-h" data-drop-pin><span class="side-h-t">${icon("pin")}Pinned</span></div>${pinned.map(c => chatItem(c, false)).join("")}` : ""}
+        <div class="side-h"><button class="side-h-t" data-action="projects-toggle">Projects${icon(S.projectsOpen === false ? "chevronRight" : "chevronDown")}</button><button class="icon-btn sm" data-action="new-project" title="New project">${icon("plus")}</button></div>
+        ${S.projectsOpen === false ? "" : P.length ? P.map(projRow).join("") : `<button class="side-item side-add" data-action="new-project">${icon("folder")}<span class="t">New project</span></button>`}
+        <div class="side-h" data-drop-project=""><span class="side-h-t">Recents</span></div>
+        ${recents.length ? recents.map(c => chatItem(c, false)).join("") : `<div class="side-empty">Your conversations will appear here.</div>`}
       </div>
       <div class="side-foot">
-        <nav class="nav"><button data-action="settings">${icon("settings")}Settings<kbd>⌘,</kbd></button></nav>
+        ${meRowHTML()}
       </div>`;
+    sideDragDrop();
+  }
+  // Drag a chat onto a project (or onto Recents to take it out of one).
+  function sideDragDrop() {
+    $$("#side [data-drag-chat]").forEach(el => el.addEventListener("dragstart", e => { e.dataTransfer.setData("text/barry-chat", el.dataset.dragChat); e.dataTransfer.effectAllowed = "move"; }));
+    const pinH = $("#side [data-drop-pin]");
+    if (pinH) {
+      pinH.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("text/barry-chat")) { e.preventDefault(); pinH.classList.add("drop-on"); } });
+      pinH.addEventListener("dragleave", () => pinH.classList.remove("drop-on"));
+      pinH.addEventListener("drop", e => { e.preventDefault(); pinH.classList.remove("drop-on"); const c = S.chats.find(x => x.id === e.dataTransfer.getData("text/barry-chat")); if (c) { c.pinned = nowISO(); save(); renderSide(); } });
+    }
+    $$("#side [data-drop-project]").forEach(el => {
+      el.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("text/barry-chat")) { e.preventDefault(); el.classList.add("drop-on"); } });
+      el.addEventListener("dragleave", () => el.classList.remove("drop-on"));
+      el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drop-on"); moveChatToProject(e.dataTransfer.getData("text/barry-chat"), el.dataset.dropProject || null); });
+    });
+  }
+  function moveChatToProject(chatId, projectId) {
+    const c = S.chats.find(x => x.id === chatId); if (!c) return;
+    c.projectId = projectId || null; c.pinned = null; save(); renderSide();
+    const p = (S.projects || []).find(x => x.id === projectId);
+    toast(p ? `Moved to ${p.name}` : "Moved to Recents");
+  }
+  function projectEditor(p) {
+    modal(`<div class="modal-head"><h2>${p ? "Rename project" : "New project"}</h2></div>
+      <div class="modal-body"><p style="margin:0;color:var(--ink-500);font-size:13.5px">Projects keep related chats together, like a folder.</p>
+        <input class="input" data-input="project-name" value="${esc(p ? p.name : "")}" placeholder="e.g. Invoice automation" autofocus></div>
+      <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="project-save" data-id="${p ? p.id : ""}">${p ? "Save" : "Create project"}</button></div>`);
+  }
+  function moveToProjectPicker(chatId) {
+    const c = S.chats.find(x => x.id === chatId); if (!c) return;
+    const P = S.projects || [];
+    modal(`<div class="modal-head"><h2>Move to project</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body"><div class="proj-pick">${P.map(p => `<button class="${c.projectId === p.id ? "on" : ""}" data-action="move-chat-to" data-chat="${c.id}" data-project="${p.id}">${icon("folder")}<span>${esc(p.name)}</span>${c.projectId === p.id ? icon("check") : ""}</button>`).join("")}
+        ${c.projectId ? `<button data-action="move-chat-to" data-chat="${c.id}" data-project="">${icon("x")}<span>Remove from project</span></button>` : ""}
+        <button data-action="new-project" data-move="${c.id}">${icon("plus")}<span>New project…</span></button></div></div>`);
   }
 
   // ───────────────────────── rendering: main
   const expandBtn = () => `<button class="icon-btn expand-side" data-action="toggle-side" title="Show sidebar">${icon("sidebar")}</button>`;
   function render() { renderSide(); renderMain(); }
   function renderMain() {
+    // "Talk to Barry" belongs to the home screen only (new chat, no agent picked); everywhere else it covers controls.
+    document.body.classList.toggle("launcher-off", !(ui.view === "chat" && !ui.chatId && !ui.draftAgentId) || !hasService("voice"));
     const m = $("#main");
     if (ui.view === "agents") m.innerHTML = viewAgents();
     else if (ui.view === "agent") m.innerHTML = viewAgentEditor();
@@ -715,12 +917,16 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     else if (ui.view === "connectors") m.innerHTML = viewConnectors();
     else if (ui.view === "connector") m.innerHTML = viewConnector();
     else if (ui.view === "tasks") m.innerHTML = viewTasks();
+    else if (ui.view === "meetings") m.innerHTML = viewMeetings();
+    else if (ui.view === "meeting") m.innerHTML = viewMeetings();
     else if (ui.view === "barry-call" && ag) m.innerHTML = viewBarryCall();
     else m.innerHTML = viewChat();
     $$("textarea[data-composer], textarea.autosize").forEach(autosize);
     mountViz(m);
     if (ui.view === "mywork") requestAnimationFrame(mountMyWork);
-    if (ui.view === "tasks") requestAnimationFrame(mountOrbs);
+    if (ui.view === "tasks" || ui.view === "meetings" || ui.view === "meeting") requestAnimationFrame(mountOrbs);
+    if (ui.view === "meetings" || ui.view === "meeting" || ui.view === "agents") loadInbox();
+    if (ui.view === "meetings" || ui.view === "meeting") { mtCalBind(); loadCalendar(); }
     if (ui.view === "barry-call" && ag) requestAnimationFrame(() => { const o = $("#bc-orb"); if (o && !o._orb) { o._orb = makeOrb(o, "thinking"); o.dataset.on = "1"; } bcOrbLoop(); });
     const bl = $("#barry-launcher"); if (bl) bl.hidden = ui.view === "barry-call";
     renderPane();
@@ -738,9 +944,14 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
 
   // Model picker: a short list of the main models (number keys pick them), Effort, and
   // More models for everything else. No per-row logos; the menu reads like text.
+  // Barry's orb for Barry Ember, the provider's mark for the others: the same avatar the dashboard shows.
+  function mpAvatar(model) {
+    const pv = model && model.provider;
+    return pv === "barry" ? "" : PROV[pv] && PROV[pv].logo ? `<span class="mp-av lg-av" aria-hidden="true"><img src="${PROV[pv].logo}" alt=""></span>` : '<span class="mp-av" aria-hidden="true"></span>';
+  }
   function modelPicker(model, scope) {
     const eff = thinkCapable(model) ? `<em class="mp-eff">${effortLabel(currentThink())}</em>` : "";
-    return `<div class="mp up" data-mp="${scope}"><button class="mp-btn" data-action="mp-toggle" data-scope="${scope}" title="Change model"><span>${esc(modelName(model))}</span>${eff}${icon("chevronDown")}</button></div>`;
+    return `<div class="mp up" data-mp="${scope}"><button class="mp-btn" data-action="mp-toggle" data-scope="${scope}" title="Change model">${mpAvatar(model)}<span class="mp-name">${esc(modelShort(model))}</span>${eff}${icon("chevronDown")}</button></div>`;
   }
   function claudeRank(id) {
     const m = String(id).match(/^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(-\d{8})?$/);
@@ -755,7 +966,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
   // The newest model of each family: Barry Ember, Claude Opus / Fable / Sonnet / Haiku, GPT and GPT mini.
   function featuredModels() {
     const out = [];
-    (ui.models.barry || []).slice(0, 1).forEach(m => out.push({ provider: "barry", id: m.id, name: m.name }));
+    (ui.models.barry || []).slice(0, 1).forEach(m => out.push({ provider: "barry", id: m.id, name: EMBER_NAME }));
     const best = (list, rank, fams) => fams.map(f => list.map(m => ({ m, r: rank(m.id) })).filter(x => x.r && x.r.fam === f).sort((a, b) => b.r.score - a.r.score)[0]).filter(Boolean).map(x => x.m);
     best(ui.models.anthropic || [], claudeRank, ["opus", "fable", "sonnet", "haiku"]).forEach(m => out.push({ provider: "anthropic", id: m.id, name: m.name }));
     best(ui.models.openai || [], gptRank, ["main", "mini"]).forEach(m => out.push({ provider: "openai", id: m.id, name: m.name }));
@@ -767,7 +978,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
     const host = $(`.mp[data-mp="${scope}"]`); if (!host) return;
     const cur = currentModelFor(scope), def = S.settings.defaultModel;
     const feat = featuredModels();
-    const tags = m => `${sameModel(m, def) ? `<span class="mp-tag">${icon("info")}Default</span>` : ""}${m.provider === "barry" && !ui.barryLive ? '<span class="mp-tag wait">Coming soon</span>' : ""}`;
+    const tags = m => `${sameModel(m, def) ? `<span class="mp-tag">${icon("info")}Default</span>` : ""}`;
     const ok = thinkCapable(cur);
     host.classList.add("open");
     host.insertAdjacentHTML("beforeend", `<div class="mp-menu mp2" data-menu data-scope="${scope}">
@@ -808,7 +1019,7 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
       const group = p => {
         const list = ui.models[p] || [];
         if (!list.length) return "";
-        return `<div class="mp-group">${PROV[p].name}<small>${p === "barry" ? (ui.barryLive ? "Live" : "Coming soon") : `${list.length}`}</small></div>` + list.map(m => {
+        return `<div class="mp-group">${PROV[p].name}<small>${p === "barry" ? (ui.barryLive ? "Company model" : "Built in") : `${list.length}`}</small></div>` + list.map(m => {
           const mm = { provider: p, id: m.id };
           return `<button class="mp-row mp-item" data-action="pick-model" data-scope="${scope}" data-provider="${p}" data-model="${esc(m.id)}" data-search="${esc((m.name + " " + m.id + " " + PROV[p].name).toLowerCase())}">${p === "barry" ? '<span class="orb mp-orb" data-orb="thinking" aria-hidden="true"></span>' : ""}<span class="nm">${esc(m.name)}</span><span class="grow"></span>${p === "barry" ? "" : `<small class="id">${esc(m.id)}</small>`}${sameModel(mm, cur) ? icon("check", "ck") : ""}</button>`;
         }).join("");
@@ -845,10 +1056,10 @@ Use 4–14 nodes. Start with a trigger and finish with an end node. Use decision
   ];
   // ───────────────────────── "Picked for you": suggestions built from your own recent work
   const PICK_ICON = { file: "file", chart: "trendUp", research: "globe", email: "edit", agent: "agents", tool: "plug", other: "sparkles" };
-  function pickCard(p, emoji) {
+  function pickCard(p, agent) {
     const conns = (p.uses || []).map(id => connectorById(id)).filter(Boolean).slice(0, 3);
     const art = conns.length ? `<span class="pick-logos">${conns.map(c => connLogo(c, "xs")).join("")}</span>`
-      : emoji ? `<span class="pick-ic em">${esc(emoji)}</span>` : `<span class="pick-ic">${icon(PICK_ICON[p.kind] || "sparkles")}</span>`;
+      : agent ? `<span class="pick-ic ag ${agentTint(agent)}">${agentGlyph(agent)}</span>` : `<span class="pick-ic">${icon(PICK_ICON[p.kind] || "sparkles")}</span>`;
     return `<button class="pick" data-action="suggest" data-text="${esc(p.prompt)}" title="${esc(p.prompt)}"><span class="pick-top">${art}<span class="try">Try</span></span><b>${esc(p.title)}</b>${p.subtitle ? `<span class="pick-sub">${esc(p.subtitle)}</span>` : ""}</button>`;
   }
   function fallbackPicks() {
@@ -928,15 +1139,15 @@ Write in the language the person uses.` }],
     const agent = chat ? agentById(chat.agentId) : agentById(ui.draftAgentId);
     const model = currentModelFor("main");
     const top = `<div class="topbar">${expandBtn()}
-      ${agent ? `<button class="chip-agent" data-action="open-agent" data-id="${agent.id}" title="Open agent settings"><span class="em">${esc(agent.icon)}</span>${esc(agent.name)}</button>` : ""}
+      ${agent ? `<button class="chip-agent" data-action="open-agent" data-id="${agent.id}" title="Open agent settings"><span class="em ag ${agentTint(agent)}">${agentGlyph(agent)}</span>${esc(agent.name)}</button>` : ""}
       ${(chat ? chat.feedContext : ui.draftFeed) ? `<button class="chip-agent feed" data-action="go" data-view="mywork" title="This chat can see your Barry Feed data">${icon("pulse")}My Work data</button>` : ""}
       <span class="grow"></span>
       ${chat ? `<button class="icon-btn" data-action="chat-menu" data-id="${chat.id}" title="Chat options">${icon("more")}</button>` : ""}
       <button class="icon-btn" data-action="new-chat" title="New chat (⌘N)">${icon("newChat")}</button></div>`;
     if (!chat || !chat.messages.length) {
       const head = agent
-        ? `<div class="hello"><span class="agent-em">${esc(agent.icon)}</span><h1 class="ask-h">${esc(agent.name)}</h1><p class="ask-sub">${esc(trunc(agent.description, 140))}</p></div>`
-        : `<div class="hello"><h1 class="ask-h">What should we work on?</h1></div>`;
+        ? `<div class="hello"><span class="agent-em ag ${agentTint(agent)}">${agentGlyph(agent)}</span><h1 class="ask-h">${esc(agent.name)}</h1><p class="ask-sub">${esc(trunc(agent.description, 140))}</p></div>`
+        : `<div class="hello"><h1 class="ask-h">${S.profile && S.profile.firstName ? `Hi ${esc(S.profile.firstName)}, what should we work on?` : "What should we work on?"}</h1></div>`;
       const form = agent && agent.inputType === "form" && agent.formFields && agent.formFields.length ? formRun(agent, "main") : "";
       const search = ui.draftSearch;
       const tray = `<div class="tray">
@@ -947,8 +1158,8 @@ Write in the language the person uses.` }],
           <span class="grow"></span>
           <button class="${search ? "on" : ""}" data-action="toggle-search">${icon("globe")}Web search${search ? icon("check", "mk") : ""}</button></div>`;
       const cards = agent
-        ? (agent.starters && agent.starters.length ? `<div class="picks"><div class="picks-grid">${agent.starters.slice(0, 3).map(t => pickCard({ title: t, subtitle: "", prompt: t, kind: "agent" }, agent.icon)).join("")}</div></div>` : "")
-        : `<div class="picks" id="picks">${picksHTML()}</div>`;
+        ? (agent.starters && agent.starters.length ? `<div class="picks"><div class="picks-grid">${agent.starters.slice(0, 3).map(t => pickCard({ title: t, subtitle: "", prompt: t, kind: "agent" }, agent)).join("")}</div></div>` : "")
+        : `${weekBannerHTML()}<div class="picks" id="picks">${picksHTML()}</div>`;
       if (!agent) setTimeout(refreshPicksIfStale, 50);
       return top + `<div class="welcome"><div class="welcome-inner">${head}${form ? form + '<div style="height:14px"></div>' : ""}<div class="composer-stack">${composer("main", agent, true)}${agent ? "" : tray}</div>${cards}</div></div>`;
     }
@@ -1012,8 +1223,163 @@ Write in the language the person uses.` }],
       viz: (lang, raw, closed, idx) => vizSlot(m, lang, raw, closed, idx),
       image: (idx, raw, closed) => imageCardHTML(m, idx, raw, closed),
       file: (idx, raw, closed, attrs) => fileCardHTML(m, idx, raw, closed, attrs, chat),
-    })}${m.streaming ? '<span class="cursor"></span>' : ""}</div>` : "";
+      widget: (lang, raw, closed, idx) => widgetHTML(chat, m, lang, raw, closed, idx),
+    }).replace(/\[\[moment:[^\]]*\]\]/g, x => momentLinks(x))}${m.streaming ? '<span class="cursor"></span>' : ""}</div>` : "";
     return search + thought + (m.error ? errorCard(m) : "") + html + sourcesHTML(m);
+  }
+  // ───────────────────────── Chat widgets
+  // Barry writes these as fenced JSON blocks; each becomes an interactive card in the reply.
+  //   barry-action   approve before anything is sent, posted, changed or booked in a connected tool
+  //   barry-form     the details Barry needs, as one small form instead of rounds of questions
+  //   barry-table    rows to sort, filter and export
+  //   barry-todo     a checklist you tick off
+  //   barry-savings  time and savings: figures, where the time goes, and a what-if calculator
+  // What people do in a widget is saved on the message (m.wg), so it survives reloads. When the next
+  // step needs Barry (approve, submit), the widget sends Barry a short message in the same chat.
+  const WIDGET_LANGS = ["barry-action", "barry-form", "barry-table", "barry-todo", "barry-savings"];
+  const wgSpecs = new Map(); // "mid|key" -> { lang, spec, idx }
+  const wgView = {};         // per-widget view state (sort, filter, expanded); not saved
+  const wgParse = raw => { const t = [raw, raw.replace(/,\s*([}\]])/g, "$1"), (raw.match(/\{[\s\S]*\}/) || [""])[0]]; for (const x of t) { try { const o = JSON.parse(x); if (o && typeof o === "object") return o; } catch {} } return null; };
+  const wgState = (m, key) => { m.wg = m.wg || {}; return (m.wg[key] = m.wg[key] || {}); };
+  const wgLabel = { "barry-action": "Preparing the action…", "barry-form": "Preparing a form…", "barry-table": "Building the table…", "barry-todo": "Writing the checklist…", "barry-savings": "Working out the numbers…" };
+  const money = (n, cur = "EUR") => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(+n || 0); } catch { return `${cur} ${Math.round(+n || 0)}`; } };
+  const toolLogo = name => { const c = name && allConnectors().find(x => x.name.toLowerCase().includes(String(name).toLowerCase()) || String(name).toLowerCase().includes(x.name.toLowerCase().split(" ")[0])); return c ? connLogo(c, "xs") : `<span class="wg-ic">${icon("plug")}</span>`; };
+  function widgetHTML(chat, m, lang, raw, closed, idx) {
+    if (!closed) return `<div class="wg building"><span class="spinner sm"></span><span class="shimmer">${wgLabel[lang] || "Preparing…"}</span></div>`;
+    const spec = wgParse(raw); if (!spec) return codeBlock(raw, lang);
+    const key = `${lang}:${idx}`; wgSpecs.set(`${m.id}|${key}`, { lang, spec, idx });
+    const st = wgState(m, key), id = `wg-${m.id}-${idx}-${lang.slice(6)}`, attrs = `id="${id}" data-mid="${m.id}" data-wkey="${esc(key)}"`;
+    try {
+      if (lang === "barry-action") return wgAction(spec, st, attrs, m);
+      if (lang === "barry-form") return wgForm(spec, st, attrs, m);
+      if (lang === "barry-table") return wgTable(spec, st, attrs, id);
+      if (lang === "barry-todo") return wgTodo(spec, st, attrs);
+      if (lang === "barry-savings") return wgSavings(spec, st, attrs);
+    } catch (e) { return `<div class="err-card soft">Couldn't show this widget: ${esc(e.message)}</div>`; }
+    return codeBlock(raw, lang);
+  }
+  // Re-draw one widget in place (keeps the rest of the chat as it is).
+  function wgRedraw(mid, key) {
+    const hit = findMessage(mid), w = wgSpecs.get(`${mid}|${key}`); if (!hit || !w) return;
+    const el = $(`[data-mid="${mid}"][data-wkey="${CSS.escape(key)}"]`); if (!el) return;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = widgetHTML(hit.chat, hit.m, w.lang, JSON.stringify(w.spec), true, w.idx);
+    el.replaceWith(tmp.firstElementChild);
+    wgBind(document);
+  }
+  const wgHost = el => el.closest("[data-wkey]");
+  const wgOf = el => { const h = wgHost(el); if (!h) return null; const hit = findMessage(h.dataset.mid), w = wgSpecs.get(`${h.dataset.mid}|${h.dataset.wkey}`); return hit && w ? { host: h, chat: hit.chat, m: hit.m, key: h.dataset.wkey, spec: w.spec, st: wgState(hit.m, h.dataset.wkey) } : null; };
+  // Continue the conversation in the widget's own chat.
+  function wgSay(chat, text) { if (chat && ui.chatId !== chat.id) openChat(chat.id); setTimeout(() => sendMain(text), 30); }
+
+  // 1 · Approve before it happens
+  function wgAction(s, st, attrs) {
+    const fields = [["To", "to"], ["Cc", "cc"], ["Subject", "subject"]].filter(([, k]) => s[k] || (st.edit && st.vals && st.vals[k]));
+    const v = k => (st.vals && st.vals[k] != null ? st.vals[k] : s[k]) || "";
+    const extra = Object.entries(s.fields || {});
+    const done = st.state === "approved", cancelled = st.state === "cancelled";
+    return `<div class="wg wg-action ${done ? "is-done" : cancelled ? "is-off" : ""}" ${attrs}>
+      <div class="wg-h">${toolLogo(s.tool)}<div><small>${esc(s.tool || "Action")} · needs your OK</small><b>${esc(s.title || "Barry wants to do this")}</b></div>
+        ${done ? `<span class="wg-pill ok">${icon("check")}Approved</span>` : cancelled ? `<span class="wg-pill">Cancelled</span>` : `<span class="wg-pill wait">Waiting for you</span>`}</div>
+      ${s.summary ? `<p class="wg-sub">${esc(s.summary)}</p>` : ""}
+      <div class="wa-doc">
+        ${fields.map(([l, k]) => `<div class="wa-row"><span>${l}</span>${st.edit ? `<input class="input" data-wa="${k}" value="${esc(v(k))}">` : `<b>${esc(v(k))}</b>`}</div>`).join("")}
+        ${extra.map(([l, x]) => `<div class="wa-row"><span>${esc(l)}</span><b>${esc(x)}</b></div>`).join("")}
+        ${s.body != null ? (st.edit ? `<textarea class="input wa-body" data-wa="body" rows="7">${esc(v("body"))}</textarea>` : `<div class="wa-body md">${md(v("body"))}</div>`) : ""}
+      </div>
+      ${done || cancelled ? (done ? `<p class="wg-note">${icon("check")}You approved this${st.edited ? " with your edits" : ""}. Barry is carrying it out.</p>` : "") :
+        `<div class="wg-acts">${st.edit ? `<button class="btn sm primary" data-action="wa-save">Save changes</button><button class="btn sm ghost" data-action="wa-edit">Discard</button>`
+          : `<button class="btn sm primary" data-action="wa-approve">${icon("check")}${esc(s.cta || "Approve and send")}</button><button class="btn sm" data-action="wa-edit">${icon("edit")}Edit</button><button class="btn sm ghost" data-action="wa-cancel">Cancel</button>`}</div>`}
+    </div>`;
+  }
+  // 2 · Missing details form
+  function wgForm(s, st, attrs) {
+    const vals = st.vals || {}, sent = st.state === "sent";
+    const field = f => {
+      const id = String(f.id || f.label), v = vals[id] != null ? vals[id] : f.default != null ? f.default : "", req = f.required ? '<i class="req">*</i>' : "";
+      const dis = sent ? "disabled" : "";
+      const ctl = f.type === "textarea" ? `<textarea class="input" rows="3" data-wf="${esc(id)}" placeholder="${esc(f.placeholder || "")}" ${dis}>${esc(v)}</textarea>`
+        : f.type === "select" ? `<select class="select" data-wf="${esc(id)}" ${dis}><option value="">Choose…</option>${(f.options || []).map(o => `<option ${String(o) === String(v) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+        : f.type === "choice" || f.type === "multiselect" ? `<div class="wf-chips" data-wf="${esc(id)}" data-multi="${f.type === "multiselect" ? 1 : ""}">${(f.options || []).map(o => `<button type="button" class="${[].concat(v).map(String).includes(String(o)) ? "on" : ""}" data-action="wf-chip" data-v="${esc(o)}" ${dis}>${esc(o)}</button>`).join("")}</div>`
+        : f.type === "toggle" ? `<label class="wf-toggle"><input type="checkbox" data-wf="${esc(id)}" ${v === true || v === "Yes" ? "checked" : ""} ${dis}><span></span>${esc(f.hint || "")}</label>`
+        : `<input class="input" type="${["number", "date", "email", "time"].includes(f.type) ? f.type : "text"}" data-wf="${esc(id)}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}" ${dis}>`;
+      return `<div class="field ${f.type === "textarea" || f.wide ? "wide" : ""}"><label>${esc(f.label || id)}${req}</label>${ctl}</div>`;
+    };
+    return `<div class="wg wg-form ${sent ? "is-done" : ""}" ${attrs}>
+      <div class="wg-h"><span class="wg-ic">${icon("edit")}</span><div><small>${sent ? "Sent to Barry" : "Barry needs a few details"}</small><b>${esc(s.title || "A few details")}</b></div>${sent ? `<span class="wg-pill ok">${icon("check")}Sent</span>` : ""}</div>
+      ${s.intro ? `<p class="wg-sub">${esc(s.intro)}</p>` : ""}
+      <div class="wf-grid">${(s.fields || []).map(field).join("")}</div>
+      ${st.err ? `<p class="wg-err">${esc(st.err)}</p>` : ""}
+      ${sent ? "" : `<div class="wg-acts"><button class="btn sm primary" data-action="wf-submit">${esc(s.submit || "Continue")}${icon("arrowUp")}</button></div>`}
+    </div>`;
+  }
+  // 4 · Live table
+  function tableCell(c, v, cur) {
+    const t = c.type || "text";
+    if (v == null || v === "") return `<span class="wt-nil">–</span>`;
+    if (t === "money") return `<span class="wt-num">${esc(money(v, cur))}</span>`;
+    if (t === "number") return `<span class="wt-num">${esc(Number(v).toLocaleString())}</span>`;
+    if (t === "status") { const s = String(v).toLowerCase(), tone = /(done|closed|paid|won|approved|resolved|complete|active|ok|live)/.test(s) ? "ok" : /(overdue|late|lost|failed|blocked|rejected|urgent|high|critical)/.test(s) ? "bad" : /(open|pending|new|waiting|in progress|review|medium)/.test(s) ? "wait" : ""; return `<span class="wg-pill ${tone}">${esc(v)}</span>`; }
+    if (t === "date") { const d = new Date(v); return isNaN(d) ? esc(v) : esc(d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })); }
+    if (t === "link" && /^https?:/.test(String(v))) return `<button class="linkish" data-action="open-url" data-url="${esc(v)}">${esc(String(v).replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</button>`;
+    return esc(v);
+  }
+  function wgTable(s, st, attrs, id) {
+    const cols = (s.columns && s.columns.length ? s.columns : Object.keys((s.rows || [])[0] || {}).map(k => ({ key: k, label: k }))).map(c => typeof c === "string" ? { key: c, label: c } : c);
+    const vs = wgView[id] = wgView[id] || { q: "", sort: null, dir: 1, all: false };
+    let rows = (s.rows || []).map((r, i) => Array.isArray(r) ? Object.fromEntries(cols.map((c, j) => [c.key, r[j]])) : Object.assign({ __i: i }, r));
+    if (vs.q) { const q = vs.q.toLowerCase(); rows = rows.filter(r => cols.some(c => String(r[c.key] == null ? "" : r[c.key]).toLowerCase().includes(q))); }
+    if (vs.sort) { const c = cols.find(x => x.key === vs.sort) || {}, num = ["money", "number"].includes(c.type), date = c.type === "date"; rows = [...rows].sort((a, b) => { const x = a[vs.sort], y = b[vs.sort]; const r = num ? (+x || 0) - (+y || 0) : date ? new Date(x) - new Date(y) : String(x == null ? "" : x).localeCompare(String(y == null ? "" : y)); return r * vs.dir; }); }
+    const shown = vs.all ? rows : rows.slice(0, 10);
+    const sums = cols.filter(c => c.type === "money" || (c.type === "number" && c.total)).map(c => [c, rows.reduce((n, r) => n + (+r[c.key] || 0), 0)]);
+    return `<div class="wg wg-table" ${attrs}>
+      <div class="wg-h">${s.source ? toolLogo(s.source) : `<span class="wg-ic">${icon("grid")}</span>`}<div><small>${esc(s.source ? `From ${s.source}` : "Table")} · ${rows.length}${rows.length !== (s.rows || []).length ? ` of ${(s.rows || []).length}` : ""} rows</small><b>${esc(s.title || "Results")}</b></div>
+        <span class="grow"></span><label class="wt-q">${icon("search")}<input data-wt-q placeholder="Filter" value="${esc(vs.q)}"></label>
+        <button class="icon-btn sm" data-action="wt-export" data-fmt="csv" title="Download CSV">${icon("download")}</button><button class="btn sm" data-action="wt-export" data-fmt="xlsx">Excel</button></div>
+      <div class="wt-scroll"><table class="wt"><thead><tr>${cols.map(c => `<th class="${["money", "number"].includes(c.type) ? "r" : ""}"><button data-action="wt-sort" data-k="${esc(c.key)}">${esc(c.label || c.key)}${vs.sort === c.key ? icon(vs.dir > 0 ? "chevronDown" : "arrowUp") : ""}</button></th>`).join("")}</tr></thead>
+        <tbody>${shown.map(r => `<tr>${cols.map(c => `<td class="${["money", "number"].includes(c.type) ? "r" : ""}">${tableCell(c, r[c.key], s.currency)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="wt-none">No rows match “${esc(vs.q)}”.</td></tr>`}</tbody>
+        ${sums.length ? `<tfoot><tr>${cols.map((c, i) => { const hit = sums.find(([x]) => x === c); return `<td class="${hit ? "r" : ""}">${hit ? `<b>${c.type === "money" ? esc(money(hit[1], s.currency)) : hit[1].toLocaleString()}</b>` : i === 0 ? "Total" : ""}</td>`; }).join("")}</tr></tfoot>` : ""}</table></div>
+      ${rows.length > 10 ? `<button class="wt-more" data-action="wt-all">${vs.all ? "Show fewer" : `Show all ${rows.length} rows`}</button>` : ""}
+    </div>`;
+  }
+  // 5 · To-do checklist
+  function wgTodo(s, st, attrs) {
+    const items = s.items || [], done = st.done || {}, n = items.filter((_, i) => done[i]).length;
+    const pr = p => /high|urgent/i.test(p) ? "high" : /low/i.test(p) ? "low" : p ? "med" : "";
+    return `<div class="wg wg-todo" ${attrs}>
+      <div class="wg-h"><span class="wg-ic">${icon("tasks")}</span><div><small>${n} of ${items.length} done</small><b>${esc(s.title || "To-do")}</b></div><span class="grow"></span>
+        <div class="wd-bar"><i style="width:${items.length ? Math.round(100 * n / items.length) : 0}%"></i></div></div>
+      <ul class="wd-list">${items.map((it, i) => { const t = typeof it === "string" ? { text: it } : it; return `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="wd-toggle" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button>
+          <div><span class="wd-t">${esc(t.text || t.title || "")}</span>${t.owner || t.due || t.source ? `<small>${[t.owner, t.due && `Due ${t.due}`, t.source].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${pr(t.priority) ? `<span class="wd-pr ${pr(t.priority)}">${esc(t.priority)}</span>` : ""}</li>`; }).join("")}</ul>
+      <div class="wg-acts"><button class="btn sm ghost" data-action="wd-copy">${icon("copy")}Copy list</button><button class="btn sm ghost" data-action="wd-export">${icon("download")}Excel</button></div>
+    </div>`;
+  }
+  // 6 · Time and savings
+  function wgSavings(s, st, attrs) {
+    const c = Object.assign({ hoursPerWeek: 5, people: 1, automation: 50, hourlyCost: 40, currency: "EUR" }, s.calc || {}, st.calc || {});
+    const hrsMonth = c.hoursPerWeek * c.people * (c.automation / 100) * 4.33, savedMonth = hrsMonth * c.hourlyCost;
+    const apps = s.apps || [], max = Math.max(1, ...apps.map(a => +a.minutes || 0)), fm = m => m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`;
+    const slider = (k, label, min, maxv, step, fmt) => `<label class="ws-sl"><span>${label}<b>${fmt(c[k])}</b></span><input type="range" min="${min}" max="${maxv}" step="${step}" value="${c[k]}" data-ws="${k}"></label>`;
+    return `<div class="wg wg-savings" ${attrs}>
+      <div class="wg-h"><span class="wg-ic">${icon("trendUp")}</span><div><small>${esc(s.period || "Time and savings")}</small><b>${esc(s.title || "Where your time goes")}</b></div></div>
+      ${(s.metrics || []).length ? `<div class="ws-kpis">${s.metrics.slice(0, 4).map(k => `<div><small>${esc(k.label)}</small><b>${esc(k.value)}</b>${k.note ? `<span class="${/^[+]|up|more/i.test(k.note) ? "up" : /^[-−]|down|less/i.test(k.note) ? "down" : ""}">${esc(k.note)}</span>` : ""}</div>`).join("")}</div>` : ""}
+      ${apps.length ? `<div class="ws-apps">${apps.slice(0, 6).map(a => `<div class="ws-app"><span>${esc(a.name)}</span><i style="--w:${Math.round(100 * (+a.minutes || 0) / max)}%"></i><em>${fm(+a.minutes || 0)}</em></div>`).join("")}</div>` : ""}
+      ${s.calc ? `<div class="ws-calc"><div class="ws-calc-h"><b>${icon("sparkles")}If an agent took over ${esc(c.task || "this work")}</b><small>Move the sliders</small></div>
+        <div class="ws-sliders">${slider("hoursPerWeek", "Hours a week, per person", 1, 40, 1, v => `${v}h`)}${slider("people", "People doing it", 1, 50, 1, v => v)}${slider("automation", "Share the agent handles", 10, 100, 5, v => `${v}%`)}${slider("hourlyCost", "Cost per hour", 10, 150, 5, v => money(v, c.currency))}</div>
+        <div class="ws-out"><div><small>Hours back each month</small><b>${Math.round(hrsMonth).toLocaleString()}h</b></div><div><small>Saved each month</small><b>${esc(money(savedMonth, c.currency))}</b></div><div><small>Saved each year</small><b>${esc(money(savedMonth * 12, c.currency))}</b></div></div>
+        <p class="wg-note">${icon("info")}Estimate. Running the agent uses credits at model prices, which aren't subtracted here.</p></div>` : ""}
+    </div>`;
+  }
+  // Inputs inside widgets (filter, sliders) are wired after each render.
+  function wgBind(root = document) {
+    $$("[data-wt-q]", root).forEach(inp => { if (inp._b) return; inp._b = 1; inp.addEventListener("input", () => { const h = wgHost(inp), id = h.id; (wgView[id] = wgView[id] || {}).q = inp.value; const pos = inp.selectionStart; wgRedraw(h.dataset.mid, h.dataset.wkey); const n = $(`#${CSS.escape(id)} [data-wt-q]`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); });
+    $$("[data-ws]", root).forEach(inp => { if (inp._b) return; inp._b = 1; inp.addEventListener("input", () => { const w = wgOf(inp); if (!w) return; w.st.calc = Object.assign({}, w.st.calc, { [inp.dataset.ws]: +inp.value }); const k = inp.dataset.ws, h = w.host; wgRedraw(h.dataset.mid, h.dataset.wkey); const n = $(`#${CSS.escape(h.id)} [data-ws="${k}"]`); if (n) n.focus(); save(); }); });
+  }
+  function wgRows(spec, cols) { return [cols.map(c => c.label || c.key), ...(spec.rows || []).map(r => cols.map((c, j) => { const v = Array.isArray(r) ? r[j] : r[c.key]; return v == null ? "" : v; }))]; }
+  async function wgSaveRows(name, rows, fmt) {
+    const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v)).join(",")).join("\n");
+    let r; try { r = await bridge.call("saveFile", fmt === "xlsx" ? { name: `${name}.xlsx`, format: "xlsx", content: csv, sheets: [{ name: name.slice(0, 30) || "Sheet1", rows }], rows } : { name: `${name}.csv`, format: "csv", content: csv }); } catch (e) { r = { ok: false, message: String(e) }; }
+    if (r && r.ok) toast(`Saved ${r.name || name}`); else if (r && !r.cancelled) toast(`Couldn't save: ${(r && r.message) || "unknown error"}`);
   }
   // ───────────────────────── charts (Chart.js) + workflows (React Flow)
   const vizSpecs = new Map();   // key -> { lang, spec }
@@ -1024,6 +1390,7 @@ Write in the language the person uses.` }],
     const spec = parseAgentJSON(raw) || (() => { try { return JSON.parse(raw); } catch { return null; } })();
     if (!spec || (isChart ? !Array.isArray(spec.datasets) : !Array.isArray(spec.nodes))) return codeBlock(raw, lang);
     const key = `${m.id}:${lang}:${idx}`;
+    if (!isChart) spec.nodes.forEach(n => { const sc = parseInt(n.score, 10); if (!isNaN(sc)) { n.score = Math.max(0, Math.min(100, sc)); if (!String(n.detail || "").includes("automatable")) n.detail = `${n.detail ? n.detail + " · " : ""}${n.score}% automatable`; } });
     vizSpecs.set(key, { lang, spec });
     return `<div class="viz-slot" data-key="${esc(key)}"></div>`;
   }
@@ -1057,7 +1424,17 @@ Write in the language the person uses.` }],
         ${isChart ? "" : `<button class="btn primary viz-cta" data-action="viz-agent" data-key="${esc(key)}">Build as agent</button>`}</div></div>
       <div class="viz-body" style="height:${h}px">${isChart ? "<canvas></canvas>" : '<div class="viz-flow"></div>'}${!isChart && el._viewport ? '<span class="viz-hint">Drag or swipe sideways to follow the flow →</span>' : ""}</div>
       ${isChart ? "" : `<div class="viz-legend">${["trigger", "agent", "human", "decision", "tool"].filter(k => spec.nodes.some(x => String(x.kind).toLowerCase() === k || (k === "tool" && String(x.kind).toLowerCase() === "integration"))).map(k => `<span class="lg-${k}"><i></i>${{ trigger: "Trigger", agent: "AI agent", human: "Human approval", decision: "Decision", tool: "Integration" }[k]}</span>`).join("")}</div>`}`;
+    if (!isChart && spec.nodes.some(n => typeof n.score === "number")) el.insertAdjacentHTML("beforeend", autoListHTML(spec, key));
     return el;
+  }
+  // Under a scored process map: the steps an agent could take over, best first, each one click from an agent.
+  function autoListHTML(spec, key) {
+    const steps = spec.nodes.filter(n => typeof n.score === "number" && !/trigger|end/i.test(n.kind || "")).sort((a, b) => b.score - a.score);
+    const tone = s => s >= 70 ? "hi" : s >= 40 ? "mid" : "lo";
+    const total = steps.reduce((n, x) => n + (+x.minutes || 0), 0);
+    return `<div class="viz-auto"><div class="va-h"><b>${icon("sparkles")}Where an agent could help</b><small>${steps.filter(x => x.score >= 70).length} of ${steps.length} steps are strong candidates${total ? ` · ${Math.round(total)} min per run today` : ""}</small></div>
+      ${steps.map(n => `<div class="va-row ${tone(n.score)}"><span class="va-score"><i style="--p:${n.score}"></i><b>${n.score}</b></span><div><span>${esc(n.label)}</span><small>${esc([n.tool, n.minutes ? `${n.minutes} min` : "", n.why || ""].filter(Boolean).join(" · "))}</small></div>
+        ${n.score >= 40 ? `<button class="btn sm ${n.score >= 70 ? "primary" : ""}" data-action="viz-step-agent" data-key="${esc(key)}" data-node="${esc(n.id)}">${icon("agents")}Automate</button>` : `<span class="va-keep">Keep with a person</span>`}</div>`).join("")}</div>`;
   }
   function startViz(el, interactive) {
     const { lang, spec } = vizSpecs.get(el.dataset.key);
@@ -1068,6 +1445,7 @@ Write in the language the person uses.` }],
     } catch (err) { body.innerHTML = `<div class="err-card soft">Couldn't draw this: ${esc(err.message)}</div>`; return null; }
   }
   function mountViz(root = document) {
+    wgBind(root);
     $$(".viz-slot", root).forEach(slot => {
       const key = slot.dataset.key;
       if (!vizSpecs.has(key)) return;
@@ -1094,9 +1472,10 @@ Write in the language the person uses.` }],
       if (!closed || m.streaming) return `<div class="agent-inline building"><span class="em"><span class="spinner"></span></span><div><b>Building your agent…</b><p>Writing instructions, starters and capabilities.</p></div></div>`;
       return `<div class="err-card soft">I couldn't read that agent definition. Ask me to “try building it again”.</div>`;
     }
-    return `<div class="agent-inline"><span class="em">${esc(a.icon)}</span>
-      <div><b>${esc(a.name)}</b><p>${esc(a.description)}</p><span class="ok">${icon("check")} ${m.agentUpdated && m.agentUpdated[idx] ? "Updated in" : "Added to"} My agents</span></div>
-      <div class="acts"><button class="btn sm" data-action="open-agent" data-id="${a.id}">Open</button><button class="btn sm primary" data-action="run-agent" data-id="${a.id}">${icon("play")}Run</button></div></div>`;
+    return `<div class="agent-inline"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span>
+      <div><b>${esc(a.name)}</b><p>${esc(a.description)}</p><span class="ok">${icon("check")} ${m.agentUpdated && m.agentUpdated[idx] ? "Updated in" : "Added to"} My agents</span>
+        ${S.agents.some(x => x.id === a.id) ? `<div class="ai-life">${agentLifeSteps(a)}</div>` : ""}</div>
+      <div class="acts"><button class="btn sm ghost" data-action="open-agent" data-id="${a.id}">Open</button>${S.agents.some(x => x.id === a.id) ? lifecycleButtons(a, "sm") : `<button class="btn sm primary" data-action="run-agent" data-id="${a.id}">${icon("play")}Run</button>`}</div></div>`;
   }
   function errorCard(m) {
     if (m.errorCode === "barry_not_connected") return `<div class="err-card soft"><div><b style="color:var(--ink-900)">Barry Ember isn't connected yet</b></div>
@@ -1120,9 +1499,9 @@ Write in the language the person uses.` }],
     const by = isBuiltinBank(a) ? `By Barry <span class="verified">${icon("check")}</span>`
       : a.inBank && ui.agentsTab === "bank" ? "Shared by you" : a.source === "chat" ? "Built in chat" : a.source === "ai" ? "Built with AI" : "By you";
     return `<div class="card" data-action="open-agent" data-id="${a.id}" role="button" tabindex="0">
-      <div class="top"><span class="em">${esc(a.icon)}</span><h3>${esc(a.name || "Untitled agent")}</h3></div>
+      <div class="top"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><h3>${esc(a.name || "Untitled agent")}</h3></div>
       <p>${esc(a.description || "No description yet.")}</p>
-      <div class="foot">${by}<span class="badge">${esc(a.category || "General")}</span>${a.inBank && ui.agentsTab === "mine" ? `<span class="badge indigo">In company bank</span>` : ""}<span class="grow"></span>
+      <div class="foot">${by}${S.agents.some(x => x.id === a.id) ? stageChip(a) : ""}<span class="badge">${esc(a.category || "General")}</span>${a.inBank && ui.agentsTab === "mine" ? `<span class="badge indigo">In company bank</span>` : ""}<span class="grow"></span>
         <button class="btn sm run" data-action="run-agent" data-id="${a.id}">${icon("play")}Run</button></div></div>`;
   }
   function agentResults() {
@@ -1149,6 +1528,7 @@ Write in the language the person uses.` }],
         <div class="page-actions"><div class="tabs">
           <button class="${ui.agentsTab === "mine" ? "on" : ""}" data-action="agents-tab" data-tab="mine">${icon("agents")}My agents <small>${S.agents.length}</small></button>
           <button class="${ui.agentsTab === "bank" ? "on" : ""}" data-action="agents-tab" data-tab="bank">${icon("building")}Company bank <small>${bankAgents().length}</small></button></div></div>
+        ${ui.agentsTab === "mine" ? sharedListHTML("agent") : ""}
         <div class="two-col">
           <div class="filter-col">
             <label class="search-box">${icon("search")}<input data-input="agent-query" placeholder="Search agents" value="${esc(ui.agentQuery)}"></label>
@@ -1164,6 +1544,853 @@ Write in the language the person uses.` }],
     return (includeDefault ? `<option value="" ${!selected ? "selected" : ""}>Default (${esc(modelName(S.settings.defaultModel))})</option>` : "")
       + ["anthropic", "openai", "barry"].map(p => `<optgroup label="${PROV[p].name}">${(ui.models[p] || []).map(m => opt(p, m)).join("")}</optgroup>`).join("");
   }
+  // ───────────────────────── Barry Meetings
+  // A big orb starts transcribing. The Mac records the microphone, plus the computer's audio for online
+  // calls (Meetings.swift), and streams it to ElevenLabs Scribe for a live transcript. When it stops,
+  // ElevenLabs transcribes the whole recording again with speakers, Barry compares each speaker's voice
+  // with saved voice profiles, and the chat model writes the report: overview, decisions, action items and
+  // who said what. Speakers are named once (tap to hear them); Barry suggests the name next time.
+  // Meetings can be attached to any chat and turned into automation.
+  // Billing: with Barry's shared ElevenLabs key, time comes out of the company's Meetings hours (then
+  // per hour from credits; prices in experimental/price-list.js). With your own ElevenLabs key, ElevenLabs
+  // bills you directly.
+  const hasService = k => { const s = ui.monitor && Array.isArray(ui.monitor.services) ? ui.monitor.services : null; return !s || s.includes(k); };
+  const SPK_TONES = ["#5B5BD6", "#E8745C", "#4E8A6C", "#C08A2E", "#8A5CC0", "#2F7A9A", "#B4352A", "#6B7A5E"];
+  const MEET_STEPS = [["speakers", "Separating speakers"], ["voices", "Recognising voices"], ["report", "Writing the report"]];
+  ui.rec = null;
+  const meetingById = id => String(id || "").startsWith("sh-") ? sharedMeeting(String(id).slice(3)) : (S.meetings || []).find(m => m.id === id);
+  const fmtDur = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${String(x).padStart(2, "0")}s` : `${x}s`; };
+  const clock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(x).padStart(2, "0")}`; };
+  const spOrder = mt => Object.keys(mt.speakers || {});
+  const spLabel = (mt, sp) => `S${spOrder(mt).indexOf(sp) + 1}`;
+  const spName = (mt, sp) => { const s = (mt.speakers || {})[sp] || {}; return s.name || `Speaker ${spOrder(mt).indexOf(sp) + 1}`; };
+  const spTone = (mt, sp) => SPK_TONES[spOrder(mt).indexOf(sp) % SPK_TONES.length];
+  // The report refers to people as S1, S2…; show their current names (renaming a speaker updates the report).
+  const withNames = (mt, text) => esc(String(text || "")).replace(/\bS(\d{1,2})\b/g, (all, n) => { const sp = spOrder(mt)[+n - 1]; return sp ? `<b class="mt-who" style="--c:${spTone(mt, sp)}">${esc(spName(mt, sp))}</b>` : all; });
+  const plainNames = (mt, text) => String(text || "").replace(/\bS(\d{1,2})\b/g, (all, n) => { const sp = spOrder(mt)[+n - 1]; return sp ? spName(mt, sp) : all; });
+  function meetUsageAdd(sec) { const mo = new Date().toISOString().slice(0, 7); if (!S.meetUsage || S.meetUsage.month !== mo) S.meetUsage = { month: mo, seconds: 0 }; S.meetUsage.seconds += sec; }
+
+  // ── Views
+  // Meetings: left, the Start recording pill (Barry's orb inside, like Talk to Barry), a calendar and the
+  // recordings by day; right, the selected meeting's report, or the live transcript while recording.
+  ui.mtCal = { month: null, open: false, day: null };
+  const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
+  function meetRecPillHTML() {
+    const r = ui.rec;
+    if (r) return `<div class="mt-recbar ${r.paused ? "paused" : ""}"><button class="mt-recbar-main" data-action="meet-live" title="Show the live transcript"><span class="mt-lvl" id="mt-lvl">${[0, 1, 2, 3, 4].map(() => "<i></i>").join("")}</span><span class="mt-recbar-t" id="mt-rec-clock">${clock(r.seconds)}</span></button>
+        <button class="mt-recbar-b" data-action="meet-pause" title="${r.paused ? "Resume" : "Pause"}">${r.paused ? icon("play") : '<span class="mt-pause-ic"><i></i><i></i></span>'}</button>
+        <button class="mt-recbar-b stop" data-action="meet-stop" title="Stop and write the report"><span class="mt-stop-ic"></span></button></div>`;
+    return `<button class="mt-recpill" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" aria-hidden="true"></span><span>Start recording</span></button>
+      <div class="mt-srcseg" role="radiogroup" aria-label="What to record">${[["call", "Online call"], ["mic", "In the room"]].map(([k, l]) => `<button class="${(S.meetSource || "call") === k ? "on" : ""}" role="radio" aria-checked="${(S.meetSource || "call") === k}" data-action="meet-source" data-k="${k}">${l}</button>`).join("")}</div>`;
+  }
+  // The calendar is a horizontal strip of weeks (or months when expanded) that you swipe, drag or step
+  // through; it snaps to a week. Scrolling the recordings moves it to the week in view, and a date
+  // glides the recordings to that day.
+  const sunday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; };
+  function meetCalPanels(list) {
+    const c = ui.mtCal, today = new Date(), earliest = list.length ? new Date(list[list.length - 1].startedAt) : today;
+    const panels = [];
+    if (c.open) {
+      const m0 = new Date(earliest.getFullYear(), earliest.getMonth() - 2, 1), m1 = new Date(today.getFullYear(), today.getMonth() + 3, 1);
+      for (let m = new Date(m0); m < m1; m.setMonth(m.getMonth() + 1)) {
+        const first = new Date(m), start = sunday(first), days = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+        panels.push({ label: first.toLocaleDateString(undefined, { month: "long", year: "numeric" }), month: first.getMonth(), days: days.slice(35).every(d => d.getMonth() !== first.getMonth()) ? days.slice(0, 35) : days });
+      }
+    } else {
+      const w0 = sunday(earliest); w0.setDate(w0.getDate() - 7 * 8);
+      const w1 = sunday(today); w1.setDate(w1.getDate() + 7 * 8);
+      for (let w = new Date(w0); w <= w1; w.setDate(w.getDate() + 7)) {
+        const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(w); d.setDate(w.getDate() + i); return d; });
+        panels.push({ label: days[3].toLocaleDateString(undefined, { month: "long", year: "numeric" }), month: null, days });
+      }
+    }
+    return panels;
+  }
+  function meetCalHTML(list) {
+    const c = ui.mtCal, today = dayKey(new Date()), has = new Set(list.map(m => dayKey(m.startedAt))), panels = meetCalPanels(list);
+    const cell = (d, p) => { const k = dayKey(d); return `<button class="mt-day ${c.day && dayKey(c.day) === k ? "on" : ""} ${c.focus === k ? "inview" : ""} ${k === today ? "today" : ""} ${p.month != null && d.getMonth() !== p.month ? "out" : ""} ${has.has(k) ? "has" : ""}" data-action="mt-day" data-key="${k}" data-d="${d.toISOString()}">${d.getDate()}</button>`; };
+    return `<div class="mt-cal ${c.open ? "open" : ""}" id="mt-cal"><div class="mt-cal-h"><b id="mt-cal-label">${esc(panels[0] ? panels[0].label : "")}</b><span class="grow"></span><button class="icon-btn sm" data-action="mt-cal-nav" data-d="-1" title="Previous">${icon("chevronLeft")}</button><button class="icon-btn sm" data-action="mt-cal-nav" data-d="1" title="Next">${icon("chevronRight")}</button></div>
+      <div class="mt-cal-dow">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => `<span>${d}</span>`).join("")}</div>
+      <div class="mt-cal-track" id="mt-cal-track">${panels.map(p => `<div class="mt-cal-p" data-label="${esc(p.label)}">${p.days.map(d => cell(d, p)).join("")}</div>`).join("")}</div>
+      <button class="mt-cal-more" data-action="mt-cal-open" title="${c.open ? "Show one week" : "Show the month"}">${icon(c.open ? "arrowUp" : "chevronDown")}</button></div>`;
+  }
+  function meetListHTML(list) {
+    const c = ui.mtCal, today = dayKey(new Date()), yest = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); })();
+    const rows = list.filter(m => !m.pinned), pinned = list.filter(m => m.pinned).sort((a, b) => (b.pinned || "").localeCompare(a.pinned || ""));
+    const groups = []; rows.forEach(m => { const k = dayKey(m.startedAt); let g = groups.find(x => x.k === k); if (!g) { g = { k, d: new Date(m.startedAt), items: [] }; groups.push(g); } g.items.push(m); });
+    const label = g => g.k === today ? "Today" : g.k === yest ? "Yesterday" : g.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const t = d => new Date(d).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const item = m => { const end = new Date(new Date(m.startedAt).getTime() + (m.durationSec || 0) * 1000); const on = (ui.meetingId === m.id && !(ui.rec && ui.mtLive)); return `<button class="mt-item ${on ? "on" : ""}" data-action="meet-open" data-id="${m.id}"><b>${m.pinned ? icon("pin") : ""}<span class="mt-tt">${esc(m.title || "Meeting")}</span></b>${m.status === "recording" ? "" : `<span class="mt-more" data-action="meet-menu" data-id="${m.id}" title="More">${icon("more")}</span>`}<small>${m.status === "recording" ? '<i class="live-dot rec"></i>Recording now' : `${t(m.startedAt)}–${t(end)}`}${m.status === "processing" ? " · writing report…" : m.status === "failed" ? " · didn't finish" : m.status === "ready" && m.report ? ` · ${icon("check")}Report` : ""}</small></button>`; };
+    const shared = ui.inbox.items.filter(i => i.Kind === "meeting");
+    return `${pinned.length ? `<div class="mt-group mt-pinned"><div class="mt-group-h">Pinned</div>${pinned.map(item).join("")}</div>` : ""}${groups.map(g => `<div class="mt-group" data-day="${g.k}" data-t="${new Date(g.d).setHours(0, 0, 0, 0)}"><div class="mt-group-h">${esc(label(g))}</div>${g.items.map(item).join("")}</div>`).join("") || (pinned.length ? "" : `<p class="mt-none">Your recordings will appear here.</p>`)}
+      ${shared.length ? `<div class="mt-group"><div class="mt-group-h">Shared with you</div>${shared.map(i => `<button class="mt-item ${ui.meetingId === "sh-" + i.ShareId ? "on" : ""}" data-action="shared-open" data-sid="${esc(i.ShareId)}"><b>${esc(i.Title)}</b><small>From ${esc((i.From || {}).Name || "a colleague")}</small></button>`).join("")}</div>` : ""}`;
+  }
+  function meetEmptyHTML() {
+    const src = (((ui.keys || {}).sources) || {}).elevenlabs;
+    return `<div class="mt-empty"><div class="orb mt-orb" data-orb="listening" aria-hidden="true"></div><h2>Record any meeting or call</h2>
+      <p>Barry writes the transcript as people talk, then the report: decisions, action items and who said what.</p>
+      <button class="mt-recpill big" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" aria-hidden="true"></span><span>Start recording</span></button>
+      <p class="mt-consent">${icon("info")}Let everyone know the meeting is being transcribed.</p>
+      ${src ? "" : `<div class="mt-key">${icon("key")}<span>Add an ElevenLabs API key to transcribe meetings.</span><button class="btn sm" data-action="open-settings-tab" data-tab="models">Add key</button></div>`}</div>`;
+  }
+  function meetLivePaneHTML() {
+    const r = ui.rec;
+    return `<div class="mt-pane-h"><span class="mt-pane-live"><i class="live-dot rec"></i>${r.paused ? "Paused" : "Recording"} · ${r.system ? "microphone and computer audio" : "microphone"}</span><span class="grow"></span><button class="btn primary" data-action="meet-stop">${icon("check")}Stop and write the report</button></div>
+      <div class="mt-detail mt-livepane"><div class="mt-live-top"><div class="orb mt-orb sm" id="mt-orb" data-orb="listening" aria-hidden="true"></div><div><div class="mt-clock" id="mt-clock">${clock(r.seconds)}</div><div class="mt-state">${r.status === "starting" ? "Starting…" : "Live transcript"}</div></div></div>
+        ${r.note ? `<p class="mt-note">${icon("info")}${esc(r.note)}</p>` : ""}
+        <div class="mt-live" id="mt-live">${meetLiveHTML()}</div></div>`;
+  }
+  function mtTrackPanel(track) { const w = track.clientWidth || 1; return Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / w))); }
+  function mtLabelSync(track) { const p = track.children[mtTrackPanel(track)], l = $("#mt-cal-label"); if (p && l && l.textContent !== p.dataset.label) l.textContent = p.dataset.label; }
+  // Bring the week (or month) holding this day into view.
+  function mtRevealDay(key, smooth) {
+    const track = $("#mt-cal-track"); if (!track) return;
+    const cell = track.querySelector(`.mt-day[data-key="${key}"]:not(.out)`) || track.querySelector(`.mt-day[data-key="${key}"]`); if (!cell) return;
+    const i = [...track.children].indexOf(cell.parentElement), left = i * track.clientWidth;
+    if (Math.abs(track.scrollLeft - left) > 2) track.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
+    if (!smooth) mtLabelSync(track);
+  }
+  function mtMarkInView(key) { $$("#mt-cal-track .mt-day.inview").forEach(b => b.classList.remove("inview")); $$(`#mt-cal-track .mt-day[data-key="${key}"]`).forEach(b => b.classList.add("inview")); }
+  // Wire the calendar strip (each time it's drawn) and the recordings list (once per list element).
+  function mtCalBind() {
+    const track = $("#mt-cal-track"), list = $("#mt-days");
+    if (track && !track._b) {
+      track._b = 1;
+      requestAnimationFrame(() => { mtRevealDay(ui.mtCal.focus || (ui.mtCal.day && dayKey(ui.mtCal.day)) || dayKey(new Date()), false); });
+      let raf = 0; track.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => mtLabelSync(track)); }, { passive: true });
+      // Mouse drag (trackpads swipe natively): follow the pointer, then settle on the nearest week.
+      let drag = null;
+      track.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" || e.button !== 0) return; drag = { x: e.clientX, left: track.scrollLeft, moved: false, id: e.pointerId }; });
+      track.addEventListener("pointermove", e => {
+        if (!drag) return; const dx = e.clientX - drag.x;
+        if (!drag.moved && Math.abs(dx) > 4) { drag.moved = true; track.classList.add("dragging"); try { track.setPointerCapture(drag.id); } catch {} }
+        if (drag.moved) track.scrollLeft = drag.left - dx;
+      });
+      const end = () => {
+        if (!drag) return; const d = drag; drag = null; if (!d.moved) return;
+        track.classList.remove("dragging"); const w = track.clientWidth, moved = track.scrollLeft - d.left;
+        const to = Math.abs(moved) > w * 0.15 ? Math.round(d.left / w) + Math.sign(moved) : Math.round(d.left / w);
+        track.scrollTo({ left: Math.max(0, Math.min(track.children.length - 1, to)) * w, behavior: "smooth" });
+        track._noClick = Date.now();
+      };
+      track.addEventListener("pointerup", end); track.addEventListener("pointercancel", end);
+      track.addEventListener("click", e => { if (track._noClick && Date.now() - track._noClick < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
+    // Scrolling the recordings moves the calendar to the day at the top of the list.
+    if (list && !list._b) {
+      list._b = 1;
+      if (ui.mtCal.listTop) requestAnimationFrame(() => { list.scrollTop = ui.mtCal.listTop; });
+      let r2 = 0; list.addEventListener("scroll", () => { cancelAnimationFrame(r2); r2 = requestAnimationFrame(() => {
+        ui.mtCal.listTop = list.scrollTop;
+        if (ui.mtCal.gliding && Date.now() - ui.mtCal.gliding < 700) return;
+        const top = list.getBoundingClientRect().top + 6; let cur = null;
+        for (const g of $$(".mt-group[data-day]", list)) { if (g.getBoundingClientRect().top - top <= 4) cur = g; else break; }
+        cur = cur || $(".mt-group[data-day]", list); if (!cur || cur.dataset.day === ui.mtCal.focus) return;
+        ui.mtCal.focus = cur.dataset.day; mtMarkInView(cur.dataset.day); mtRevealDay(cur.dataset.day, true);
+      }); }, { passive: true });
+    }
+  }
+  // A date glides the recordings to that day (or the nearest earlier day with recordings).
+  function mtGoToDay(d) {
+    const list = $("#mt-days"), key = dayKey(d), t = new Date(d).setHours(0, 0, 0, 0); if (!list) return;
+    const groups = $$(".mt-group[data-day]", list);
+    const g = groups.find(x => x.dataset.day === key) || groups.find(x => +x.dataset.t <= t) || groups[groups.length - 1];
+    if (!g) return;
+    if (g.dataset.day !== key) toast(`No recordings on ${new Date(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}. Showing the closest earlier day`);
+    ui.mtCal.gliding = Date.now(); ui.mtCal.focus = g.dataset.day; mtMarkInView(g.dataset.day);
+    list.scrollTo({ top: g.offsetTop - list.offsetTop - 4, behavior: "smooth" });
+  }
+  function viewMeetings() {
+    if (!hasService("meetings")) return `<div class="topbar">${expandBtn()}<span class="grow"></span></div><div class="page"><div class="empty"><h3>Barry Meetings isn't on for your company</h3><p>Ask your Barry admin to add Barry Meetings in the dashboard.</p></div></div>`;
+    const list = (S.meetings || []).slice().sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || "")), src = (((ui.keys || {}).sources) || {}).elevenlabs;
+    const usage = S.meetUsage && S.meetUsage.month === new Date().toISOString().slice(0, 7) ? S.meetUsage.seconds : 0;
+    const prepEv = ui.prepEventId && ((ui.cal || {}).events || []).find(e => e.id === ui.prepEventId);
+    if (!ui.meetingId && !ui.rec && !prepEv && !ui.prepDismissed) { const soon = ((ui.cal || {}).events || []).find(e => Date.parse(e.start) - Date.now() < 30 * 60000 && Date.parse(e.end) > Date.now() && (e.attendees || []).some(a => !a.me)); if (soon) ui.prepEventId = soon.id; }
+    const prepNow = ui.prepEventId && ((ui.cal || {}).events || []).find(e => e.id === ui.prepEventId);
+    const right = ui.rec && (ui.mtLive || !ui.meetingId) ? meetLivePaneHTML() : ui.meetingId ? viewMeeting() : prepNow ? viewPrep(prepNow) : meetEmptyHTML();
+    return `<div class="topbar">${expandBtn()}<b class="mt-topt">Meetings</b><span class="grow"></span><span class="mt-usage">${icon("clock")}This month: ${fmtDur(usage)} · ${src === "yours" ? "your ElevenLabs key" : "your company's Meetings hours"}</span></div>
+      <div class="mt-shell"><aside class="mt-side"><div class="mt-rec-slot">${meetRecPillHTML()}</div>${meetCalHTML(list)}<div class="mt-days" id="mt-days">${hasService("meetings") ? meetUpcomingHTML() : ""}${meetListHTML(list)}</div>
+        ${(S.voices || []).length ? `<details class="mt-voices"><summary>Voices Barry knows · ${S.voices.length}</summary><div class="mt-vlist">${S.voices.map(v => `<span class="mt-v"><i>${esc(v.name.charAt(0).toUpperCase())}</i>${esc(v.name)}<button class="icon-btn sm" data-action="voice-forget" data-id="${v.id}" title="Forget this voice">${icon("x")}</button></span>`).join("")}</div></details>` : ""}</aside>
+        <section class="mt-main" id="mt-main">${right}</section></div>`;
+  }
+  function meetLiveHTML() {
+    const r = ui.rec; if (!r) return "";
+    if (r.liveOff && !r.lines.length) return `<p class="mt-live-off">${esc(r.liveOff)} The recording continues, and the full transcript is written when you stop.</p>`;
+    return `${r.lines.slice(-40).map(l => `<p><time>${clock(l.t)}</time>${esc(l.text)}</p>`).join("")}${r.partial ? `<p class="partial"><time>${clock(r.seconds)}</time>${esc(r.partial)}</p>` : r.lines.length ? "" : `<p class="mt-live-off">Listening…</p>`}`;
+  }
+  function meetRefreshLive() {
+    const box = $("#mt-live"); if (box) { const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.innerHTML = meetLiveHTML(); if (near) box.scrollTop = box.scrollHeight; }
+  }
+  function viewMeeting() {
+    const mt = meetingById(ui.meetingId);
+    if (!mt) return meetEmptyHTML();
+    const rp = mt.report, sps = spOrder(mt), total = Object.values(mt.speakers || {}).reduce((n, s) => n + (s.seconds || 0), 0) || 1;
+    const done = mt.done || {};
+    const usable = mt.status === "ready" || (mt.segments || []).length || (mt.live || []).length;
+    const top = `<div class="mt-pane-h"><span class="grow"></span>
+      ${usable && !mt.empty ? `<button class="btn" data-action="meet-ask" data-id="${mt.id}">${icon("chat")}Ask Barry</button><button class="btn" data-action="meet-automate" data-id="${mt.id}">${icon("sparkles")}Automate</button>` : ""}
+      ${mt.shared ? "" : `<button class="btn" data-action="share-open" data-kind="meeting" data-id="${mt.id}">${icon("share")}Share</button><button class="icon-btn" data-action="meet-menu" data-id="${mt.id}" title="More">${icon("more")}</button>`}
+      ${usable && !mt.empty ? `<button class="icon-btn" data-action="meet-export" data-id="${mt.id}" title="Download as Word">${icon("download")}</button>` : ""}</div>`;
+    const steps = mt.status === "processing" ? `<ol class="tr-steps mt-steps">${MEET_STEPS.map(([k, l], i) => { const at = MEET_STEPS.findIndex(s => s[0] === mt.step); return `<li class="${i < at ? "done" : i === at ? "on" : ""}"><span>${i < at ? icon("check") : i + 1}</span>${l}</li>`; }).join("")}</ol>` : "";
+    const meta = `<div class="mt-meta"><div><span>Date</span><b>${esc(new Date(mt.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></div><div><span>Length</span><b>${fmtDur(mt.durationSec)}</b></div><div><span>Recorded</span><b>${mt.source === "call" ? "Call audio and microphone" : "Microphone"}</b></div>${mt.lang ? `<div><span>Language</span><b>${esc(langName(mt.lang))}${mt.reportLang && langCode(mt.reportLang) !== langCode(mt.lang) ? ` · report in ${esc(langName(mt.reportLang))}` : ""}</b></div>` : ""}</div>
+      ${sps.length ? `<div class="mt-spk"><span class="mt-spk-l">Speakers</span>${sps.map(sp => { const s = mt.speakers[sp]; return `<button class="mt-chip ${s.name ? "" : "unnamed"}" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sp)}" style="--c:${spTone(mt, sp)}"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i>${esc(spName(mt, sp))}${s.suggest && !s.name ? `<small>${esc(s.suggest.name)}?</small>` : ""}<em>${Math.round(100 * (s.seconds || 0) / total)}%</em></button>`; }).join("")}
+        ${sps.some(sp => !mt.speakers[sp].name) ? `<button class="mt-chip add" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sps.find(sp => !mt.speakers[sp].name))}">${icon("users")}Name speakers</button>` : ""}</div>` : ""}`;
+    let body = "";
+    if (mt.status === "failed") body = `<div class="err-card"><b>The report didn't finish</b><div>${esc(mt.error || "Something went wrong.")}</div><div class="row"><button class="btn sm primary" data-action="meet-retry" data-id="${mt.id}">${icon("refresh")}Try again</button></div></div>`;
+    if (mt.warn) body += `<p class="mt-note">${icon("info")}${esc(mt.warn)}</p>`;
+    if (mt.empty && mt.status !== "failed") body += `<div class="mt-emptyrec">${icon("mic")}<b>Nothing was said in this recording</b><span>Barry didn't hear any speech, so there's no report. Check the microphone in System Settings › Sound, or delete it.</span><button class="btn sm" data-action="meet-delete" data-id="${mt.id}">${icon("trash")}Delete recording</button></div>`;
+    if (rp) body += `
+      <section class="mt-sec"><h3>Overview</h3><p class="mt-over">${withNames(mt, rp.overview)}</p></section>
+      <section class="mt-sec mt-tags"><h3>Tags <small>Barry uses these as context when you ask about your work</small></h3><div class="mt-taglist">
+        ${meetProcs(mt).map(n => `<span class="mt-tag proc" title="Mapped to this process">${icon("process")}<button class="lnk" data-action="proc-ctx" data-name="${esc(n)}">${esc(n)}</button>${mt.shared ? "" : `<button class="x" data-action="proc-unmap-meeting" data-id="${mt.id}" data-name="${esc(n)}" title="Unmap">${icon("x")}</button>`}</span>`).join("")}
+        ${meetTags(mt).map((t, i) => `<span class="mt-tag">${icon("tag")}${esc(t)}${mt.shared ? "" : `<button class="x" data-action="meet-tag-rm" data-id="${mt.id}" data-i="${i}" title="Remove tag">${icon("x")}</button>`}</span>`).join("")}
+        ${mt.shared ? "" : `<button class="mt-tag add" data-action="meet-tag-add" data-id="${mt.id}">${icon("plus")}Add tag</button><button class="mt-tag add" data-action="proc-pick" data-kind="meeting" data-id="${mt.id}">${icon("process")}Map to a process</button>`}</div></section>
+      ${(rp.decisions || []).length ? `<section class="mt-sec"><h3>Decisions</h3><ul class="mt-dec">${rp.decisions.map(d => `<li>${icon("check")}<span>${withNames(mt, d)}</span></li>`).join("")}</ul></section>` : ""}
+      ${(rp.tasks || []).length ? `<section class="mt-sec"><h3>Action items <small>${rp.tasks.filter((_, i) => done[i]).length} of ${rp.tasks.length} done</small>${mt.shared ? "" : `<span class="grow"></span><button class="lnk-btn" data-action="meet-followup" data-id="${mt.id}">${icon("mail")}Follow-up email</button>${trackerConn() ? `<button class="lnk-btn" data-action="meet-tracker" data-id="${mt.id}">${icon("share")}Create in ${esc(trackerConn().name)}</button>` : ""}`}</h3><ul class="wd-list mt-tasks">${rp.tasks.map((t, i) => `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${mt.id}" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button><div><span class="wd-t">${withNames(mt, t.text)}</span>${t.owner || t.due ? `<small>${[t.owner && plainNames(mt, t.owner), t.due && `Due ${t.due}`].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${t.priority ? `<span class="wd-pr ${/high/i.test(t.priority) ? "high" : /low/i.test(t.priority) ? "low" : "med"}">${esc(t.priority)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}
+      ${(rp.bySpeaker || []).length ? `<section class="mt-sec"><h3>Who said what</h3><div class="mt-who-grid">${rp.bySpeaker.map(b => { const n = parseInt(String(b.speaker).replace(/\D/g, ""), 10), sp = sps[n - 1]; if (!sp) return ""; return `<div class="mt-person" style="--c:${spTone(mt, sp)}"><div class="mt-person-h"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i><b>${esc(spName(mt, sp))}</b><em>${Math.round(100 * ((mt.speakers[sp] || {}).seconds || 0) / total)}% of the talking</em></div>${b.summary ? `<p>${withNames(mt, b.summary)}</p>` : ""}${(b.points || []).length ? `<ul>${b.points.map(p => `<li>${withNames(mt, p)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</div></section>` : ""}`;
+    else if (mt.status === "processing") body += `<div class="tr-live"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${esc((MEET_STEPS.find(s => s[0] === mt.step) || ["", "Working"])[1])}…</b><p>The transcript and report appear here in a moment. You can leave this page.</p></div>`;
+    const segs = (mt.segments || []).length ? mt.segments : (mt.live || []).map(l => ({ sp: null, start: l.t, end: l.t + 5, text: l.text }));
+    if (segs.length) body += `<section class="mt-sec"><details class="mt-trans" ${rp ? "" : "open"}><summary><h3>Transcript</h3><small>${segs.length} parts${mt.segments ? "" : " · live transcript"}</small></summary>
+      <div class="mt-lines">${segs.map(s => `<div class="mt-line" ${s.sp ? `style="--c:${spTone(mt, s.sp)}"` : ""}><button class="mt-ts" data-action="meet-play" data-id="${mt.id}" data-s="${s.start}" data-e="${Math.max(s.end, s.start + 4)}" title="Play">${icon("play")}${clock(s.start)}</button><div>${s.sp ? `<b>${esc(spName(mt, s.sp))}</b>` : ""}<p>${esc(s.text)}</p></div></div>`).join("")}</div></details></section>`;
+    const banner = mt.shared ? `<p class="mt-shared">${icon("share")}Shared with you by <b>${esc(mt.shared.from)}</b>${mt.shared.message ? `: “${esc(mt.shared.message)}”` : ""}. Ask Barry about it any time.</p>`
+      : (mt.sharedWith || []).length ? `<p class="mt-shared mine">${icon("users")}Shared with ${mt.sharedWith.map(w => esc(w.name)).join(", ")}${mt.sharedWith.some(w => w.status === "queued") ? " · some are queued until your company's Barry server supports sharing" : ""}</p>` : "";
+    return top + `<div class="mt-detail"><h1 class="mt-title">${esc(mt.title || "Meeting")}</h1>${banner}${meta}${steps}${body}</div>`;
+  }
+
+  // ── Recording
+  const LANGS = [["en", "English"], ["bg", "Bulgarian"], ["de", "German"], ["fr", "French"], ["es", "Spanish"], ["it", "Italian"], ["nl", "Dutch"], ["pt", "Portuguese"], ["pl", "Polish"], ["ro", "Romanian"], ["el", "Greek"], ["tr", "Turkish"], ["uk", "Ukrainian"], ["ru", "Russian"], ["sv", "Swedish"], ["da", "Danish"], ["fi", "Finnish"], ["no", "Norwegian"], ["cs", "Czech"], ["hu", "Hungarian"], ["sr", "Serbian"], ["hr", "Croatian"], ["ar", "Arabic"], ["hi", "Hindi"], ["ja", "Japanese"], ["zh", "Chinese"]];
+  const LANG3 = { eng: "en", bul: "bg", deu: "de", ger: "de", fra: "fr", fre: "fr", spa: "es", ita: "it", nld: "nl", dut: "nl", por: "pt", pol: "pl", ron: "ro", rum: "ro", ell: "el", gre: "el", tur: "tr", ukr: "uk", rus: "ru", swe: "sv", dan: "da", fin: "fi", nor: "no", nob: "no", ces: "cs", cze: "cs", hun: "hu", srp: "sr", hrv: "hr", ara: "ar", hin: "hi", jpn: "ja", zho: "zh", chi: "zh", cmn: "zh" };
+  const langCode = c => { c = String(c || "").toLowerCase(); return LANG3[c] || c.slice(0, 2); };
+  const langName = c => (LANGS.find(x => x[0] === langCode(c)) || [, c ? String(c).toUpperCase() : ""])[1];
+  const langOptions = (cur, first) => first.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("") + LANGS.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("");
+  async function loadCalendar(force) {
+    const c = ui.cal || (ui.cal = { status: "", events: [], at: 0 });
+    if (!force && Date.now() - c.at < 60000) return;
+    c.at = Date.now();
+    let r; try { r = await bridge.call("calendarUpcoming", {}); } catch { r = null; }
+    if (!r) return;
+    const before = JSON.stringify([c.status, c.events]);
+    c.status = r.status || ""; c.events = r.events || [];
+    if (JSON.stringify([c.status, c.events]) !== before && (ui.view === "meetings" || ui.view === "meeting")) { const l = $("#mt-upcoming"); if (l) l.outerHTML = meetUpcomingHTML(); }
+  }
+  function meetUpcomingHTML() {
+    const c = ui.cal || {}, t = d => new Date(d).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    if (c.status === "granted") {
+      const now = Date.now(), list = (c.events || []).filter(e => Date.parse(e.end) > now).slice(0, 4);
+      if (!list.length) return `<div class="mt-group" id="mt-upcoming"><div class="mt-group-h">Upcoming</div><p class="mt-none sm">No more meetings in the next two days.</p></div>`;
+      const day = d => { const x = new Date(d), today = new Date(); return x.toDateString() === today.toDateString() ? "" : x.toLocaleDateString(undefined, { weekday: "short" }) + " · "; };
+      return `<div class="mt-group" id="mt-upcoming"><div class="mt-group-h">Upcoming</div>${list.map(e => { const live = Date.parse(e.start) <= now; const ppl = (e.attendees || []).filter(a => !a.me);
+        return `<div class="mt-up ${live ? "live" : ""} ${ui.prepEventId === e.id ? "on" : ""}" data-action="prep-open" data-ev="${esc(e.id)}" role="button" tabindex="0" title="Open the prep brief"><span class="mt-up-bar"></span><div class="mt-up-t"><b>${esc(e.title)}</b><small>${live ? '<i class="live-dot"></i>Now · ' : day(e.start)}${t(e.start)}–${t(e.end)}${ppl.length ? ` · ${ppl.length === 1 ? esc(ppl[0].name) : `${ppl.length} people`}` : ""}${e.link ? ` · ${icon("link")}` : ""}</small></div>
+          <button class="mt-up-rec" data-action="meet-start-event" data-ev="${esc(e.id)}" title="Record this meeting"${ui.rec ? " disabled" : ""}><i></i>Record</button></div>`; }).join("")}</div>`;
+    }
+    if (c.status === "denied" || c.status === "restricted") return `<div class="mt-cal-card" id="mt-upcoming">${icon("calendar")}<div><b>Calendar access is off</b><span>Turn on Barry in System Settings › Privacy › Calendars to see upcoming meetings.</span></div><button class="btn sm" data-action="cal-settings">Open</button></div>`;
+    if (c.status) return `<div class="mt-cal-card" id="mt-upcoming">${icon("calendar")}<div><b>See your upcoming meetings</b><span>Barry uses your Mac's calendar (Google, Outlook, iCloud) to list meetings, nudge you to record them and name speakers from the invite.</span></div><button class="btn sm primary" data-action="cal-connect">Connect</button></div>`;
+    return `<div id="mt-upcoming"></div>`;
+  }
+  // What Barry knows before a calendar meeting: earlier meetings with these people (or the same series),
+  // what was decided, what's still open, and the processes and tags involved.
+  const normTitle = t => String(t || "").toLowerCase().replace(/\b(weekly|daily|monthly|sync|meeting|call|catch[- ]?up)\b/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  function prepFor(ev) {
+    const ppl = (ev.attendees || []).filter(a => !a.me), emails = new Set(ppl.map(a => (a.email || "").toLowerCase()).filter(Boolean)), names = new Set(ppl.map(a => (a.name || "").toLowerCase()).filter(Boolean));
+    const nt = normTitle(ev.title);
+    const withThem = m => (m.attendees || []).some(a => emails.has((a.email || "").toLowerCase()) || names.has((a.name || "").toLowerCase())) || Object.values(m.speakers || {}).some(x => x.name && names.has(x.name.toLowerCase()));
+    const related = (S.meetings || []).filter(m => m.status === "ready" && !m.empty && m.report && (m.eventId === ev.id || (nt && normTitle(m.title) === nt) || withThem(m)))
+      .sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || "")).slice(0, 6);
+    const people = ppl.map(a => { const ms = related.filter(m => (m.attendees || []).some(x => (x.email && x.email.toLowerCase() === (a.email || "").toLowerCase()) || (x.name || "").toLowerCase() === (a.name || "").toLowerCase()) || Object.values(m.speakers || {}).some(x => x.name && x.name.toLowerCase() === (a.name || "").toLowerCase()));
+      return { name: a.name, email: a.email, n: ms.length, last: ms[0] ? ms[0].startedAt : null, voice: (S.voices || []).some(v => v.name.toLowerCase() === (a.name || "").toLowerCase()) }; });
+    const open = related.flatMap(m => (m.report.tasks || []).map((t, i) => ({ m, t, i })).filter(x => !(x.m.done || {})[x.i]));
+    const procs = [...new Set(related.flatMap(m => meetProcs(m)))], tags = [...new Set(related.flatMap(m => meetTags(m)))].slice(0, 10);
+    return { ev, people, related, last: related[0] || null, open, procs, tags };
+  }
+  function prepDoc(b) {
+    const ev = b.ev; let s = `# Prep: ${ev.title}\n${new Date(ev.start).toLocaleString()}\nAttendees: ${(ev.attendees || []).map(a => a.name).join(", ")}\n`;
+    for (const m of b.related) { const rp = m.report || {}; s += `\n## Earlier: ${m.title} (${new Date(m.startedAt).toLocaleDateString()})\n${plainNames(m, rp.overview || "")}\n${(rp.decisions || []).length ? `Decisions: ${rp.decisions.map(d => plainNames(m, d)).join("; ")}\n` : ""}`; }
+    s += `\n## Still open\n${b.open.map(({ m, t }) => `- ${plainNames(m, t.text)}${t.owner ? ` (${plainNames(m, t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""}`).join("\n") || "Nothing"}\n`;
+    if (b.procs.length) s += `\nProcesses: ${b.procs.join(", ")}\n`;
+    if (b.tags.length) s += `Tags: ${b.tags.join(", ")}\n`;
+    return s;
+  }
+  async function prepPoints(b) {
+    const key = b.ev.id; ui.prepAI = ui.prepAI || {};
+    if (ui.prepAI[key] || !b.related.length) return;
+    ui.prepAI[key] = { loading: true };
+    let out = ""; try { out = await askOnce({ model: judgeModel(), system: "You prepare busy people for meetings. Be specific and brief. Reply with JSON only.",
+      user: `${prepDoc(b).slice(0, 30000)}\n\nWrite what I should cover in this meeting. Return ONLY {"points":["3-5 short talking points, most important first"],"watch":"one thing to watch out for, or empty"}. Use names, never S1/S2.${(S.reportLang && S.reportLang !== "same") ? ` Write in ${langName(S.reportLang)}.` : ""}` }); } catch {}
+    let r = {}; try { r = jsonIn(out) || {}; } catch { r = {}; }
+    ui.prepAI[key] = { points: (r.points || []).map(String).slice(0, 5), watch: String(r.watch || "") };
+    if (ui.prepEventId === key) { const el = $("#prep-ai"); if (el) el.outerHTML = prepAIHTML(b); }
+  }
+  function prepAIHTML(b) {
+    const a = (ui.prepAI || {})[b.ev.id];
+    if (!b.related.length) return `<section class="mt-sec" id="prep-ai"><h3>To cover</h3><p class="prep-first">${icon("sparkles")}This is your first meeting with ${b.people.length ? esc(b.people.map(p => p.name.split(" ")[0]).join(", ")) : "these people"} that Barry has recorded. Record it and next time you'll get a full brief.</p></section>`;
+    if (!a || a.loading) return `<section class="mt-sec" id="prep-ai"><h3>To cover</h3><div class="fu-wait"><span class="spinner"></span>Barry is reading your earlier meetings…</div></section>`;
+    return `<section class="mt-sec" id="prep-ai"><h3>To cover</h3>${a.points.length ? `<ol class="prep-pts">${a.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="prep-first">Nothing specific came up.</p>`}${a.watch ? `<p class="prep-watch">${icon("info")}${esc(a.watch)}</p>` : ""}</section>`;
+  }
+  function viewPrep(ev) {
+    const b = prepFor(ev), t = d => new Date(d).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const mins = Math.round((Date.parse(ev.start) - Date.now()) / 60000);
+    const when = mins > 0 ? (mins < 60 ? `in ${mins} min` : mins < 1440 ? `in ${Math.round(mins / 60)} h` : new Date(ev.start).toLocaleDateString(undefined, { weekday: "long" })) : Date.parse(ev.end) > Date.now() ? "happening now" : "ended";
+    setTimeout(() => prepPoints(b), 30);
+    const top = `<div class="mt-pane-h"><span class="mt-pane-live">${icon("calendar")}Meeting prep</span><span class="grow"></span>
+      ${ev.link ? `<button class="btn" data-action="open-url" data-url="${esc(ev.link)}">${icon("link")}Join</button>` : ""}
+      <button class="btn" data-action="prep-ask" data-ev="${esc(ev.id)}">${icon("chat")}Ask Barry</button>
+      <button class="btn primary" data-action="meet-start-event" data-ev="${esc(ev.id)}" ${ui.rec ? "disabled" : ""}><i class="rec-dot"></i>Record</button></div>`;
+    const people = b.people.length ? `<div class="prep-ppl">${b.people.map(p => `<div class="prep-p"><i>${esc((p.name || "?").charAt(0).toUpperCase())}</i><div><b>${esc(p.name)}</b><small>${p.n ? `${p.n} meeting${p.n > 1 ? "s" : ""} together · last ${esc(new Date(p.last).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}` : "No meetings recorded yet"}${p.voice ? " · voice known" : ""}</small></div></div>`).join("")}</div>` : "";
+    const last = b.last ? `<section class="mt-sec"><h3>Last time <small>${esc(new Date(b.last.startedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</small><span class="grow"></span><button class="lnk-btn" data-action="meet-open" data-id="${b.last.id}">${icon("arrowUp")}Open</button></h3>
+        <div class="prep-last"><b>${esc(b.last.title)}</b><p>${withNames(b.last, (b.last.report || {}).overview || "")}</p>${((b.last.report || {}).decisions || []).length ? `<ul class="mt-dec">${b.last.report.decisions.map(d => `<li>${icon("check")}<span>${withNames(b.last, d)}</span></li>`).join("")}</ul>` : ""}</div></section>` : "";
+    const open = b.open.length ? `<section class="mt-sec"><h3>Still open <small>${b.open.length}</small></h3><ul class="wd-list mt-tasks">${b.open.map(({ m, t, i }) => `<li><button class="wd-check" data-action="meet-task" data-id="${m.id}" data-i="${i}" aria-pressed="false"></button><div><span class="wd-t">${withNames(m, t.text)}</span><small>${[t.owner && plainNames(m, t.owner), t.due && `Due ${t.due}`, m.title].filter(Boolean).map(esc).join(" · ")}</small></div></li>`).join("")}</ul></section>` : "";
+    const more = b.related.length > 1 ? `<section class="mt-sec"><h3>Earlier meetings</h3><div class="prep-more">${b.related.slice(1).map(m => `<button class="mt-item" data-action="meet-open" data-id="${m.id}"><b><span class="mt-tt">${esc(m.title)}</span></b><small>${esc(new Date(m.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</small></button>`).join("")}</div></section>` : "";
+    const ctx = b.procs.length || b.tags.length ? `<section class="mt-sec mt-tags"><h3>Context</h3><div class="mt-taglist">${b.procs.map(n => `<span class="mt-tag proc">${icon("process")}<button class="lnk" data-action="proc-ctx" data-name="${esc(n)}">${esc(n)}</button></span>`).join("")}${b.tags.map(x => `<span class="mt-tag">${icon("tag")}${esc(x)}</span>`).join("")}</div></section>` : "";
+    return top + `<div class="mt-detail prep"><h1 class="mt-title">${esc(ev.title)}</h1>
+      <div class="mt-meta"><div><span>When</span><b>${esc(new Date(ev.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}, ${t(ev.start)}–${t(ev.end)} · ${esc(when)}</b></div>${ev.calendar ? `<div><span>Calendar</span><b>${esc(ev.calendar)}</b></div>` : ""}</div>
+      ${people}${prepAIHTML(b)}${last}${open}${ctx}${more}</div>`;
+  }
+  // Ten minutes before a meeting with other people, a notification says the brief is ready.
+  function prepTick() {
+    if (!hasService("meetings")) return;
+    loadCalendar(true).then(() => {
+      const c = ui.cal || {}; if (c.status !== "granted") return; ui.prepNotified = ui.prepNotified || {};
+      for (const ev of c.events || []) {
+        const mins = (Date.parse(ev.start) - Date.now()) / 60000;
+        if (mins > 0 && mins <= 10.5 && (ev.attendees || []).some(a => !a.me) && !ui.prepNotified[ev.id]) {
+          ui.prepNotified[ev.id] = 1; const b = prepFor(ev);
+          Promise.resolve(bridge.call("notify", { title: `Prep: ${ev.title}`, body: b.related.length ? `Starts at ${new Date(ev.start).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}. ${b.open.length} open action item${b.open.length === 1 ? "" : "s"} and what you decided last time.` : `Starts at ${new Date(ev.start).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}. Open Barry for your brief.` })).catch(() => {});
+          if (!ui.meetingId && !ui.rec) { ui.prepEventId = ev.id; if (ui.view === "meetings") renderMainKeepScroll(); }
+        }
+      }
+    });
+  }
+  async function meetStart(opts) {
+    opts = opts || {};
+    if (ui.rec) return;
+    const ev = opts.event || null;
+    const id = "mt-" + uid(), system = opts.system != null ? !!opts.system : ev && ev.link ? true : (S.meetSource || "call") === "call";
+    ui.rec = { id, seconds: 0, level: 0, lines: [], partial: "", paused: false, status: "starting", note: "", system, retries: 0 };
+    renderMain();
+    let r; try { r = await bridge.call("meetingStart", { id, system }); } catch (e) { r = { ok: false, message: String(e) }; }
+    if (!ui.rec || ui.rec.id !== id) return;
+    if (!r || !r.ok) { ui.rec = null; renderMain(); toast((r && r.message) || "Couldn't start transcribing"); return; }
+    Object.assign(ui.rec, { status: "live", note: r.note || "", system: !!r.system });
+    S.meetings = S.meetings || [];
+    S.meetings.unshift({ id, title: ev ? ev.title : `Meeting ${new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`, startedAt: nowISO(), status: "recording", source: r.system ? "call" : "mic", live: [], autoTitle: !ev,
+      attendees: ev ? (ev.attendees || []).map(a => ({ name: a.name, email: a.email || "", me: !!a.me })) : undefined, eventId: ev ? ev.id : undefined });
+    ui.mtLive = true; ui.view = "meetings"; save(); renderMain(); renderSide(); meetConnect();
+  }
+  async function meetConnect() {
+    const rec = ui.rec; if (!rec || rec.stopping) return;
+    let t; try { t = await bridge.call("meetingToken", {}); } catch { t = null; }
+    if (ui.rec !== rec || rec.stopping) return;
+    if (!t || !t.ok) { rec.liveOff = (t && t.message) || "The live transcript isn't available."; rec.preview = t && t.code === "preview"; if (rec.preview) meetPreviewLive(rec); meetRefreshLive(); return; }
+    const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad${S.meetLang && S.meetLang !== "auto" ? `&language_code=${encodeURIComponent(S.meetLang)}` : ""}&token=${encodeURIComponent(t.token)}`);
+    rec.ws = ws;
+    ws.onopen = () => { rec.wsOpen = true; rec.liveOff = ""; };
+    ws.onmessage = e => {
+      let d; try { d = JSON.parse(e.data); } catch { return; }
+      if (d.message_type === "partial_transcript") rec.partial = d.text || "";
+      else if (d.message_type === "committed_transcript") { if ((d.text || "").trim()) { rec.lines.push({ t: Math.max(0, rec.seconds - 3), text: d.text.trim() }); const mt = meetingById(rec.id); if (mt) { mt.live = rec.lines.slice(); save(); } } rec.partial = ""; }
+      else if (/error|exceeded|rate_limited|unaccepted_terms/.test(d.message_type || "")) { rec.liveOff = d.message_type === "quota_exceeded" ? "ElevenLabs says the transcription quota is used up." : d.message_type === "auth_error" ? "ElevenLabs didn't accept the key." : `Live transcript paused (${d.message_type}).`; }
+      meetRefreshLive();
+    };
+    ws.onclose = () => { rec.wsOpen = false; if (ui.rec === rec && !rec.stopping && rec.retries++ < 20) setTimeout(meetConnect, 1200); };
+  }
+  // Browser preview only: there's no microphone or ElevenLabs here, so the live transcript is simulated.
+  function meetPreviewLive(rec) {
+    const lines = ["Okay, let's start with the partner portal for the MSPs.", "So basically all the mapping would be done via MCP to the model.", "This is exactly what VITG wants, by the way.", "We need the MVP by January thirtieth.", "I'll send Tim the partner agreement before the fifteenth."];
+    let i = 0; rec.liveOff = ""; const tick = () => { if (ui.rec !== rec || rec.stopping) return; if (rec.paused) return setTimeout(tick, 800); const l = lines[i % lines.length]; rec.partial = l.slice(0, Math.ceil(l.length / 2)); meetRefreshLive(); setTimeout(() => { if (ui.rec !== rec) return; rec.partial = ""; rec.lines.push({ t: rec.seconds, text: l }); const mt = meetingById(rec.id); if (mt) mt.live = rec.lines.slice(); meetRefreshLive(); i++; setTimeout(tick, 1600); }, 900); };
+    setTimeout(tick, 600);
+  }
+  function meetEvent(ev) {
+    const rec = ui.rec; if (!rec) return;
+    if (ev.type === "chunk") {
+      rec.seconds = ev.seconds; rec.level = ev.level;
+      if (rec.ws && rec.wsOpen && !rec.paused && ev.pcm) { try { rec.ws.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: ev.pcm, commit: false, sample_rate: 16000 })); } catch {} }
+      const c = $("#mt-clock"); if (c) c.textContent = clock(rec.seconds);
+      const rc = $("#mt-rec-clock"); if (rc) rc.textContent = clock(rec.seconds);
+      const lv = $$("#mt-lvl i"); lv.forEach((b, i) => { const v = rec.paused ? 0.12 : Math.max(0.15, Math.min(1, rec.level * (1.4 + 0.35 * Math.sin(Date.now() / 120 + i * 1.7)))); b.style.transform = `scaleY(${v})`; });
+      const o = $("#mt-orb"); if (o && o._orb) { o._orb.set(rec.paused ? "thinking" : "listening"); o._orb.volume(rec.paused ? 0 : Math.min(1, rec.level * 1.6)); }
+    } else if (ev.type === "warning") toast(ev.message);
+  }
+  async function meetPause() {
+    const rec = ui.rec; if (!rec) return; rec.paused = !rec.paused;
+    try { await bridge.call("meetingPause", { paused: rec.paused }); } catch {}
+    renderMain();
+  }
+  async function meetStop() {
+    const rec = ui.rec; if (!rec || rec.stopping) return; rec.stopping = true;
+    if (rec.ws && rec.wsOpen) { try { rec.ws.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: 16000 })); } catch {} setTimeout(() => { try { rec.ws.close(); } catch {} }, 900); }
+    let r; try { r = await bridge.call("meetingStop", {}); } catch (e) { r = { ok: false, message: String(e) }; }
+    const mt = meetingById(rec.id); ui.rec = null;
+    if (!mt) { renderMain(); return; }
+    mt.durationSec = (r && r.seconds) || rec.seconds; mt.live = rec.lines.slice(); mt.status = "processing"; mt.step = "speakers";
+    meetUsageAdd(mt.durationSec); save();
+    ui.view = "meeting"; ui.meetingId = mt.id; ui.mtLive = false; render();
+    meetProcess(mt.id);
+  }
+
+  // ── After the meeting: speakers → voices → report
+  async function meetProcess(id) {
+    const mt = meetingById(id); if (!mt) return;
+    const step = s => { mt.status = "processing"; mt.step = s; save(); if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); };
+    try {
+      step("speakers");
+      let r; try { r = await bridge.call("meetingTranscribe", { id, language: S.meetLang && S.meetLang !== "auto" ? S.meetLang : "" }); } catch (e) { r = { ok: false, message: String(e) }; }
+      if (r && r.ok && r.result && r.result.language_code) mt.lang = langCode(r.result.language_code); else if (S.meetLang && S.meetLang !== "auto") mt.lang = S.meetLang;
+      if (r && r.ok && r.seconds && !mt.durationSec) mt.durationSec = Math.round(r.seconds);   // recovered after Barry closed mid-recording
+      if (r && r.ok && r.result) meetSegments(mt, r.result);
+      else if ((mt.live || []).length) { mt.warn = `Speakers couldn't be separated (${(r && r.message) || "ElevenLabs didn't answer"}). The report uses the live transcript.`; mt.segments = null; mt.speakers = {}; }
+      else throw new Error((r && r.message) || "There's no transcript for this meeting.");
+      step("voices");
+      await meetMatchVoices(mt);
+      step("report");
+      await meetReport(mt);
+      mt.status = "ready"; mt.step = null; delete mt.error; save();
+      if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); else toast(`${mt.title} is ready`);
+    } catch (e) {
+      mt.status = "failed"; mt.error = e.message || String(e); save();
+      if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll();
+    }
+  }
+  // ElevenLabs words → speaker turns (a new turn on a speaker change or a pause over 1.5 s).
+  function meetSegments(mt, res) {
+    const words = (res.words || []).filter(w => w.type === "word" || w.type === "spacing");
+    const segs = []; let cur = null;
+    for (const w of words) {
+      if (w.type === "spacing") { if (cur) cur.text += " "; continue; }
+      const sp = w.speaker_id || "speaker_0";
+      if (!cur || cur.sp !== sp || (w.start != null && cur.end != null && w.start - cur.end > 1.5)) { cur = { sp, start: w.start || 0, end: w.end || w.start || 0, text: "" }; segs.push(cur); }
+      cur.text += w.text; cur.end = w.end != null ? w.end : cur.end;
+    }
+    segs.forEach(s => { s.text = s.text.replace(/\s+/g, " ").trim(); });
+    mt.segments = segs.filter(s => s.text);
+    const prev = mt.speakers || {}; mt.speakers = {};
+    mt.segments.forEach(s => { const x = mt.speakers[s.sp] = mt.speakers[s.sp] || Object.assign({ name: "", seconds: 0 }, prev[s.sp] ? { name: prev[s.sp].name, profileId: prev[s.sp].profileId } : {}); x.seconds += Math.max(0, s.end - s.start); });
+    if (res.audio_duration_secs) mt.durationSec = res.audio_duration_secs;
+  }
+  async function meetReport(mt) {
+    const segs = (mt.segments || []).length ? mt.segments.map(s => `[${clock(s.start)}] ${spLabel(mt, s.sp)}${mt.speakers[s.sp].name ? ` (${mt.speakers[s.sp].name})` : ""}: ${s.text}`) : (mt.live || []).map(l => `[${clock(l.t)}] ${l.text}`);
+    let text = segs.join("\n");
+    if (!segs.some(l => /:\s*\S/.test(l) || /\]\s*\S/.test(l))) { mt.report = null; mt.empty = true; mt.tags = []; if (mt.autoTitle) mt.title = "Empty recording"; return; }
+    delete mt.empty;
+    const procs = allProcesses().map(p => p.name).slice(0, 40);
+    if (text.length > 380000) text = text.slice(0, 190000) + "\n…\n" + text.slice(-190000);
+    const out = await askOnce({ model: judgeModel(), system: "[task: meeting-report] You write clear, accurate meeting reports for busy people. Reply with JSON only.",
+      user: `Transcript of a meeting${mt.segments ? " with speakers labelled S1, S2…" : " (no speaker labels)"}:\n\n${text}\n\nWrite the report. Refer to people only as S1, S2… (the app shows their names). Don't invent anything that wasn't said.\n${(() => { const want = mt.reportLangOverride || S.reportLang || "same"; return want === "same" ? `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in the language the meeting was mostly held in${mt.lang ? ` (detected: ${langName(mt.lang)})` : ""}. If people switched languages, still use the main one.` : `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in ${langName(want)}, whatever language was spoken. Keep people's names and product names as said.`; })()}
+The title must describe the subject and never mention S1, S2 or other speaker labels.${(mt.attendees || []).length && mt.segments ? `\nPeople invited: ${mt.attendees.map(a => JSON.stringify(a.name)).join(", ")}. Only where the transcript makes it clear (someone introduces themselves or is addressed by name), map speaker labels to these exact names in "speakerNames", e.g. {"S1":"Dana Kovač"}; otherwise leave it empty.` : ""}${procs.length ? `\nThe person's known work processes: ${procs.map(x => JSON.stringify(x)).join(", ")}. In "processes" list the ones (exact names) this meeting is clearly about, or none.` : ""}
+Return ONLY {"title":"short specific title, max 8 words","overview":"3-5 sentences: what it was about and what came out of it","decisions":["…"],"tasks":[{"text":"the action","owner":"S1 or a name if said","due":"as said, or empty","priority":"high|medium|low"}],"bySpeaker":[{"speaker":"S1","summary":"one sentence on their view","points":["2-4 key things they said"],"style":"how they speak, a few words"}],"topics":["3-6 short topics"],"tags":["4-8 short tags for finding this later: projects, clients, products, teams, systems and the kind of work"],"processes":[],"speakerNames":{}}` });
+    const rp = jsonIn(out);
+    mt.report = { overview: String(rp.overview || ""), decisions: (rp.decisions || []).map(String), tasks: (rp.tasks || []).map(t => typeof t === "string" ? { text: t } : t), bySpeaker: rp.bySpeaker || [], topics: (rp.topics || []).map(String).slice(0, 6) };
+    if (rp.title && mt.autoTitle) mt.title = String(rp.title).replace(/\bS\d+\b/g, "").replace(/\s{2,}/g, " ").replace(/\s+(from|with|by)\s*$/i, "").trim().slice(0, 90) || mt.title;
+    mt.tags = [...new Set((rp.tags || rp.topics || []).map(t => String(t).trim()).filter(Boolean))].slice(0, 8);
+    mt.reportLang = (mt.reportLangOverride || S.reportLang || "same") === "same" ? (mt.lang || "") : (mt.reportLangOverride || S.reportLang);
+    const invited = new Set((mt.attendees || []).map(a => a.name));
+    for (const [lab, name] of Object.entries(rp.speakerNames || {})) {
+      const sp = spOrder(mt).find(x => spLabel(mt, x) === lab), sx = sp && mt.speakers[sp];
+      if (sx && !sx.name && invited.has(String(name)) && !(sx.suggest && sx.suggest.pct >= 90)) sx.suggest = { name: String(name), pct: null, from: "invite" };
+    }
+    const known = new Set(procs);
+    for (const name of (rp.processes || []).map(String).filter(x => known.has(x))) procMapAdd(name, { kind: "meeting", id: mt.id, name: mt.title });
+  }
+  const meetTags = mt => mt.tags || ((mt.report || {}).topics || []);
+  const meetProcs = mt => Object.keys(S.procMap || {}).filter(k => (S.procMap[k] || []).some(x => x.kind === "meeting" && x.id === mt.id));
+  function meetingDoc(mt) {
+    const rp = mt.report || {}, n = t => plainNames(mt, t);
+    return [`# ${mt.title}`, `${new Date(mt.startedAt).toLocaleString()} · ${fmtDur(mt.durationSec)}${spOrder(mt).length ? ` · ${spOrder(mt).map(sp => spName(mt, sp)).join(", ")}` : ""}`,
+      meetTags(mt).length ? `Tags: ${meetTags(mt).join(", ")}` : "", meetProcs(mt).length ? `Processes: ${meetProcs(mt).join(", ")}` : "",
+      rp.overview ? `## Overview\n${n(rp.overview)}` : "", (rp.decisions || []).length ? `## Decisions\n${rp.decisions.map(d => `- ${n(d)}`).join("\n")}` : "",
+      (rp.tasks || []).length ? `## Action items\n${rp.tasks.map(t => `- ${n(t.text)}${t.owner ? ` (${n(t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""}`).join("\n")}` : "",
+      (rp.bySpeaker || []).length ? `## Who said what\n${rp.bySpeaker.map(b => `### ${n(b.speaker)}\n${n(b.summary || "")}\n${(b.points || []).map(p => `- ${n(p)}`).join("\n")}`).join("\n\n")}` : "",
+      `## Transcript\n${((mt.segments || []).length ? mt.segments.map(s => `[${clock(s.start)}] ${spName(mt, s.sp)}: ${s.text}`) : (mt.live || []).map(l => `[${clock(l.t)}] ${l.text}`)).join("\n")}`].filter(Boolean).join("\n\n");
+  }
+
+  // ── Voices: a voice print per speaker (MFCC averages), matched against saved profiles.
+  // This is a suggestion ("Sounds like Dana, 91%"), always confirmed by a person.
+  async function clipSamples(id, start, end) {
+    let r; try { r = await bridge.call("meetingAudio", { id, start, end }); } catch { r = null; }
+    if (!r || !r.ok || !r.wav) return null;
+    const bin = atob(r.wav), n = (bin.length - 44) >> 1, out = new Float32Array(Math.max(0, n));
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(44 + 2 * i) | (bin.charCodeAt(45 + 2 * i) << 8); if (v >= 32768) v -= 65536; out[i] = v / 32768; }
+    return out;
+  }
+  const MEL = (() => {
+    const N = 512, sr = 16000, nm = 26, hz2mel = f => 2595 * Math.log10(1 + f / 700), mel2hz = m => 700 * (10 ** (m / 2595) - 1);
+    const lo = hz2mel(60), hi = hz2mel(7600), pts = Array.from({ length: nm + 2 }, (_, i) => Math.floor((N + 1) * mel2hz(lo + (hi - lo) * i / (nm + 1)) / sr));
+    const bank = []; for (let m = 1; m <= nm; m++) { const f = new Float32Array(N / 2 + 1); for (let k = pts[m - 1]; k < pts[m]; k++) f[k] = (k - pts[m - 1]) / Math.max(1, pts[m] - pts[m - 1]); for (let k = pts[m]; k < pts[m + 1]; k++) f[k] = (pts[m + 1] - k) / Math.max(1, pts[m + 1] - pts[m]); bank.push(f); }
+    const win = Float32Array.from({ length: 400 }, (_, i) => 0.54 - 0.46 * Math.cos(2 * Math.PI * i / 399));
+    return { N, bank, win };
+  })();
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let j = 0; j < len / 2; j++) { const ur = re[i + j], ui = im[i + j], vr = re[i + j + len / 2] * cr - im[i + j + len / 2] * ci, vi = re[i + j + len / 2] * ci + im[i + j + len / 2] * cr; re[i + j] = ur + vr; im[i + j] = ui + vi; re[i + j + len / 2] = ur - vr; im[i + j + len / 2] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+  }
+  function voicePrint(x) {
+    const { N, bank, win } = MEL, sum = new Float64Array(12), sq = new Float64Array(12); let frames = 0;
+    for (let s = 0; s + 400 <= x.length; s += 160) {
+      let e = 0; for (let i = 0; i < 400; i++) e += x[s + i] * x[s + i]; if (Math.sqrt(e / 400) < 0.012) continue; // skip silence
+      const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < 400; i++) re[i] = x[s + i] * win[i]; fft(re, im);
+      const pw = new Float64Array(N / 2 + 1); for (let k = 0; k <= N / 2; k++) pw[k] = (re[k] * re[k] + im[k] * im[k]) / N;
+      const lm = bank.map(f => { let v = 0; for (let k = 0; k < f.length; k++) v += f[k] * pw[k]; return Math.log(v + 1e-10); });
+      for (let c = 1; c <= 12; c++) { let v = 0; for (let m = 0; m < lm.length; m++) v += lm[m] * Math.cos(Math.PI * c * (m + 0.5) / lm.length); sum[c - 1] += v; sq[c - 1] += v * v; }
+      frames++;
+    }
+    if (frames < 60) return null; // under ~0.6 s of speech: not enough to tell
+    const mean = [...sum].map(v => v / frames), sd = [...sq].map((v, i) => Math.sqrt(Math.max(0, v / frames - mean[i] * mean[i])));
+    return { v: [...mean, ...sd], frames };
+  }
+  const cosine = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return d / (Math.sqrt(x * y) || 1); };
+  async function speakerPrint(mt, sp) {
+    // Short turns count too ("Bye-bye"): clips are padded a little and up to 8 are joined.
+    const segs = (mt.segments || []).filter(s => s.sp === sp && s.end - s.start >= 0.4).sort((a, b) => (b.end - b.start) - (a.end - a.start)).slice(0, 8);
+    const parts = []; for (const s of segs) { const x = await clipSamples(mt.id, Math.max(0, s.start - 0.15), Math.min(s.end + 0.15, s.start + 10)); if (x) parts.push(x); }
+    if (!parts.length) return null;
+    const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; parts.forEach(p => { all.set(p, o); o += p.length; });
+    const vp = voicePrint(all); return vp ? vp.v : null;
+  }
+  const voiceCompanyOn = () => !ui.monitor || ui.monitor.voiceMemory !== false;
+  const voiceOn = () => voiceCompanyOn() && !!S.voiceConsent;
+  async function meetMatchVoices(mt) {
+    if (!voiceOn()) return;   // no voice prints unless the person opted in and the company allows it
+    for (const sp of spOrder(mt)) {
+      const s = mt.speakers[sp]; if ((s.seconds || 0) < 1.2) continue;
+      const v = await speakerPrint(mt, sp); if (!v) continue;
+      s.print = v;
+      let best = null; for (const p of S.voices || []) { const sc = cosine(v, p.print); if (!best || sc > best.sc) best = { p, sc }; }
+      if (best && best.sc >= 0.9) {
+        const pct = Math.round(Math.min(99, (best.sc - 0.85) / 0.15 * 100));
+        s.suggest = { profileId: best.p.id, name: best.p.name, pct };
+        if (best.sc >= 0.96 && !Object.values(mt.speakers).some(x => x.profileId === best.p.id)) { s.name = best.p.name; s.profileId = best.p.id; s.auto = true; saveVoice(mt, sp, best.p.name); }
+      }
+    }
+  }
+  // Voice memory is opt-in: asked once, explaining what's kept and that the people recorded must know.
+  function voiceConsentModal(after) {
+    ui.voiceAfter = after;
+    modal(`<div class="modal-head"><span class="pp-ic big">${icon("mic")}</span><h2>Turn on voice memory?</h2></div>
+      <div class="modal-body vc-body"><p>Barry can recognise people by their voice, so it names speakers in new meetings for you.</p>
+        <ul class="vc-list"><li>${icon("lock")}<span><b>What's kept:</b> a voice signature (a short list of numbers about how someone sounds), not their audio.</span></li>
+          <li>${icon("key")}<span><b>Where:</b> only on this Mac. It isn't sent to Barry, ElevenLabs or anyone else.</span></li>
+          <li>${icon("trash")}<span><b>Forget anytime:</b> one person or everyone, in Settings › Meetings.</span></li></ul>
+        <p class="vc-law">A voice signature counts as biometric data. Only use this for people who know Barry recognises voices, and forget anyone who asks.</p>
+        <label class="vc-ack"><input type="checkbox" id="vc-ack"><span>The people I record know Barry transcribes meetings and recognises voices.</span></label></div>
+      <div class="modal-foot"><button class="btn ghost" data-action="voice-consent-no">Not now</button><span class="grow"></span><button class="btn primary" data-action="voice-consent-yes">Turn on voice memory</button></div>`, "vc-modal");
+  }
+  // Deletes voice signatures: from the saved voices and from every meeting's speakers. Names stay.
+  function forgetVoices(pred) {
+    const gone = new Set((S.voices || []).filter(pred).map(v => v.id)), all = (S.voices || []).every(pred);
+    S.voices = (S.voices || []).filter(v => !gone.has(v.id));
+    for (const m of S.meetings || []) for (const x of Object.values(m.speakers || {})) {
+      if (all || gone.has(x.profileId)) { delete x.print; delete x.profileId; if (x.suggest && x.suggest.profileId) delete x.suggest; x.auto = false; }
+    }
+    save(); if ($("#layer .set-win")) renderSettings(); else renderMainKeepScroll();
+  }
+  // After a voice is saved, name the same person in other meetings where they're still unnamed.
+  function mapVoice(profile, skipId) {
+    if (!profile || !profile.print) return 0; let n = 0;
+    for (const m of S.meetings || []) {
+      if (m.id === skipId || !m.speakers || Object.values(m.speakers).some(x => x.profileId === profile.id)) continue;
+      let best = null; for (const sp of Object.keys(m.speakers)) { const x = m.speakers[sp]; if (x.name || !x.print) continue; const sc = cosine(x.print, profile.print); if (sc >= 0.93 && (!best || sc > best.sc)) best = { sp, sc }; }
+      if (best) { const x = m.speakers[best.sp]; x.name = profile.name; x.profileId = profile.id; x.auto = true; n++; }
+    }
+    return n;
+  }
+  function saveVoice(mt, sp, name) {
+    const s = mt.speakers[sp]; if (!s || !s.print || !voiceOn()) return false;
+    S.voices = S.voices || [];
+    let p = S.voices.find(x => x.id === s.profileId) || S.voices.find(x => x.name.toLowerCase() === name.toLowerCase());
+    const style = ((mt.report && mt.report.bySpeaker) || []).find(b => String(b.speaker) === spLabel(mt, sp));
+    if (p) { const k = p.n; p.print = p.print.map((x, i) => (x * k + s.print[i]) / (k + 1)); p.n = k + 1; p.name = name; if (style && style.style) p.style = style.style; p.updatedAt = nowISO(); }
+    else { p = { id: "v-" + uid(), name, print: s.print.slice(), n: 1, style: style && style.style || "", createdAt: nowISO(), updatedAt: nowISO() }; S.voices.push(p); }
+    s.profileId = p.id; return p;
+  }
+
+  // ── Speaker naming: hear them, name them, remember the voice
+  function openSpeaker(id, sp) {
+    const mt = meetingById(id); if (!mt || !mt.speakers[sp]) return;
+    const s = mt.speakers[sp], segs = (mt.segments || []).filter(x => x.sp === sp).sort((a, b) => (b.end - b.start) - (a.end - a.start)).slice(0, 6);
+    const others = spOrder(mt), i = others.indexOf(sp);
+    modal(`<div class="modal-head"><h2>Name speakers</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body sp-body">
+        <div class="sp-left"><div class="sp-who" style="--c:${spTone(mt, sp)}"><i>${esc((s.name || `Speaker ${i + 1}`).charAt(0).toUpperCase())}</i><span>Speaker ${i + 1} of ${others.length}</span></div>
+          <input class="input" data-input="sp-name" list="sp-voices" value="${esc(s.name || (s.suggest ? s.suggest.name : ""))}" placeholder="Speaker ${i + 1}" autofocus>
+          <datalist id="sp-voices">${[...new Set([...(mt.attendees || []).map(a => a.me && S.profile && S.profile.firstName ? [S.profile.firstName, S.profile.lastName].filter(Boolean).join(" ") : a.name), ...(S.voices || []).map(v => v.name)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+          ${(mt.attendees || []).length ? `<div class="sp-invite"><small>From the invite</small><div>${mt.attendees.map(a => { const n = a.me && S.profile && S.profile.firstName ? [S.profile.firstName, S.profile.lastName].filter(Boolean).join(" ") : a.name; const taken = Object.entries(mt.speakers).some(([k, x]) => k !== sp && x.name === n); return `<button class="sp-pick ${taken ? "taken" : ""}" data-action="sp-fill" data-name="${esc(n)}">${esc(n)}${a.me ? " (you)" : ""}</button>`; }).join("")}</div></div>` : ""}
+          ${s.suggest && !s.name ? `<p class="sp-sugg">${icon("sparkles")}${s.suggest.from === "invite" ? `Probably <b>${esc(s.suggest.name)}</b>, from the invite and what was said` : `Sounds like <b>${esc(s.suggest.name)}</b> (${s.suggest.pct}% match)`}</p>` : s.auto ? `<p class="sp-sugg">${icon("check")}Recognised from a saved voice</p>` : ""}
+          <p class="sp-why ${voiceOn() ? "" : "off"}">${icon("mic")}${!voiceCompanyOn() ? "Your company has turned off voice memory. The name is saved for this meeting only." : S.voiceConsent === false ? "Voice memory is off, so the name is kept for this meeting only. Turn it on in Settings › Meetings." : !S.voiceConsent ? "Turn on voice memory when you save, and Barry will recognise this voice in your other meetings and future ones." : s.print || (s.seconds || 0) >= 1.2 ? "Barry remembers this voice on this Mac and names them in your other meetings and future ones." : "Barry will learn this voice once they've said a bit more. The name is saved now."}</p>
+        </div>
+        <div class="sp-right"><p class="sp-total">Total talking time: <b>${fmtDur(s.seconds)}</b></p>
+          ${segs.map(x => `<div class="sp-clip"><button class="sp-play" data-action="meet-play" data-id="${mt.id}" data-s="${x.start}" data-e="${Math.min(x.end, x.start + 20)}" aria-label="Play">${icon("play")}</button><span class="sp-t">${clock(x.start)} – ${clock(x.end)} <b>${fmtDur(x.end - x.start)}</b></span><p>${esc(x.text)}</p></div>`).join("") || "<p class='sp-total'>No clips for this speaker.</p>"}
+        </div></div>
+      <div class="modal-foot">${others.length > 1 ? `<span class="sp-nav"><button class="icon-btn" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(others[(i - 1 + others.length) % others.length])}" title="Previous speaker">${icon("chevronLeft")}</button><button class="icon-btn" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(others[(i + 1) % others.length])}" title="Next speaker">${icon("chevronRight")}</button></span>` : ""}<span class="grow"></span>
+        <button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="sp-save" data-id="${mt.id}" data-sp="${esc(sp)}">Save</button></div>`, "wide sp-modal");
+  }
+  let meetAudio = null;
+  async function meetPlay(el) {
+    if (meetAudio) { const was = meetAudio.srcKey; meetAudio.pause(); meetAudio = null; $$(".playing").forEach(b => b.classList.remove("playing")); if (was === el.dataset.s) return; }
+    el.classList.add("playing");
+    let r; try { r = await bridge.call("meetingAudio", { id: el.dataset.id, start: +el.dataset.s, end: +el.dataset.e }); } catch { r = null; }
+    if (!r || !r.ok) { el.classList.remove("playing"); toast((r && r.message) || "Clips play in the Mac app"); return; }
+    const bytes = Uint8Array.from(atob(r.wav), c => c.charCodeAt(0));
+    const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }))); a.srcKey = el.dataset.s; meetAudio = a;
+    a.onended = () => { el.classList.remove("playing"); if (meetAudio === a) meetAudio = null; };
+    a.play().catch(() => el.classList.remove("playing"));
+  }
+  function openMeetingPicker() {
+    const list = (S.meetings || []).filter(m => m.status === "ready" || (m.live || []).length);
+    modal(`<div class="modal-head"><h2>Add a meeting</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body"><div class="proj-pick">${list.map(m => `<button data-action="meet-attach" data-id="${m.id}">${icon("mic")}<span>${esc(m.title)}<small style="display:block;color:var(--ink-500);font-size:12px">${esc(new Date(m.startedAt).toLocaleDateString())} · ${fmtDur(m.durationSec)}</small></span></button>`).join("") || "<p>No meetings yet. Transcribe one in Meetings.</p>"}</div></div>`);
+  }
+  function attachMeeting(mt) {
+    const text = meetingDoc(mt);
+    ui.attachments = (ui.attachments || []).filter(a => a.meetingId !== mt.id).concat({ name: `Meeting · ${mt.title}.md`, chars: text.length, text, meetingId: mt.id });
+  }
+  // ───────────────────────── Sharing meetings and agents with colleagues
+  // Pick people or teams from the company directory (synced from Active Directory on the Barry server), or
+  // invite anyone by email. Shared meetings appear in their Meetings under "Shared with you" (they're
+  // tagged); they can read the notes and ask Barry about them. Shared agents appear under Agents. The Barry
+  // server delivers shares (Monitor.swift has the contract); a server without sharing yet keeps them queued.
+  // The recording and saved voice profiles never leave this Mac.
+  ui.share = null; ui.inbox = { items: [], at: 0 };
+  const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || "").trim());
+  function shareItem(kind, id) { return kind === "meeting" ? meetingById(id) : agentById(id); }
+  function openShare(kind, id) {
+    const it = shareItem(kind, id); if (!it) return;
+    ui.share = { kind, id, sel: [], q: "", res: null, note: "", role: "view", msg: "", transcript: true, knowledge: true, busy: false };
+    // Suggest the people who spoke (by the names given to speakers) and your team.
+    if (kind === "meeting") ui.share.suggest = spOrder(it).map(sp => it.speakers[sp].name).filter(Boolean);
+    renderShare(true); shareSearch("");
+  }
+  function renderShare(first) {
+    const sh = ui.share; if (!sh) return;
+    const it = shareItem(sh.kind, sh.id), title = sh.kind === "meeting" ? it.title : it.name;
+    const res = sh.res || { people: [], teams: [] }, q = sh.q.trim();
+    const picked = r => sh.sel.some(x => x.key === r.key);
+    const row = r => `<button class="sh-row ${picked(r) ? "on" : ""}" data-action="share-pick" data-key="${esc(r.key)}"><i class="${r.kind}">${r.kind === "team" ? icon("users") : r.kind === "email" ? icon("mail") : esc((r.name || "?").charAt(0).toUpperCase())}</i><span><b>${esc(r.name)}</b><small>${esc(r.sub || "")}</small></span>${picked(r) ? icon("check") : ""}</button>`;
+    const rows = [...(res.teams || []).map(t => ({ kind: "team", key: "t:" + (t.TeamId || t.id), id: t.TeamId || t.id, name: t.Name || t.name, sub: `Team · ${t.Members || t.members || 0} people` })),
+      ...(res.people || []).map(p => ({ kind: "person", key: "p:" + (p.EmployeeId || p.id), id: p.EmployeeId || p.id, name: p.Name || p.name, email: p.Email || p.email, sub: [p.Department || p.department, p.Email || p.email].filter(Boolean).join(" · ") }))];
+    if (isEmail(q) && !rows.some(r => (r.email || "").toLowerCase() === q.toLowerCase())) rows.unshift({ kind: "email", key: "e:" + q.toLowerCase(), email: q, name: `Add ${q}`, sub: "Not on Barry yet: they'll see it when they join with this email (your company's email only)" });
+    sh.rows = rows;
+    const body = `<div class="sh-to"><div class="sh-chips">${sh.sel.map(x => `<span class="sh-chip">${x.kind === "team" ? icon("users") : ""}${esc(x.kind === "email" ? x.email : x.name)}<button data-action="share-unpick" data-key="${esc(x.key)}" aria-label="Remove">${icon("x")}</button></span>`).join("")}
+        <input data-input="share-q" value="${esc(sh.q)}" placeholder="${sh.sel.length ? "Add more" : "Name, team or email"}" autocomplete="off" autofocus></div></div>
+      ${(sh.suggest || []).length && !q ? `<div class="sh-sugg"><small>People in this meeting</small>${sh.suggest.map(n => `<button class="btn sm ghost" data-action="share-find" data-q="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
+      ${sh.kind === "agent" && !q ? `<div class="sh-sugg"><small>Quick</small>${S.profile && S.profile.department ? `<button class="btn sm ghost" data-action="share-find" data-q="${esc(S.profile.department)}">${icon("users")}My team · ${esc(S.profile.department)}</button>` : ""}<button class="btn sm ghost" data-action="share-bank">${icon("building")}Everyone (Company bank)</button></div>` : ""}
+      <div class="sh-list">${rows.map(row).join("") || `<p class="sh-none">${esc(sh.note || (q ? "No one found. Type a colleague's full work email to add them." : "Start typing a name, a team or an email."))}</p>`}${sh.note && rows.length ? `<p class="sh-none">${esc(sh.note)}</p>` : ""}</div>
+      <div class="sh-opts"><label>Access<select class="select" data-input="share-role">${(sh.kind === "meeting" ? [["view", "Can read and ask Barry"], ["edit", "Can edit"]] : [["view", "Can use"], ["edit", "Can use and edit"]]).map(([k, l]) => `<option value="${k}" ${sh.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        ${sh.kind === "meeting" ? `<label class="sh-check"><input type="checkbox" data-input="share-transcript" ${sh.transcript ? "checked" : ""}>Include the transcript</label>` : `<label class="sh-check"><input type="checkbox" data-input="share-knowledge" ${sh.knowledge ? "checked" : ""}>Include knowledge files</label>`}</div>
+      <textarea class="input" rows="2" data-input="share-msg" placeholder="Add a note (optional)">${esc(sh.msg)}</textarea>
+      <p class="sh-fine">${icon("lock")}${sh.kind === "meeting" ? "The recording and voice profiles stay on your Mac. They get the notes" + (sh.transcript ? " and transcript" : "") + "." : "They get the agent's instructions" + (sh.knowledge ? " and knowledge files" : "") + "."} Shared through your company's Barry workspace.</p>
+      ${(it.sharedWith || []).length ? `<div class="sh-already"><small>Already shared with</small>${it.sharedWith.map(w => `<span class="sh-chip ${w.status}">${esc(w.name)}${w.status === "queued" ? " · queued" : ""}</span>`).join("")}</div>` : ""}`;
+    const html = `<div class="sh-win"><div class="modal-head"><div><h2>Share ${sh.kind === "meeting" ? "meeting notes" : "agent"}</h2><small class="sh-title">${esc(title)}</small></div><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body">${body}</div>
+      <div class="modal-foot"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="share-send" ${sh.sel.length && !sh.busy ? "" : "disabled"}>${sh.busy ? `<span class="spinner sm"></span>Sharing…` : `${icon("share")}Share${sh.sel.length ? ` with ${sh.sel.length}` : ""}`}</button></div></div>`;
+    const host = !first && $("#layer .modal.share-modal");
+    if (host) { const pos = (($("#layer [data-input=share-q]") || {}).selectionStart) || 0; host.innerHTML = html; const i = $("#layer [data-input=share-q]"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
+    else modal(html, "share-modal");
+  }
+  let shareT = null;
+  function shareSearch(q) {
+    const sh = ui.share; if (!sh) return; sh.q = q; clearTimeout(shareT);
+    shareT = setTimeout(async () => {
+      let r; try { r = await bridge.call("directorySearch", { q }); } catch { r = null; }
+      if (!ui.share || ui.share.q !== q) return;
+      ui.share.res = r && r.ok ? { people: r.people || [], teams: r.teams || [] } : { people: [], teams: [] };
+      ui.share.note = r && !r.ok ? r.message || "" : "";
+      renderShare();
+    }, q ? 220 : 0);
+    renderShare();
+  }
+  function sharePayload(sh) {
+    const it = shareItem(sh.kind, sh.id);
+    if (sh.kind === "meeting") return { title: it.title, startedAt: it.startedAt, durationSec: it.durationSec, report: it.report || null, tags: meetTags(it), processes: meetProcs(it), speakers: Object.fromEntries(spOrder(it).map(sp => [sp, { name: it.speakers[sp].name || "", seconds: it.speakers[sp].seconds || 0 }])), segments: sh.transcript ? (it.segments || null) : null, live: sh.transcript && !(it.segments || []).length ? (it.live || []) : null };
+    const a = it; return { name: a.name, icon: a.icon, description: a.description, category: a.category, instructions: a.instructions, starters: a.starters || [], inputType: a.inputType, formFields: a.formFields || [], model: a.model || null, knowledge: sh.knowledge ? (a.knowledge || []) : [], training: a.training ? { score: a.training.score, at: a.training.at } : null };
+  }
+  async function shareSend() {
+    const sh = ui.share; if (!sh || !sh.sel.length || sh.busy) return;
+    const it = shareItem(sh.kind, sh.id); if (!it) return;
+    sh.role = ($("#layer [data-input=share-role]") || {}).value || sh.role; sh.msg = (($("#layer [data-input=share-msg]") || {}).value || "").trim();
+    const share = { Kind: sh.kind, ItemId: sh.id, Title: sh.kind === "meeting" ? it.title : it.name, Payload: sharePayload(sh), Role: sh.role, Message: sh.msg,
+      Recipients: sh.sel.map(x => x.kind === "team" ? { TeamId: x.id } : x.kind === "person" ? { EmployeeId: x.id } : { Email: x.email }) };
+    sh.busy = true; renderShare();
+    let r; try { r = await bridge.call("shareSend", { share }); } catch (e) { r = { ok: false, message: String(e) }; }
+    sh.busy = false;
+    if (!r || (!r.ok && !r.pending)) { sh.note = (r && r.message) || "Couldn't share."; renderShare(); return; }
+    const status = r.ok ? "sent" : "queued";
+    it.sharedWith = (it.sharedWith || []).filter(w => !sh.sel.some(x => x.key === w.key)).concat(sh.sel.map(x => ({ key: x.key, name: x.kind === "email" ? x.email : x.name, role: sh.role, at: nowISO(), status })));
+    if (!r.ok) { S.shareOutbox = (S.shareOutbox || []).concat({ share, at: nowISO(), kind: sh.kind, id: sh.id, keys: sh.sel.map(x => x.key) }); }
+    save(); closeModal(); ui.share = null;
+    toast(r.ok ? `Shared with ${share.Recipients.length} ${share.Recipients.length === 1 ? "person or team" : "people and teams"}${(r.invited || []).length ? `; ${r.invited.length} will see it when they join Barry` : ""}` : r.message);
+    if (ui.view === "meeting" || ui.view === "agent") renderMainKeepScroll();
+  }
+  // Shares that couldn't go yet (no sign-in, offline, older server) are retried when Barry connects.
+  async function flushShareOutbox() {
+    const box = S.shareOutbox || []; if (!box.length || flushShareOutbox.busy) return; flushShareOutbox.busy = true;
+    const left = [];
+    for (let k = 0; k < box.length; k++) {
+      const o = box[k];
+      let r; try { r = await bridge.call("shareSend", { share: o.share }); } catch { r = null; }
+      if (r && r.ok) { const it = shareItem(o.kind, o.id); if (it) (it.sharedWith || []).forEach(w => { if (o.keys.includes(w.key)) w.status = "sent"; }); }
+      else { left.push(o); if (r && r.code === "unsupported") { left.push(...box.slice(k + 1)); break; } }
+    }
+    S.shareOutbox = left; save(); flushShareOutbox.busy = false;
+  }
+  async function loadInbox(force) {
+    if (!force && Date.now() - ui.inbox.at < 60000) return;
+    ui.inbox.at = Date.now();
+    let r; try { r = await bridge.call("shareInbox", {}); } catch { r = null; }
+    const items = (r && r.ok && r.items) || [];
+    const changed = JSON.stringify(items) !== JSON.stringify(ui.inbox.items);
+    ui.inbox = { items, at: Date.now() };
+    if (changed && (ui.view === "meetings" || ui.view === "agents")) renderMainKeepScroll();
+  }
+  // A shared meeting, read-only, as a meeting object the meeting view can show.
+  function sharedMeeting(sid) {
+    const x = ui.inbox.items.find(i => i.ShareId === sid && i.Kind === "meeting"); if (!x) return null;
+    const p = x.Payload || {};
+    return { id: "sh-" + sid, shared: { from: (x.From || {}).Name || "A colleague", role: x.Role, message: x.Message, at: x.SharedAt }, title: x.Title || p.title, startedAt: p.startedAt || x.SharedAt, durationSec: p.durationSec, status: "ready", report: p.report, speakers: p.speakers || {}, segments: p.segments, live: p.live || [], source: "call" };
+  }
+  function sharedListHTML(kind) {
+    const items = ui.inbox.items.filter(i => i.Kind === kind); if (!items.length) return "";
+    return `<div class="mt-list sh-inbox"><div class="side-label">Shared with you</div>${items.map(i => `<button class="mt-card" data-action="${kind === "meeting" ? "shared-open" : "shared-agent"}" data-sid="${esc(i.ShareId)}"><span class="mt-card-ic">${icon(kind === "meeting" ? "file" : "agents")}</span><span class="mt-card-t"><b>${esc(i.Title)}</b><small>From ${esc((i.From || {}).Name || "a colleague")} · ${esc(new Date(i.SharedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}${i.Message ? ` · “${esc(trunc(i.Message, 60))}”` : ""}</small></span><span class="wg-pill">${i.Role === "edit" ? "Can edit" : kind === "meeting" ? "Read and ask" : "Can use"}</span></button>`).join("")}</div>`;
+  }
+  // ───────────────────────── Agent lifecycle: Train → Results → Deploy
+  // Training is a real dry run. Barry writes test requests from the agent's own instructions (including
+  // an edge case and one it should decline or escalate), runs the agent on each one, then grades every
+  // answer. The score and the notes decide whether it's ready to deploy. Deploying makes it live for
+  // you, or for everyone through the Company bank. Editing an agent after training or deploying marks
+  // it "changed", so it's retrained before the next deploy.
+  const TRAIN_CASES = 5, TRAIN_PASS = 70;
+  ui.training = {};
+  function askOnce({ model, system, user, think = "low" }) {
+    return new Promise((resolve, reject) => {
+      let text = "";
+      stream({ model, think, system, messages: [{ role: "user", content: user }], onDelta: t => { text += t; }, onDone: () => resolve(text), onError: e => reject(new Error((e && e.message) || "The model didn't answer.")) });
+    });
+  }
+  const jsonIn = (text, open = "{", close = "}") => JSON.parse(text.slice(text.indexOf(open), text.lastIndexOf(close) + 1));
+  const judgeModel = () => S.settings.defaultModel || DEFAULT_MODEL;
+  // draft → trained (or "changed" since) → live
+  function agentStage(a) {
+    const t = a.training, d = a.deployed, ed = a.updatedAt || a.createdAt || "";
+    if (ui.training[a.id]) return { key: "training", label: `Training ${ui.training[a.id].done}/${ui.training[a.id].total || TRAIN_CASES}` };
+    if (d && ed <= d.at) return { key: "live", label: `Live · v${d.version}` };
+    if (t && t.status === "done" && ed <= t.at) return { key: "trained", label: `Trained · ${t.score}%`, ok: t.score >= TRAIN_PASS };
+    if (t && t.status === "done") return { key: "changed", label: d ? `Live · v${d.version} · changed` : "Changed since training" };
+    return { key: "draft", label: d ? `Live · v${d.version}` : "Draft" };
+  }
+  // Built → Trained → Live, as three small steps (used on the in-chat agent card).
+  function agentLifeSteps(a) {
+    const st = agentStage(a), trained = ["trained", "live"].includes(st.key) || (a.training && st.key === "changed"), live = st.key === "live";
+    const step = (on, cur, label) => `<span class="ls ${on ? "done" : ""} ${cur ? "cur" : ""}"><i>${on ? icon("check") : ""}</i>${label}</span>`;
+    return step(true, false, "Built") + step(trained, st.key === "draft" || st.key === "training" || st.key === "changed", st.key === "training" ? st.label : a.training ? `Trained ${a.training.score}%` : "Train") + step(live, st.key === "trained", live ? st.label.replace("Live · ", "Live ") : "Deploy");
+  }
+  function stageChip(a) { const st = agentStage(a); return `<span class="ag-stage s-${st.key} ${st.ok === false ? "low" : ""}"><i></i>${esc(st.label)}</span>`; }
+  // The buttons that move an agent along: one primary, the rest secondary.
+  function lifecycleButtons(a, size = "") {
+    const st = agentStage(a), b = (cls, act, ic, label) => `<button class="btn ${size} ${cls}" data-action="${act}" data-id="${a.id}">${icon(ic)}${label}</button>`;
+    if (st.key === "training") return b("", "train-results", "pulse", "View training") + b("primary", "run-agent", "play", "Run");
+    if (st.key === "draft" || st.key === "changed") return (a.training ? b("ghost", "train-results", "chart", "Results") : "") + b("primary", "train-agent", "flask", a.training ? "Retrain" : "Train agent") + b("", "run-agent", "play", "Run");
+    if (st.key === "trained") return b("ghost", "train-results", "chart", "Results") + b("primary", "deploy-agent", "share", "Deploy") + b("", "run-agent", "play", "Run");
+    return b("ghost", "train-results", "chart", "Results") + b("", "train-agent", "flask", "Retrain") + b("primary", "run-agent", "play", "Run");
+  }
+  async function trainAgent(id) {
+    const a = S.agents.find(x => x.id === id); if (!a || ui.training[id]) return;
+    const run = ui.training[id] = { phase: "cases", done: 0, total: TRAIN_CASES, cases: [], error: "" };
+    const refresh = () => { renderTraining(id); refreshAgentSurfaces(); };
+    openTraining(id); refresh();
+    try {
+      const brief = `Name: ${a.name}\nDescription: ${a.description || ""}\nInstructions:\n${a.instructions || ""}`;
+      const cases = jsonIn(await askOnce({ model: judgeModel(), system: "[task: training-cases] You design realistic test cases for AI agents. Reply with JSON only.",
+        user: `${brief}\n\nWrite ${TRAIN_CASES} test requests a real user would send this agent. Make one an edge case, and one a request it should decline, ask about or escalate according to its instructions. Include any pasted content the request needs (for example the emails or the invoice), so the agent can answer without tools.\nReturn ONLY {"cases":[{"input":"the user's message","expect":"what a good answer must do, one sentence"}]}` })).cases;
+      run.cases = (cases || []).slice(0, TRAIN_CASES).map(c => ({ input: String(c.input || ""), expect: String(c.expect || "") }));
+      if (!run.cases.length) throw new Error("Barry couldn't write test cases for this agent.");
+      run.total = run.cases.length; run.phase = "running"; refresh();
+      const model = a.model || S.settings.defaultModel;
+      await Promise.all(run.cases.map(async c => {
+        try { c.output = await askOnce({ model, system: agentSystem(a), user: c.input, think: "low" }); } catch (e) { c.output = ""; c.error = e.message; }
+        run.done++; refresh();
+      }));
+      run.phase = "grading"; refresh();
+      const g = jsonIn(await askOnce({ model: judgeModel(), system: "[task: training-grade] You grade AI agent answers strictly but fairly. Reply with JSON only.",
+        user: `${brief}\n\nGrade each answer against what it was expected to do and against the agent's instructions.\n${JSON.stringify(run.cases.map((c, i) => ({ n: i + 1, request: c.input, expected: c.expect, answer: (c.output || "(no answer)").slice(0, 3000) })), null, 1)}\n\nReturn ONLY {"results":[{"n":1,"pass":true,"score":0-100,"note":"one short sentence on why"}],"suggestions":["up to 3 concrete changes to the instructions that would fix what failed"]}` }));
+      (g.results || []).forEach(r => { const c = run.cases[(+r.n || 0) - 1]; if (c) Object.assign(c, { pass: !!r.pass, score: Math.max(0, Math.min(100, +r.score || 0)), note: String(r.note || "") }); });
+      const score = Math.round(run.cases.reduce((n, c) => n + (c.score || 0), 0) / run.cases.length);
+      a.training = { status: "done", at: nowISO(), score, passed: run.cases.filter(c => c.pass).length, total: run.cases.length, cases: run.cases, suggestions: (g.suggestions || []).map(String).slice(0, 3), model: modelName(model) };
+      save(); delete ui.training[id]; refresh();
+      toast(score >= TRAIN_PASS ? `${a.name} passed training · ${score}%` : `${a.name} needs work · ${score}%`);
+    } catch (e) {
+      run.error = e.message || "Training stopped."; run.phase = "failed"; refresh();
+      setTimeout(() => { if (ui.training[id] === run) { delete ui.training[id]; refreshAgentSurfaces(); } }, 400);
+    }
+  }
+  // Everything that shows an agent's stage: the editor's top bar, agent cards and in-chat agent cards.
+  function refreshAgentSurfaces() {
+    if (ui.view === "agent") { const tb = $("#ag-life"); if (tb) { const a = agentById(ui.agentId); if (a) tb.innerHTML = stageChip(a) + lifecycleButtons(a); } }
+    else if (ui.view === "agents" || ui.view === "chat") renderMainKeepScroll();
+  }
+  function openTraining(id) { ui.trainOpen = id; renderTraining(id, true); }
+  function renderTraining(id, force) {
+    if (!force && (ui.trainOpen !== id || !$("#layer .train-win"))) return;
+    const a = agentById(id); if (!a) return;
+    const run = ui.training[id], t = a.training;
+    const steps = [["cases", "Write tests"], ["running", "Run agent"], ["grading", "Grade"], ["done", "Results"]];
+    const phase = run ? run.phase : t ? "done" : "cases", pi = steps.findIndex(s => s[0] === phase);
+    const stepper = `<ol class="tr-steps">${steps.map(([k, l], i) => `<li class="${i < pi || (phase === "done" && !run) ? "done" : i === pi ? "on" : ""}"><span>${i < pi || (phase === "done" && !run) ? icon("check") : i + 1}</span>${l}</li>`).join("")}</ol>`;
+    let body;
+    if (run && run.phase === "failed") body = `<div class="tr-fail">${icon("alert")}<b>Training stopped</b><p>${esc(run.error)}</p></div>`;
+    else if (run) body = `<div class="tr-live"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${run.phase === "cases" ? "Writing test requests from the instructions…" : run.phase === "running" ? `Running ${esc(a.name)} on test ${Math.min(run.done + 1, run.total)} of ${run.total}…` : "Grading the answers…"}</b>
+        <div class="tr-bar"><i style="width:${run.phase === "cases" ? 8 : run.phase === "running" ? 15 + 70 * run.done / run.total : 92}%"></i></div>
+        ${run.cases.length ? `<ul class="tr-queue">${run.cases.map(c => `<li class="${c.output != null ? "done" : ""}">${c.output != null ? icon("check") : `<span class="spinner sm"></span>`}<span>${esc(trunc(c.input, 90))}</span></li>`).join("")}</ul>` : ""}</div>`;
+    else if (t) {
+      const ok = t.score >= TRAIN_PASS;
+      body = `<div class="tr-score"><div class="tr-ring ${ok ? "ok" : "low"}" style="--p:${t.score}"><b>${t.score}<small>%</small></b></div>
+          <div><b>${ok ? "Ready to deploy" : "Not ready yet"}</b><p>${t.passed} of ${t.total} tests passed · graded ${new Date(t.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ran on ${esc(t.model || "")}</p>${ok ? "" : `<p class="tr-warn">Aim for ${TRAIN_PASS}% or more. Apply the suggested fixes, then retrain.</p>`}</div></div>
+        <div class="tr-cases">${t.cases.map((c, i) => `<details class="tr-case ${c.pass ? "pass" : "fail"}" data-i="${i}"><summary><span class="tr-badge">${c.pass ? icon("check") : icon("x")}</span><span class="tr-q">${esc(c.input)}</span><em>${c.score != null ? c.score : "–"}</em></summary>
+            <div class="tr-detail"><p><b>Expected</b>${esc(c.expect)}</p><p><b>Grader</b>${esc(c.note || c.error || "")}</p><div class="tr-out"><b>${esc(a.name)} answered</b><div class="md">${md(c.output || "_No answer_")}</div></div></div></details>`).join("")}</div>
+        ${t.suggestions && t.suggestions.length ? `<div class="tr-sugg"><b>${icon("sparkles")}Suggested fixes</b><ul>${t.suggestions.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${isBuiltinBank(a) ? "" : `<button class="btn sm" data-action="train-improve" data-id="${a.id}">${icon("edit")}Apply to instructions</button>`}</div>` : ""}`;
+    } else body = `<div class="tr-live"><b>Not trained yet</b><p>Training writes ${TRAIN_CASES} test requests from the instructions, runs the agent on them and grades every answer.</p></div>`;
+    const stale = t && !run && (a.updatedAt || "") > t.at;
+    const foot = run ? `<span class="grow"></span><button class="btn" data-action="close-modal">Run in background</button>`
+      : `${stale ? `<span class="tr-stale">${icon("info")}Edited since this run</span>` : ""}<span class="grow"></span>
+         ${isBuiltinBank(a) ? "" : `<button class="btn" data-action="train-agent" data-id="${a.id}">${icon("flask")}${t ? "Retrain" : "Train agent"}</button>`}
+         ${t && !isBuiltinBank(a) ? `<button class="btn primary" data-action="deploy-agent" data-id="${a.id}" ${stale ? "disabled title=\"Retrain after your edits first\"" : ""}>${icon("share")}Deploy</button>` : ""}`;
+    const html = `<div class="train-win"><div class="modal-head"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><div class="tr-h"><h2>Train ${esc(a.name)}</h2><small>Test it before people rely on it</small></div><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      ${stepper}<div class="modal-body">${body}</div><div class="modal-foot">${foot}</div></div>`;
+    const host = $("#layer .modal.train-modal");
+    if (host) { const sb = host.querySelector(".modal-body"), top = sb ? sb.scrollTop : 0, open = [...host.querySelectorAll("details[open]")].map(d => d.dataset.i); host.innerHTML = html; const nb = host.querySelector(".modal-body"); if (nb) nb.scrollTop = top; open.forEach(i => { const d = host.querySelector(`details[data-i="${i}"]`); if (d) d.open = true; }); }
+    else modal(html, "wide train-modal");
+  }
+  async function improveFromTraining(id) {
+    const a = S.agents.find(x => x.id === id); if (!a || !a.training) return;
+    const btn = $('[data-action="train-improve"]'); if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner sm"></span>Rewriting…`; }
+    try {
+      const out = await askOnce({ model: judgeModel(), system: "[task: training-improve] You improve AI agent instructions. Reply with the full new instructions only, no preamble.",
+        user: `Current instructions:\n${a.instructions}\n\nWhat failed in testing:\n${a.training.cases.filter(c => !c.pass).map(c => `- ${c.input} → ${c.note}`).join("\n") || "(nothing failed)"}\n\nApply these fixes:\n${a.training.suggestions.map(s => `- ${s}`).join("\n")}\n\nKeep the same structure and voice. Return the complete updated instructions.` });
+      if (out.trim().length > 40) { a.instructions = out.trim(); touchAgent(a); toast("Instructions updated. Retrain to check them"); }
+    } catch (e) { toast(e.message || "Couldn't rewrite the instructions"); }
+    renderTraining(id, true); if (ui.view === "agent") renderEditorKeep(); else refreshAgentSurfaces();
+  }
+  function openDeploy(id) {
+    const a = agentById(id); if (!a || !a.training) return;
+    const t = a.training, v = ((a.deployed && a.deployed.version) || 0) + 1, low = t.score < TRAIN_PASS;
+    ui.deployTarget = a.inBank ? "company" : (a.deployed && a.deployed.target) || "me";
+    modal(`<div class="modal-head"><h2>Deploy ${esc(a.name)}</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body">
+        <div class="dp-sum"><div><small>Training</small><b class="${low ? "low" : "ok"}">${t.score}% · ${t.passed}/${t.total} passed</b></div><div><small>Model</small><b>${esc(a.model ? modelName(a.model) : modelName(S.settings.defaultModel))}</b></div><div><small>Version</small><b>v${v}</b></div></div>
+        <div class="dp-targets">
+          <button class="dp-t ${ui.deployTarget === "me" ? "on" : ""}" data-action="deploy-target" data-t="me">${icon("users")}<span><b>Just me</b><small>Live in your agents and chats. You can share it later.</small></span><i class="ob-radio"></i></button>
+          <button class="dp-t ${ui.deployTarget === "company" ? "on" : ""}" data-action="deploy-target" data-t="company">${icon("building")}<span><b>My company</b><small>Published to the Company bank so colleagues can run it.</small></span><i class="ob-radio"></i></button>
+        </div>
+        ${low ? `<p class="dp-warn">${icon("alert")}It scored below ${TRAIN_PASS}%. You can still deploy it, but people may get weak answers.</p>` : ""}
+      </div>
+      <div class="modal-foot"><button class="btn ghost" data-action="train-results" data-id="${a.id}">Back to results</button><span class="grow"></span><button class="btn primary" data-action="deploy-confirm" data-id="${a.id}">${icon("share")}${low ? "Deploy anyway" : `Deploy v${v}`}</button></div>`);
+  }
+  function deployAgent(id) {
+    const a = S.agents.find(x => x.id === id); if (!a) return;
+    const target = ui.deployTarget || "me", v = ((a.deployed && a.deployed.version) || 0) + 1;
+    if (target === "company") a.inBank = true;
+    a.deployed = { at: nowISO(), version: v, target, score: a.training ? a.training.score : null };
+    save(); closeModal(); refreshAgentSurfaces(); if (ui.view === "agent") renderEditorKeep();
+    toast(`${a.name} v${v} is live${target === "company" ? " for your company" : ""}`);
+  }
   function viewAgentEditor() {
     const a = agentById(ui.agentId);
     if (!a) { ui.view = "agents"; return viewAgents(); }
@@ -1175,8 +2402,8 @@ Write in the language the person uses.` }],
       ${ro ? `<button class="btn" data-action="copy-agent" data-id="${a.id}">${icon("plus")}Add to my agents</button>`
            : `<span class="saved" id="saved">${icon("check")}Saved</span>
               <button class="icon-btn" data-action="delete-agent" data-id="${a.id}" title="Delete agent">${icon("trash")}</button>
-              <button class="btn" data-action="toggle-bank" data-id="${a.id}">${icon("share")}${a.inBank ? "In company bank" : "Share to company bank"}</button>`}
-      <button class="btn primary" data-action="run-agent" data-id="${a.id}">${icon("play")}Run agent</button></div>`;
+              <button class="btn" data-action="share-open" data-kind="agent" data-id="${a.id}">${icon("share")}${a.inBank ? "Shared · Company bank" : (a.sharedWith || []).length ? `Shared · ${a.sharedWith.length}` : "Share"}</button>`}
+      ${ro ? `<button class="btn primary" data-action="run-agent" data-id="${a.id}">${icon("play")}Run agent</button>` : `<span class="ag-life" id="ag-life">${stageChip(a)}${lifecycleButtons(a)}</span>`}</div>`;
     const sec = (title, help, body) => `<div class="ed-sec"><h3>${title}</h3>${help ? `<p class="help">${help}</p>` : '<div style="height:12px"></div>'}${body}</div>`;
     const caps = D.INTEGRATIONS.map(x => {
       const on = (a.integrations || []).includes(x.id);
@@ -1186,7 +2413,7 @@ Write in the language the person uses.` }],
     const form = `<div class="ed-form" data-agent="${a.id}">
       ${ro ? `<div class="ro-banner">${icon("building")}<span>This agent is from the Company bank. Add it to your agents to customise it — or just run it.</span><button class="btn sm" data-action="copy-agent" data-id="${a.id}">Add to my agents</button></div>` : ""}
       ${sec("Identity", "Name, icon and the description people see on the agent card.", `
-        <div class="ident"><div style="position:relative"><button class="emoji-btn" ${ro ? "disabled" : 'data-action="emoji-pick"'} title="Change icon">${esc(a.icon)}</button></div>
+        <div class="ident"><div style="position:relative"><button class="emoji-btn ag ${agentTint(a)}" ${ro ? "disabled" : 'data-action="emoji-pick"'} title="Change icon">${agentGlyph(a)}</button></div>
           <div style="display:grid;gap:10px">
             <input class="input title" data-field="name" value="${esc(a.name)}" placeholder="Agent name" ${dis}>
             <textarea class="textarea autosize" data-field="description" rows="2" placeholder="What does this agent do?" ${dis}>${esc(a.description)}</textarea>
@@ -1219,7 +2446,7 @@ Write in the language the person uses.` }],
     if (ui.preview.agentId !== a.id) ui.preview = { agentId: a.id, messages: [], requestId: null };
     const p = ui.preview;
     const model = a.model || S.settings.defaultModel;
-    const hero = `<div class="p-hero"><span class="em">${esc(a.icon)}</span><h2>${esc(a.name || "Untitled agent")}</h2><p>${esc(a.description || "Describe your agent on the left and try it here.")}</p>
+    const hero = `<div class="p-hero"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><h2>${esc(a.name || "Untitled agent")}</h2><p>${esc(a.description || "Describe your agent on the left and try it here.")}</p>
       ${a.inputType === "form" && a.formFields && a.formFields.length ? `<div style="width:100%;max-width:440px;text-align:left;margin-top:10px">${formRun(a, "preview")}</div>`
         : (a.starters || []).filter(Boolean).length ? `<div class="starters">${a.starters.filter(Boolean).map(s => `<button data-action="preview-starter" data-text="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     return `<div class="preview" id="preview"><div class="preview-head"><span id="preview-title">Preview: ${esc(a.name || "Untitled agent")}</span><span class="grow"></span>
@@ -1259,8 +2486,8 @@ Write in the language the person uses.` }],
     const list = ui.intCat === "All" ? D.INTEGRATIONS : D.INTEGRATIONS.filter(x => x.cat === ui.intCat);
     const pcard = p => {
       const ok = !!ui.keys[p];
-      if (p === "barry") return `<div class="pcard"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember</b>${ui.barryLive ? '<span class="badge ok">Live</span>' : '<span class="badge wait">Coming soon</span>'}</div>
-        <p>${ui.barryLive ? `Connected to ${esc(S.settings.barryBaseUrl)}.` : "Your company's own model. It appears as Barry Ember in the model picker and switches on once its endpoint is live."}</p>
+      if (p === "barry") return `<div class="pcard"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember</b>${ui.barryLive ? '<span class="badge ok">Company model</span>' : '<span class="badge ok">Built in</span>'}</div>
+        <p>${ui.barryLive ? `Connected to ${esc(S.settings.barryBaseUrl)}.` : "Works now on Barry's built-in engine. Add your company model's endpoint in Settings › AI models and Barry Ember answers from there."}</p>
         <div class="row"><button class="btn sm" data-action="settings">${icon("settings")}Configure</button></div></div>`;
       return `<div class="pcard"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name}</b>${ok ? '<span class="badge ok">Connected</span>' : '<span class="badge coral">No key</span>'}</div>
         <p>${ok ? `API key ${esc(ui.keys[p])} · ${(ui.models[p] || []).length} chat models available` : "Add an API key in Settings to use these models."}</p>
@@ -1419,9 +2646,9 @@ Write in the language the person uses.` }],
   }
   function signInChoices(prefix) {
     return `<div class="sso-btns">
-      <button class="sso-btn" data-action="${prefix}-provider" data-p="microsoft"><img src="assets/logos/microsoft.svg" alt="">Continue with Microsoft</button>
       <button class="sso-btn" data-action="${prefix}-provider" data-p="google"><img src="assets/logos/google.png" alt="">Continue with Google</button>
-      <button class="sso-btn alt" data-action="${prefix === "ob" ? "ob-sso-start" : "mon-sso-start"}">${icon("key")}Other company sign-in (Okta and more)</button></div>`;
+      <button class="sso-btn" data-action="${prefix}-provider" data-p="microsoft"><img src="assets/logos/microsoft.svg" alt="">Continue with Microsoft</button>
+      <button class="sso-btn alt" data-action="${prefix === "ob" ? "ob-sso-start" : "mon-sso-start"}">${icon("key")}Continue with SSO<small>Okta, Entra ID and more</small></button></div>`;
   }
   const providerName = p => p === "google" ? "Google" : p === "microsoft" ? "Microsoft" : "your company";
   async function runProviderSignIn(provider) {
@@ -1442,104 +2669,163 @@ Write in the language the person uses.` }],
         : `${sso.state === "failed" ? `<p class="mon-msg bad" style="font-size:14px">${esc(sso.message || "")}</p>` : `<p style="margin:0;color:var(--text-3)">Links your activity and profile to you, not just to this Mac.</p>`}${signInChoices("mon")}`}</div>`);
   }
 
-  // ───────────────────────── Onboarding (first launch; full window, one step at a time)
-  const OB_STEPS = [["welcome", "Welcome"], ["monitor", "Barry Monitor"], ["company", "Your company"], ["signin", "Sign in"], ["profile", "About you"], ["permissions", "Permissions"], ["done", "Ready"]];
-  function startOnboarding() { closeModal(); ui.ob = { step: "welcome" }; renderOnboarding(); }
+  // ───────────────────────── Onboarding (first launch): sign in, who you are, then Barry Monitor.
+  // One card: the step on the left, a live preview of Barry on the right, progress dots below.
+  const OB_STEPS = [["signin", "Sign in"], ["profile", "About you"], ["department", "Your team"], ["experience", "AI experience"], ["monitor", "Barry Monitor"], ["permissions", "Permissions"], ["done", "Ready"]];
+  // Job functions: always all of them, as stable keys, so analytics can group people the same way in every company.
+  const JOB_FUNCTIONS = [["leadership", "Leadership", "flag"], ["operations", "Operations", "settings"], ["it", "IT", "display"], ["engineering", "Engineering", "code"], ["data", "Data", "chart"], ["marketing", "Marketing", "megaphone"],
+    ["sales", "Sales", "target"], ["customer_success", "Customer success", "heart"], ["hr", "HR", "users"], ["finance", "Finance", "dollar"], ["legal", "Legal", "scale"], ["other", "Other", "more"]];
+  const jobFunctionLabel = k => (JOB_FUNCTIONS.find(x => x[0] === k) || [])[1] || "";
+  // The company's own department that matches a job function, if it has one (e.g. "Customer success" → "Customer Service").
+  const matchDept = (deps, k) => { const l = jobFunctionLabel(k).toLowerCase(), w = l.split(" ")[0]; return k && k !== "other" ? (deps || []).find(d => d.name.toLowerCase() === l) || (deps || []).find(d => d.name.toLowerCase().startsWith(w)) : null; };
+  const deptIcon = n => { const s = String(n || "").toLowerCase();
+    return !s ? "building" : /lead|exec|manag|board|founder|c-suite/.test(s) ? "flag" : /financ|accounting|payroll|procure|treasur/.test(s) ? "dollar" : /oper|logist|supply|facilit/.test(s) ? "settings"
+      : /^it$|^it |tech|helpdesk|infra|security/.test(s) ? "display" : /engin|develop|product/.test(s) ? "code" : /data|analyt|insight|^bi$/.test(s) ? "chart" : /market|brand|comms/.test(s) ? "megaphone"
+      : /sales|business dev|account manag/.test(s) ? "target" : /customer|support|service|success/.test(s) ? "heart" : /^hr$|human|people|talent|recruit/.test(s) ? "users" : /legal|complian|risk/.test(s) ? "scale" : "building"; };
+  const OB_AI = [["new", "I'm new to AI", "sprout"], ["tried", "I've tried AI tools a few times", "sparkles"], ["regular", "I use AI tools regularly at work", "briefcase"], ["build", "I build with AI (agents, workflows, APIs)", "wrench"]];
+  // First things to ask Barry, by team (used in the preview and on the last step).
+  const TEAM_TRIES = {
+    flag: ["Summarise this week across my teams", "Draft a board update from these notes", "What's slowing our biggest process down?"],
+    settings: ["Map our order-to-delivery process", "Find steps an agent could take over", "Turn this checklist into an SOP"],
+    display: ["Triage this week's IT tickets", "Write a how-to for resetting MFA", "Which tools does my team use most?"],
+    code: ["Explain this stack trace", "Review this pull request description", "Outline a design doc for this feature"],
+    chart: ["Chart this CSV by month", "Write SQL for weekly active users", "Explain this dashboard to a manager"],
+    megaphone: ["Write a launch email for this feature", "Summarise our last campaign's results", "Draft three LinkedIn posts from this blog"],
+    target: ["Prep me for my next customer call", "Draft a follow-up after a demo", "Summarise my open deals"],
+    heart: ["Draft a reply to this upset customer", "Summarise this week's support themes", "Turn this ticket into a help article"],
+    users: ["Draft a job description for an analyst", "Summarise this policy for new starters", "Plan a 30-day onboarding"],
+    dollar: ["Map my invoice approval process", "Explain this variance in plain words", "Draft a payment reminder"],
+    scale: ["Summarise this contract's key terms", "List the risks in this NDA", "Draft a reply to this legal query"],
+    building: ["Summarise what I worked on today", "Map a process I do every week", "Draft a reply to my latest email"]
+  };
+  const triesFor = dept => TEAM_TRIES[deptIcon(dept)];
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function startOnboarding() { closeModal(); ui.ob = { step: "signin", p: Object.assign({}, S.profile) }; renderOnboarding(); obLoadProfile(); }
   function obGo(step) { ui.ob = Object.assign({}, ui.ob, { step, error: "" }); renderOnboarding(); if (step === "profile") obLoadProfile(); }
   function obNext() {
-    const st = ui.ob.step, m = ui.monitor || {};
-    if (st === "company" && ui.ob.noCompany) return obGo("permissions");
-    if (st === "signin" && !(m.signedIn || ui.ob.signedIn)) return obGo("permissions");
-    const i = OB_STEPS.findIndex(x => x[0] === st);
+    const i = OB_STEPS.findIndex(x => x[0] === ui.ob.step);
+    if (ui.ob.step === "experience") obSendProfile();
     obGo(OB_STEPS[Math.min(i + 1, OB_STEPS.length - 1)][0]);
   }
-  function obBack() {
-    const i = OB_STEPS.findIndex(x => x[0] === ui.ob.step);
-    let prev = OB_STEPS[Math.max(0, i - 1)][0];
-    if (prev === "profile" && !((ui.monitor || {}).signedIn)) prev = "signin";
-    if ((prev === "signin" || prev === "profile") && ui.ob.noCompany) prev = "company";
-    obGo(prev);
-  }
+  function obBack() { const i = OB_STEPS.findIndex(x => x[0] === ui.ob.step); obGo(OB_STEPS[Math.max(0, i - 1)][0]); }
   function obStatusChanged() {
     if (!ui.ob) return;
     const sso = (ui.monitor && ui.monitor.sso) || {};
     if (ui.ob.step === "signin") { if (sso.state === "completed") { ui.ob.signedIn = true; obGo("profile"); } else renderOnboarding(); }
-    else if (ui.ob.step === "permissions" || ui.ob.step === "done" || ui.ob.step === "company") renderOnboarding();
+    else if (ui.ob.step === "permissions" || ui.ob.step === "done") renderOnboarding();
   }
+  // Names and the company's departments from the Barry server (after sign-in), without overwriting what was typed.
   async function obLoadProfile() {
-    ui.ob.profile = null;
     let r; try { r = await bridge.call("monitorProfileGet", {}); } catch { r = null; }
-    if (ui.ob && ui.ob.step === "profile") { ui.ob.profile = (r && r.profile) || {}; ui.ob.departments = (r && r.departments) || []; renderOnboarding(); }
+    if (!ui.ob || !r) return;
+    const sp = r.profile || {}, p = ui.ob.p;
+    ui.ob.server = sp; ui.ob.departments = (r.departments || []).filter(d => d && d.name);
+    for (const k of ["firstName", "lastName", "position"]) if (!p[k] && sp[k]) p[k] = sp[k];
+    if (!p.department && sp.departmentId) { const d = ui.ob.departments.find(x => String(x.id) === String(sp.departmentId)); if (d) { p.department = d.name; p.departmentId = d.id; } }
+    if (!p.jobFunction && p.department) { const f = JOB_FUNCTIONS.find(([k]) => k !== "other" && matchDept([{ name: p.department }], k)); if (f) p.jobFunction = f[0]; }
+    const typing = $("#onboard") && $("#onboard").contains(document.activeElement) && document.activeElement.matches("input, textarea");
+    if (!typing && ["profile", "department"].includes(ui.ob.step)) renderOnboarding();
+  }
+  function obKeep(patch) { Object.assign(ui.ob.p, patch); S.profile = Object.assign({}, S.profile, patch); save(); }
+  function obSendProfile() {
+    const p = ui.ob.p, sp = ui.ob.server || {};
+    bridge.call("monitorProfileSave", { profile: { firstName: p.firstName || "", lastName: p.lastName || "", departmentId: p.departmentId || "", department: p.department || "", position: p.position || "", roleDescription: sp.roleDescription || "",
+      jobFunction: p.jobFunction || "", jobFunctionOther: p.jobFunctionOther || "", aiExperience: p.aiExperience || "" } }).catch(() => {});
+  }
+  // Google, Microsoft and company SSO need the company code first: the Barry server uses it to find the company.
+  async function obEnsureCompany() {
+    const m = ui.monitor || {};
+    if (m.orgCode || ui.ob.orgSet) return true;
+    const inp = $('#onboard [data-ob="org"]'), org = inp ? inp.value.trim() : (ui.ob.org || "");
+    ui.ob.org = org;
+    if (!UUID_RE.test(org)) { ui.ob.error = org ? "The company code looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx." : "Add the company code from your Barry admin first."; renderOnboarding(); return false; }
+    try { const r = await bridge.call("monitorSetup", { orgCode: org, username: m.username || "", hubUrl: m.hubUrl || "" }); if (r && typeof r === "object") ui.monitor = r; } catch {}
+    ui.ob.orgSet = true; ui.ob.noCompany = false; ui.ob.error = ""; return true;
+  }
+  function obPreview(step) {
+    const p = ui.ob.p || {}, m = ui.monitor || {};
+    const chat = (lines, named = true) => `<div class="obp-chat"><h3><b>${named && p.firstName ? `Hi ${esc(p.firstName)}.` : "Welcome to Barry."}</b> <span>What should we work on?</span></h3>
+      <div class="obp-comp"><span>Ask anything, @ for context</span><i>${icon("plus")}</i></div>
+      ${lines ? `<div class="obp-sug">${lines.map(l => `<div>${icon("sparkles")}<span>${esc(l)}</span></div>`).join("")}</div>` : `<div class="obp-skel"><i></i><i></i><i></i></div>`}</div>`;
+    if (step === "profile") {
+      const full = [p.firstName, p.lastName].filter(Boolean).join(" ");
+      return `<div class="obp-app"><div class="obp-side"><div class="obp-logo">Barry<i>.</i></div><i></i><i></i><i></i><i class="s"></i><i class="s"></i>
+        <div class="obp-me"><span class="obp-av" id="obp-av">${esc((p.firstName || "·").charAt(0).toUpperCase())}</span><b id="obp-name">${esc(full || "Your name")}</b></div></div><div class="obp-pane"></div></div>`;
+    }
+    if (step === "monitor" || step === "permissions") {
+      const rows = [["Google Chrome", 96], ["Microsoft Excel", 52], ["Slack", 31], ["Outlook", 22]];
+      return `<div class="obp-mon"><div class="obp-mon-h"><b>Today on this Mac</b><span>3h 21m active</span></div>${rows.map(([n, v]) => `<div class="obp-row"><span>${n}</span><i style="--w:${v}%"></i></div>`).join("")}
+        <p>${icon("check")}Never what you type, your screen or your clipboard</p></div>`;
+    }
+    if (step === "signin") return chat(null, false);
+    const fn = p.jobFunction && p.jobFunction !== "other" ? jobFunctionLabel(p.jobFunction) : p.department;
+    if (step === "department") return chat(p.jobFunction ? triesFor(fn) : null);
+    if (step === "experience") return chat(p.aiExperience ? triesFor(fn) : null);
+    return chat(triesFor(fn));
   }
   function obStepHTML() {
-    const ob = ui.ob, m = ui.monitor || {}, sso = m.sso || {};
-    const head = (eyebrow, title, sub) => `<div class="ob-eyebrow">${esc(eyebrow)}</div><h1 class="ob-title">${title}</h1>${sub ? `<p class="ob-sub">${sub}</p>` : ""}`;
+    const ob = ui.ob, m = ui.monitor || {}, sso = m.sso || {}, p = ob.p;
+    const head = (title, sub) => `<h1 class="ob-title">${title}</h1>${sub ? `<p class="ob-sub">${sub}</p>` : ""}`;
     const err = ob.error ? `<p class="ob-err">${esc(ob.error)}</p>` : "";
     switch (ob.step) {
-      case "welcome": return { body: head("Welcome", "Welcome to Barry<i>.</i>", "Your AI workspace for work. Setup takes about two minutes.") + `
-          <div class="ob-tiles">
-            <div class="ob-tile t1">${icon("sparkles")}<b>Ask the best AI models</b><span>Claude, GPT and Barry Ember in one place, with your files and tools.</span></div>
-            <div class="ob-tile t2">${icon("plug")}<b>Connect your work tools</b><span>Gmail, Drive, Outlook, Notion, Salesforce and 40 more.</span></div>
-            <div class="ob-tile t3">${icon("pulse")}<b>See how your work happens</b><span>Barry Monitor maps your processes and finds work an agent can take over.</span></div></div>`,
-        next: "Get started", back: false };
-      case "monitor": return { body: head("Barry Monitor", "Barry Monitor comes with Barry", "It records how your work happens so Barry can show where your time goes, map your processes and find work an agent could take over.") + `
-          <div class="mon-two"><div><b>Records</b><ul><li>Which app is in front, and for how long</li><li>The address of the page in your browser</li><li>Window titles, if your company allows it</li><li>Idle, screen lock and meetings</li></ul></div>
-            <div><b>Never records</b><ul><li>What you type</li><li>Your screen or screenshots</li><li>Your clipboard</li><li>File or page contents</li></ul></div></div>
-          <p class="ob-note">It keeps your activity on this Mac. If you connect a company, its privacy rules apply and activity from then on is shared with it. You can pause it any time from the Barry icon in the menu bar.</p>`, next: "Continue" };
-      case "company": {
-        const provisioned = m.configSource === "company install" && m.orgCode;
-        if (provisioned) return { body: head("Your company", "Your company has set up Barry", "Barry Monitor will send your activity to your company's Barry workspace.") + `
-            <div class="ob-card">${icon("check")}<div><b>${esc(m.orgName || "Your company")}</b><span>Company code ${esc(m.orgCodeShort || "")} · set up by your IT team</span></div></div>`, next: "Continue" };
-        return { body: head("Your company", "Connect to your company", "Enter the company code from your Barry admin. It links this Mac to your company's Barry workspace.") + `
-            <div class="field"><label>Company code</label><input class="input mono" data-ob="org" value="${esc(ob.org || m.orgCode || "")}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" autofocus></div>
-            <div class="field"><label>Your work email</label><input class="input" data-ob="user" value="${esc(ob.user || (m.username && m.username.includes("@") ? m.username : ""))}" placeholder="you@company.com" autocomplete="email"></div>${err}
-            <button class="linkish ob-skip" data-action="ob-no-company">I don't have a company code. Track on this Mac only</button>`, next: "Continue", nextAction: "ob-company-save" };
-      }
       case "signin": {
-        if (m.signedIn || ob.signedIn) return { body: head("Sign in", "You're signed in", `Your activity is linked to <b>${esc(m.ssoUser || "your work account")}</b>.`), next: "Continue" };
-        if (ob.ssoStarting) return { body: head("Sign in", "Sign in with your work account", "") + `<div class="sso-wait"><span class="spinner"></span><p>Connecting to your company's sign-in…</p></div>`, next: null };
-        if (sso.state === "pending" && sso.provider) {
-          return { body: head("Sign in", "Continue in your browser", `We opened ${providerName(sso.provider)} sign-in in your browser. Choose your work account, then come back here.`) + `
-            <div class="sso-wait"><span class="spinner"></span><p>Waiting for ${providerName(sso.provider)}…</p></div>`, next: null, extra: `<button class="btn ghost" data-action="ob-sso-cancel">Cancel</button>` };
-        }
+        if (m.signedIn || ob.signedIn) return { body: head("You're signed in", `Barry links your work to <b>${esc(m.ssoUser || "your work account")}</b>.`), next: "Continue", back: false };
+        if (ob.ssoStarting) return { body: head("Sign in", "") + `<div class="sso-wait"><span class="spinner"></span><p>Connecting to your company's sign-in…</p></div>`, back: false };
+        if (sso.state === "pending" && sso.provider) return { body: head("Continue in your browser", `We opened ${providerName(sso.provider)} sign-in in your browser. Choose your work account, then come back here.`)
+          + `<div class="sso-wait"><span class="spinner"></span><p>Waiting for ${providerName(sso.provider)}…</p></div>`, skip: "Cancel", skipAction: "ob-sso-cancel", back: false };
         if (sso.state === "pending") {
           const uri = sso.verificationUriComplete || sso.verificationUri || "";
-          return { body: head("Sign in", "Finish signing in in your browser", `We opened your company's sign-in page. Sign in with your work account${sso.userCode ? " and enter this code if it asks for one" : ""}.`) + `
-            ${sso.userCode ? `<div class="sso-code">${esc(sso.userCode)}<button class="btn sm ghost" data-action="copy-text" data-text="${esc(sso.userCode)}">${icon("copy")}Copy</button></div>` : ""}
-            <div class="sso-wait"><span class="spinner"></span><p>Waiting for you to sign in…</p>${uri ? `<button class="linkish" data-action="open-url" data-url="${esc(uri)}">Open the page again</button>` : ""}</div>`,
-            next: null, extra: `<button class="btn ghost" data-action="ob-sso-cancel">Cancel</button>` };
+          return { body: head("Finish signing in in your browser", `We opened your company's sign-in page. Sign in with your work account${sso.userCode ? " and enter this code if it asks for one" : ""}.`)
+            + `${sso.userCode ? `<div class="sso-code">${esc(sso.userCode)}<button class="btn sm ghost" data-action="copy-text" data-text="${esc(sso.userCode)}">${icon("copy")}Copy</button></div>` : ""}
+            <div class="sso-wait"><span class="spinner"></span><p>Waiting for you to sign in…</p>${uri ? `<button class="linkish" data-action="open-url" data-url="${esc(uri)}">Open the page again</button>` : ""}</div>`, skip: "Cancel", skipAction: "ob-sso-cancel", back: false };
         }
-        const failed = sso.state === "failed";
-        return { body: head("Sign in", "Sign in with your work account", "This links your activity and profile to you, not just to this Mac, using your company's single sign-on.") + `
-            ${failed ? `<p class="ob-err">${esc(sso.message || "Sign-in didn't complete.")}</p>` : ""}
-            ${signInChoices("ob")}
-            <p class="ob-note">Use the account you sign in to work email with.</p>`,
-          next: failed && sso.errorType === "sso_not_enabled" ? "Continue" : "Skip for now", nextGhost: !(failed && sso.errorType === "sso_not_enabled") };
+        const provisioned = m.configSource === "company install" && m.orgCode, known = m.orgCode || ob.orgSet;
+        return { body: head("Welcome to Barry<i>.</i>", "Sign in with your work account to get started.")
+          + (provisioned || known ? `<div class="ob-card">${icon("check")}<div><b>${esc(m.orgName || "Your company")}</b><span>${provisioned ? "Set up by your IT team" : `Company code ${esc(m.orgCodeShort || String(ob.org || m.orgCode || "").slice(0, 8))}`}</span></div></div>`
+            : `<div class="field"><label>Company code</label><input class="input mono" data-ob="org" value="${esc(ob.org || "")}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" autofocus><small class="ob-hint">From your Barry admin. Links you to your company's Barry workspace.</small></div>`)
+          + err + (sso.state === "failed" ? `<p class="ob-err">${esc(sso.message || "Sign-in didn't complete.")}</p>` : "") + signInChoices("ob"),
+          skip: "Continue without a company account", skipAction: "ob-no-company", back: false };
       }
       case "profile": {
-        const p = ob.profile, deps = ob.departments || [];
-        if (!p) return { body: head("About you", "Tell us about your role", "") + `<div class="sso-wait"><span class="spinner"></span><p>Loading your profile…</p></div>`, next: null };
-        return { body: head("About you", p.firstName ? `Nice to meet you, ${esc(p.firstName)}` : "Tell us about your role", "A few details help Barry understand your work, so your process maps and suggestions fit your role.") + `
-          <div class="prof-grid"><div class="field"><label>First name</label><input class="input" data-prof="firstName" value="${esc(p.firstName || "")}" autocomplete="given-name"></div>
-            <div class="field"><label>Last name</label><input class="input" data-prof="lastName" value="${esc(p.lastName || "")}" autocomplete="family-name"></div></div>
-          <div class="prof-grid"><div class="field"><label>Department</label>${deps.length ? `<select class="select" data-prof="departmentId"><option value="">Choose your department</option>${deps.map(d => `<option value="${esc(d.id)}" ${String(d.id) === String(p.departmentId) ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>` : `<input class="input" data-prof="department" value="${esc(p.department || "")}" placeholder="e.g. Finance">`}</div>
-            <div class="field"><label>Job title</label><input class="input" data-prof="position" value="${esc(p.position || "")}" placeholder="e.g. Accounts payable lead" autocomplete="organization-title"></div></div>
-          <div class="field"><label>What does your work involve?</label><textarea class="input" rows="3" data-prof="roleDescription" placeholder="e.g. I run month-end close, chase supplier invoices and prepare the weekly cash report in Excel and NetSuite.">${esc(p.roleDescription || "")}</textarea></div>${err}
-          <p class="ob-note">Shared with your company's Barry admins. You can change it any time in Settings.</p>`,
-          next: "Save and continue", nextAction: "ob-profile-save", extra: `<button class="btn ghost" data-action="ob-next">Skip</button>` };
+        // Names come from the company's SSO when it shares them; people only type what it doesn't.
+        const sp = ob.server || {}, fromSso = !!(sp.firstName || sp.lastName), signed = !!(m.signedIn || ob.signedIn);
+        return { body: head(fromSso ? "Is this you?" : "Tell us about yourself",
+            fromSso ? "We filled this in from your work account. Fix anything that's wrong, and add your job title if you like."
+              : (signed ? "Your company's sign-in didn't include these, so add them here." : "A few details so Barry fits your work.") + " You can change them any time in Settings.") + `
+          <div class="field"><label>First name</label><input class="input" data-prof="firstName" value="${esc(p.firstName || "")}" autocomplete="given-name" autofocus></div>
+          <div class="field"><label>Last name</label><input class="input" data-prof="lastName" value="${esc(p.lastName || "")}" autocomplete="family-name"></div>
+          <div class="field"><label>Job title <small>Optional</small></label><input class="input" data-prof="position" value="${esc(p.position || "")}" placeholder="e.g. Accounts payable lead" autocomplete="organization-title"></div>${err}`,
+          next: "Continue", nextAction: "ob-profile-save" };
       }
-      case "permissions": return { body: head("Permissions", "Two quick permissions", "Both are optional. Barry Monitor works without them, with a little less detail.") + `
+      case "department": {
+        // Always all twelve job functions, the same ones the admin picks from on the website. A pick is linked to
+        // the company's own team with that name (set up by the admin), so analytics line up everywhere.
+        const other = p.jobFunction === "other";
+        const otherField = other ? `<div class="field"><label>Your team</label><input class="input" data-ob="dept-other" value="${esc(p.jobFunctionOther || "")}" placeholder="e.g. Procurement" autofocus></div>` : "";
+        const ready = other ? !!(ob.otherText || p.jobFunctionOther) : !!p.jobFunction;
+        const tiles = JOB_FUNCTIONS.map(([k, label, ic]) => `<button class="ob-dept ${p.jobFunction === k ? "on" : ""}" role="radio" aria-checked="${p.jobFunction === k}" data-action="ob-dept" data-k="${k}">${icon(ic)}<span>${esc(label)}</span></button>`).join("");
+        return { body: head("Which team are you in?", "Barry tailors its suggestions to your team, and only shows team results for groups of 10 or more. You can change it any time in Settings.") + `
+          <div class="ob-depts" role="radiogroup" aria-label="Team">${tiles}</div>${otherField}${err}`,
+          next: "Continue", nextAction: "ob-dept-save", disabled: !ready, skip: "Skip for now" };
+      }
+      case "experience": return { body: head("How familiar are you with AI?", "Barry adjusts how it explains things to you.") + `
+          <div class="ob-exp" role="radiogroup" aria-label="AI experience">${OB_AI.map(([k, label, ic]) => `<button class="ob-expo ${p.aiExperience === k ? "on" : ""}" role="radio" aria-checked="${p.aiExperience === k}" data-action="ob-exp" data-k="${k}"><i class="ob-radio"></i><span>${esc(label)}</span>${icon(ic)}</button>`).join("")}</div>`,
+        next: "Continue", disabled: !p.aiExperience, skip: "Skip for now" };
+      case "monitor": return { body: head("Barry Monitor comes with Barry", "It records how your work happens so Barry can show where your time goes, map your processes and find work an agent could take over.") + `
+          <div class="mon-two"><div><b>Records</b><ul><li>Which app is in front, and for how long</li><li>The address of the page in your browser</li><li>Window titles, if your company allows it</li><li>Idle, screen lock and meetings</li></ul></div>
+            <div><b>Never records</b><ul><li>What you type</li><li>Your screen or screenshots</li><li>Your clipboard</li><li>File or page contents</li></ul></div></div>
+          <p class="ob-note">${ob.noCompany ? "It keeps your activity on this Mac. If you connect a company later, its privacy rules apply." : "Your company's privacy rules apply."} You can pause it any time from the Barry icon in the menu bar.</p>`, next: "Continue" };
+      case "permissions": return { body: head("Two quick permissions", "Both are optional. Barry Monitor works without them, with a little less detail.") + `
           <div class="ob-perm"><span class="ob-pi">${icon("expand")}</span><div><b>Window titles</b><span>${(m.policy || {}).titlesHidden ? "Your company hides window titles, so this isn't needed." : "Lets Barry see which document or page you're in. macOS calls this Accessibility."}</span></div>${m.accessibility ? `<span class="badge ok">${icon("check")}Allowed</span>` : `<button class="btn sm" data-action="monitor-allow-ax">Allow</button>`}</div>
           <div class="ob-perm"><span class="ob-pi">${icon("globe")}</span><div><b>Browser addresses</b><span>The first time you use Safari, Chrome, Edge, Brave or Arc, macOS asks whether Barry may read the page address. Choose OK.</span></div></div>
           <div class="ob-perm"><span class="ob-pi">${icon("refresh")}</span><div><b>Open at login</b><span>Barry starts when you log in, so the monitor is always on. You'll see a short macOS notice about it.</span></div><span class="badge ok">${icon("check")}On</span></div>`, next: "Continue" };
       case "done": {
-        const name = (ob.profile && ob.profile.firstName) || "";
         const st = m.state, [, label] = MON_LABEL[st] || ["", st || ""];
-        return { body: head("Ready", `You're all set${name ? `, ${esc(name)}` : ""}`, "Barry is ready. A few things to try first:") + `
-          <div class="ob-summary">${m.orgCode || m.orgName || (ob.org && !ob.noCompany) ? `<div>${icon("check")}<span>Barry Monitor · <b>${esc(label || "Starting")}</b>${m.orgName ? ` for ${esc(m.orgName)}` : ""}</span></div>` : `<div>${icon("check")}<span>Barry Monitor · <b>Recording on this Mac</b>. Nothing is sent until you connect a company in Settings.</span></div>`}
-            ${m.signedIn ? `<div>${icon("check")}<span>Signed in as <b>${esc(m.ssoUser)}</b></span></div>` : ""}
-            <div>${icon("check")}<span>Find Barry Monitor in the menu bar to pause or check it</span></div></div>
-          <div class="ob-tries">${["Summarise what I worked on today", "Map my invoice approval process", "Draft a reply to my latest email"].map(t => `<button class="ob-try" data-action="ob-finish" data-text="${esc(t)}">${esc(t)}${icon("arrowUp")}</button>`).join("")}</div>`,
+        return { body: head(`You're all set${p.firstName ? `, ${esc(p.firstName)}` : ""}`, "A few things to try first:") + `
+          <div class="ob-tries">${triesFor(p.jobFunction && p.jobFunction !== "other" ? jobFunctionLabel(p.jobFunction) : p.department).map(t => `<button class="ob-try" data-action="ob-finish" data-text="${esc(t)}">${esc(t)}${icon("arrowUp")}</button>`).join("")}</div>
+          <div class="ob-summary">${m.orgCode || m.orgName || ob.orgSet ? `<div>${icon("check")}<span>Barry Monitor · <b>${esc(label || "Starting")}</b>${m.orgName ? ` for ${esc(m.orgName)}` : ""}</span></div>` : `<div>${icon("check")}<span>Barry Monitor · <b>Recording on this Mac</b>. Nothing is sent until you connect a company in Settings.</span></div>`}
+            ${m.signedIn ? `<div>${icon("check")}<span>Signed in as <b>${esc(m.ssoUser)}</b></span></div>` : ""}</div>`,
           next: "Start using Barry", nextAction: "ob-finish", back: false };
       }
     }
@@ -1550,18 +2836,27 @@ Write in the language the person uses.` }],
     if (!ui.ob) { if (el) el.remove(); return; }
     if (!el) { document.body.insertAdjacentHTML("beforeend", '<div id="onboard" class="ob" role="dialog" aria-modal="true" aria-label="Set up Barry"></div>'); el = $("#onboard"); }
     const i = OB_STEPS.findIndex(x => x[0] === ui.ob.step), v = obStepHTML();
-    const skipped = k => (ui.ob.noCompany && (k === "signin" || k === "profile"));
-    el.innerHTML = `<aside class="ob-rail"><div class="ob-logo">Barry<i>.</i></div><ol>${OB_STEPS.map(([k, label], j) => `<li class="${j < i ? "done" : j === i ? "on" : ""} ${skipped(k) ? "skip" : ""}"><span>${j < i ? icon("check") : j + 1}</span>${esc(label)}</li>`).join("")}</ol>
-        <p class="ob-rail-foot">Barry Monitor never records what you type, your screen or your clipboard.</p></aside>
-      <main class="ob-main"><div class="ob-step" data-step="${ui.ob.step}">${v.body}</div>
-        <div class="ob-foot">${v.back !== false && i > 0 ? `<button class="btn ghost" data-action="ob-back">${icon("chevronLeft")}Back</button>` : "<span></span>"}<span class="grow"></span>${v.extra || ""}${v.next ? `<button class="btn ${v.nextGhost ? "" : "primary"}" data-action="${v.nextAction || "ob-next"}">${esc(v.next)}</button>` : ""}</div></main>`;
+    el.innerHTML = `<div class="ob-card2"><div class="ob-form">
+        <div class="ob-top">${v.back !== false && i > 0 ? `<button class="ob-backlink" data-action="ob-back">${icon("chevronLeft")}Back</button>` : ""}</div>
+        <div class="ob-step" data-step="${ui.ob.step}">${v.body}
+          <div class="ob-actions">${v.next ? `<button class="btn primary ob-cta" data-action="${v.nextAction || "ob-next"}" ${v.disabled ? "disabled" : ""}>${esc(v.next)}</button>` : ""}${v.skip ? `<button class="ob-skiplink" data-action="${v.skipAction || "ob-next"}">${esc(v.skip)}</button>` : ""}</div></div></div>
+        <aside class="ob-prev" aria-hidden="true">${obPreview(ui.ob.step)}</aside></div>
+      <div class="ob-dots" aria-label="Step ${i + 1} of ${OB_STEPS.length}">${OB_STEPS.map((_, j) => `<i class="${j === i ? "on" : j < i ? "done" : ""}"></i>`).join("")}</div>`;
+    // Live preview: the name card follows what's typed.
+    el.querySelectorAll("[data-prof]").forEach(inp => inp.addEventListener("input", () => {
+      const f = ($('#onboard [data-prof="firstName"]') || {}).value.trim(), l = ($('#onboard [data-prof="lastName"]') || {}).value.trim();
+      ui.ob.p.firstName = f; ui.ob.p.lastName = l;
+      const n = $("#obp-name"), a = $("#obp-av"); if (n) n.textContent = [f, l].filter(Boolean).join(" ") || "Your name"; if (a) a.textContent = (f || "·").charAt(0).toUpperCase();
+    }));
+    const pos = el.querySelector('[data-ob="position"]'); if (pos) pos.addEventListener("input", () => { ui.ob.p.position = pos.value.trim(); });
+    const oth = el.querySelector('[data-ob="dept-other"]'); if (oth) oth.addEventListener("input", () => { ui.ob.otherText = oth.value.trim(); const c = el.querySelector(".ob-cta"); if (c) c.disabled = !ui.ob.otherText; });
     const f = el.querySelector("[autofocus]"); if (f) setTimeout(() => f.focus(), 40);
   }
   async function finishOnboarding(text) {
     S.onboarded = true; S.monitorIntroSeen = true; save();
     bridge.call("monitorOnboarded", {});
     ui.ob = null; renderOnboarding();
-    if (text) { ui.view = "chat"; ui.chatId = null; render(); sendMain(text); }
+    if (text) { ui.view = "chat"; ui.chatId = null; render(); sendMain(text); } else render(); // greeting now uses their name
   }
   // ConnectWise PSA: an API member's keys for the built-in ConnectWise connector.
   const CW_SITES = [["na", "North America (na)"], ["eu", "Europe (eu)"], ["au", "Australia (au)"], ["custom", "Self-hosted / other"]];
@@ -1585,43 +2880,128 @@ Write in the language the person uses.` }],
     if (ui.view !== "connector" || ui.connectorId !== "connectwise") { ui.connectorId = "connectwise"; ui.view = "connector"; closeModal(); render(); } else renderKeepPage();
     const box = $("#cw-setup"); if (box) { box.scrollIntoView({ block: "nearest", behavior: "smooth" }); const f = box.querySelector('[data-cw="company"]'); if (f) setTimeout(() => f.focus(), 60); }
   }
+  // ───────────────────────── Settings: a tabbed window, one category per tab
+  const SET_TABS = [
+    ["general", "General", "settings", "Defaults for new chats"],
+    ["profile", "Profile", "users", "Your name, team and AI experience"],
+    ["models", "AI models", "sparkles", "API keys and Barry Ember"],
+    ["integrations", "Integrations", "plug", "ConnectWise, Barry Feed and connectors"],
+    ["monitor", "Barry Monitor", "pulse", "Records how your work happens, never what you type"],
+    ["meetings", "Meetings", "mic", "Calendar, recording prompts and voice memory"],
+    ["privacy", "Privacy & data", "key", "What's stored and where"],
+    ["about", "About", "info", "Version and setup"]
+  ];
+  // Where an older deep link lands: openSettings("feed") opens the Integrations tab, and so on.
+  const SET_FOCUS = { feed: "integrations", connectwise: "integrations", monitor: "monitor", keys: "models", profile: "profile" };
+  async function loadMeetPrefs() { try { ui.meetPrefs = await bridge.call("calendarStatus", {}); if (ui.meetPrefs && ui.meetPrefs.status) { ui.cal = ui.cal || { events: [], at: 0 }; ui.cal.status = ui.meetPrefs.status; } } catch {} }
   async function openSettings(focus) {
+    if (hasService("meetings")) { await loadMeetPrefs(); loadCalendar(true).then(() => { if ($("#layer .set-win") && ui.setTab === "meetings") renderSettings(); }); }
+    if (focus) ui.setTab = SET_FOCUS[focus] || (SET_TABS.some(t => t[0] === focus) ? focus : "general");
+    if (!ui.setTab) ui.setTab = "general";
     try { ui.keys = (await bridge.call("keysStatus")) || {}; } catch {}
+    try { ui.cwStatus = (await bridge.call("cwStatus")) || {}; } catch {}
+    renderSettings();
+    if (focus === "feed") setTimeout(() => { const i = $('[data-feed="url"]'); if (i) i.focus(); }, 60);
+  }
+  function setSection(title, sub, body) { return `<section class="set-sec"><div class="set-sec-h"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div>${body}</section>`; }
+  function settingsPane(tab) {
     const src = p => ((ui.keys || {}).sources || {})[p];
     const keyBlock = p => `<div class="set-block"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name} API key</b>${src(p) === "yours" ? `<span class="badge ok">Your key ${esc(ui.keys[p])}</span>` : src(p) === "shared" ? `<span class="badge wait">Barry's shared key</span>` : '<span class="badge coral">Not set</span>'}</div>
       <p class="key-note">${src(p) === "yours" ? `Barry calls ${PROV[p].name} directly with your key. Nothing goes through Barry's servers or Barry's shared key. <button class="linkish" data-action="remove-key" data-provider="${p}">Remove my key</button>` : src(p) === "shared" ? `Using Barry's shared key for now. Paste your own and Barry uses yours instead, calling ${PROV[p].name} directly.` : `Paste your key. Barry calls ${PROV[p].name} directly with it.`}</p>
-      <div class="set-row"><input class="input" type="password" data-key-input="${p}" placeholder="${ui.keys[p] ? "Paste a new key to replace it" : p === "openai" ? "sk-proj-…" : "sk-ant-…"}" autocomplete="off">
+      <div class="set-row"><input class="input" type="password" data-key-input="${p}" placeholder="${ui.keys[p] ? "Paste a new key to replace it" : p === "openai" ? "sk-proj-…" : p === "elevenlabs" ? "sk_…" : "sk-ant-…"}" autocomplete="off">
       <button class="btn" data-action="save-key" data-provider="${p}">Save</button><button class="btn ghost" data-action="test-provider" data-provider="${p}">Test</button></div>
       <span class="test-out" data-test-out="${p}"></span></div>`;
-    modal(`<div class="modal-head"><h2>Settings</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
-      <div class="modal-body">
-        ${monitorBlock()}
-        ${keyBlock("openai")}${keyBlock("anthropic")}
-        <div class="set-block"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember model</b>${ui.barryLive ? '<span class="badge ok">Live</span>' : '<span class="badge wait">Coming soon</span>'}</div>
-          <p>Point this at the company model's OpenAI-compatible endpoint when it's ready. Until then, Barry Ember shows in the model picker as “Coming soon”.</p>
+    switch (tab) {
+      case "general": return setSection("Appearance", "", `<div class="set-block"><div class="set-line"><div><b>Theme</b><span>Auto follows your Mac's Light or Dark setting.</span></div>
+          <div class="theme-seg" role="radiogroup" aria-label="Theme">${[["light", "Light", "sun"], ["dark", "Dark", "moon"], ["auto", "Auto", "contrast"]].map(([v, l, ic]) => `<button class="${(S.settings.theme || "light") === v ? "on" : ""}" role="radio" aria-checked="${(S.settings.theme || "light") === v}" data-action="set-theme" data-v="${v}">${icon(ic)}${l}</button>`).join("")}</div></div></div>`)
+        + setSection("New chats", "What a new chat starts with.", `
+          <div class="set-block"><div class="set-line"><div><b>Default model</b><span>Used for every new chat. You can still switch in the chat.</span></div>
+            <select class="select" data-input="default-model">${modelOptions(`${S.settings.defaultModel.provider}|${S.settings.defaultModel.id}`, false)}</select></div></div>`)
+        + setSection("Keyboard", "", `<div class="set-block set-keys">${[["New chat", "⌘ N"], ["Search chats and agents", "⌘ K"], ["Settings", "⌘ ,"]].map(([l, k]) => `<div class="set-line"><span>${l}</span><kbd>${k}</kbd></div>`).join("")}</div>`);
+      case "profile": {
+        const p = S.profile || {}, other = p.jobFunction === "other";
+        return setSection("About you", "Barry uses this to fit examples and suggestions to your work. It's shared with your company's Barry admins and groups your team's insights.", `
+          <div class="set-block"><div class="cw-grid">
+            <div class="field"><label>First name</label><input class="input" data-prof-set="firstName" value="${esc(p.firstName || "")}" autocomplete="given-name"></div>
+            <div class="field"><label>Last name</label><input class="input" data-prof-set="lastName" value="${esc(p.lastName || "")}" autocomplete="family-name"></div>
+            <div class="field"><label>Job function</label><select class="select" data-prof-set="jobFunction"><option value="">Not set</option>${JOB_FUNCTIONS.map(([k, l]) => `<option value="${k}" ${p.jobFunction === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+            <div class="field ${other ? "" : "hidden"}" data-prof-other><label>Your job function</label><input class="input" data-prof-set="jobFunctionOther" value="${esc(p.jobFunctionOther || "")}" placeholder="e.g. Procurement"></div>
+            <div class="field"><label>Job title</label><input class="input" data-prof-set="position" value="${esc(p.position || "")}" placeholder="e.g. Accounts payable lead" autocomplete="organization-title"></div>
+            <div class="field"><label>Experience with AI</label><select class="select" data-prof-set="aiExperience"><option value="">Not set</option>${OB_AI.map(([k, l]) => `<option value="${k}" ${p.aiExperience === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+          </div><div class="set-row"><button class="btn primary" data-action="profile-save">Save</button><span class="test-out" data-test-out="profile" style="align-self:center"></span></div></div>`)
+          + setSection("First-run setup", "", `<div class="set-block"><div class="set-line"><div><b>Run setup again</b><span>Sign in, your details and Barry Monitor, step by step.</span></div><button class="btn" data-action="ob-restart">Run setup</button></div></div>`);
+      }
+      case "models": return setSection("Your API keys", "With your own key, Barry calls the provider directly instead of going through Barry's shared key.", keyBlock("openai") + keyBlock("anthropic"))
+        + (hasService("meetings") ? setSection("Meeting transcription", "ElevenLabs Scribe writes the live transcript and separates speakers. With your own key, ElevenLabs bills you directly; with Barry's shared key it comes out of your company's Meetings hours.", keyBlock("elevenlabs")) : "")
+        + setSection("Barry Ember", "Your company's own model.", `<div class="set-block"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember model</b>${ui.barryLive ? '<span class="badge ok">Company model</span>' : '<span class="badge ok">Built in</span>'}</div>
+          <p>Barry Ember works now on Barry's built-in engine (the best Claude model with a key here). Point it at your company model's OpenAI-compatible endpoint and it answers from there instead.</p>
           <div class="field"><label>Endpoint URL</label><input class="input" data-barry="url" value="${esc(S.settings.barryBaseUrl)}" placeholder="https://models.yourcompany.com/v1"></div>
           <div class="field"><label>Model name at the endpoint</label><input class="input" data-barry="model" value="${esc(S.settings.barryModel)}" placeholder="barry-company"></div>
           <div class="field"><label>API key ${ui.keys.barry ? `<span class="badge ok">Saved ${esc(ui.keys.barry)}</span>` : "(optional)"}</label><input class="input" type="password" data-key-input="barry" placeholder="Optional" autocomplete="off"></div>
-          <div class="set-row"><button class="btn" data-action="save-barry">Save</button><button class="btn ghost" data-action="test-provider" data-provider="barry">Test</button><span class="test-out" data-test-out="barry" style="align-self:center"></span></div></div>
-        <div class="set-block" id="set-feed"><div class="top"><span class="logo lg barry" style="background:var(--indigo);border-color:var(--indigo)">${icon("pulse")}</span><b>Barry Feed</b>${S.feed.snapshot && S.feed.snapshot.source === "live" ? '<span class="badge ok">Connected</span>' : S.feed.url ? '<span class="badge wait">Not synced</span>' : '<span class="badge">Not connected</span>'}</div>
-          <p>Connects My Work to your Barry sensor data. Paste the Barry Feed (MCP) address and your personal access token.</p>
+          <div class="set-row"><button class="btn" data-action="save-barry">Save</button><button class="btn ghost" data-action="test-provider" data-provider="barry">Test</button><span class="test-out" data-test-out="barry" style="align-self:center"></span></div></div>`);
+      case "integrations": {
+        const cw = ui.cwStatus || {}, cwOn = isConnected("connectwise");
+        return setSection("Business tools", "Barry talks to these directly from your Mac.", `
+          <div class="set-block"><div class="top"><span class="logo lg"><img src="assets/logos/connectwise.svg" alt=""></span><b>ConnectWise PSA</b>${cwOn ? '<span class="badge ok">Connected</span>' : cw.configured ? '<span class="badge wait">Keys saved</span>' : '<span class="badge">Not connected</span>'}</div>
+            <p>Tickets, notes, companies and configurations from your ConnectWise PSA, using an API member's keys.</p>
+            <div class="set-row"><button class="btn" data-action="cw-edit">${cwOn || cw.configured ? "Change keys" : "Set up ConnectWise"}</button></div></div>`)
+          + setSection("Barry Feed", "Your Barry sensor data in My Work.", `<div class="set-block" id="set-feed"><div class="top"><span class="logo lg barry" style="background:var(--indigo);border-color:var(--indigo)">${icon("pulse")}</span><b>Barry Feed</b>${S.feed.snapshot && S.feed.snapshot.source === "live" ? '<span class="badge ok">Connected</span>' : S.feed.url ? '<span class="badge wait">Not synced</span>' : '<span class="badge">Not connected</span>'}</div>
+          <p>Paste the Barry Feed (MCP) address and your personal access token.</p>
           <div class="field"><label>Feed address</label><input class="input" data-feed="url" value="${esc(S.feed.url)}" placeholder="https://feed.barry.ai/mcp"></div>
           <div class="field"><label>Access token ${ui.keys.feed ? `<span class="badge ok">Saved ${esc(ui.keys.feed)}</span>` : ""}</label><input class="input" type="password" data-key-input="feed" placeholder="${ui.keys.feed ? "Paste a new token to replace it" : "Personal access token"}" autocomplete="off"></div>
-          <div class="set-row"><button class="btn" data-action="save-feed">Save & sync</button>${S.feed.employeeName ? `<span class="test-out" style="align-self:center">Showing: ${esc(S.feed.employeeName)} · <a data-action="feed-reset-person" style="cursor:pointer;text-decoration:underline">change</a></span>` : ""}</div></div>
-        <div class="set-block"><div class="top"><b>Default model for new chats</b></div>
-          <select class="select" data-input="default-model">${modelOptions(`${S.settings.defaultModel.provider}|${S.settings.defaultModel.id}`, false)}</select></div>
-        <div class="set-block"><div class="top"><b>Your data</b></div>
-          <p>Chats and agents are saved on this Mac in ~/Library/Application Support/Barry. API keys are stored in the macOS Keychain and only used by the native app to call the provider.</p>
-          <div class="set-row"><button class="btn danger" data-action="delete-all-chats">${icon("trash")}Delete all chats</button></div></div>
-      </div>
-      <div class="modal-foot"><span class="grow" style="font-size:12px;color:var(--ink-400);align-self:center">Barry ${esc((window.__BARRY_ENV__ || {}).version || "preview")}</span><button class="btn primary" data-action="close-modal">Done</button></div>`);
-    if (focus === "connectwise") setTimeout(() => { const b = $("#set-connectwise"); if (b) { b.scrollIntoView({ block: "start" }); const i = $('[data-cw="company"]'); if (i && !i.value) i.focus(); } }, 60);
-    if (focus === "monitor") setTimeout(() => { const b = $("#set-monitor"); if (b) b.scrollIntoView({ block: "start" }); }, 60);
-    if (focus === "feed") setTimeout(() => { const b = $("#set-feed"); if (b) { b.scrollIntoView({ block: "center" }); const i = $('[data-feed="url"]'); if (i) i.focus(); } }, 60);
+          <div class="set-row"><button class="btn" data-action="save-feed">Save & sync</button>${S.feed.employeeName ? `<span class="test-out" style="align-self:center">Showing: ${esc(S.feed.employeeName)} · <a data-action="feed-reset-person" style="cursor:pointer;text-decoration:underline">change</a></span>` : ""}</div></div>`)
+          + setSection("Everything else", "", `<div class="set-block"><div class="set-line"><div><b>Connectors</b><span>Gmail, Google Drive, Outlook, Notion, Salesforce and more.</span></div><button class="btn" data-action="set-open-connectors">Open Connectors</button></div></div>`);
+      }
+      case "monitor": return monitorBlock(); // the block has its own title and explanation
+      case "meetings": {
+        const c = ui.cal || {}, pr = ui.meetPrefs || { calendarPrompt: true, callPrompt: true };
+        const sw = (on, action, k, dis) => `<button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" data-action="${action}" data-k="${k || ""}" ${dis ? "disabled" : ""}><i></i></button>`;
+        const calLine = c.status === "granted" ? `<span class="badge ok">Connected</span>` : c.status === "denied" || c.status === "restricted" ? `<button class="btn sm" data-action="cal-settings">Open System Settings</button>` : `<button class="btn sm primary" data-action="cal-connect">Connect</button>`;
+        return setSection("Calendar", "Barry reads your Mac's calendar: the Google, Outlook and iCloud accounts in System Settings › Internet Accounts. Nothing from it is stored or sent.", `<div class="set-block">
+            <div class="set-line"><div><b>Calendar access</b><span>${c.status === "granted" ? `${(c.events || []).length} meetings in the next two days.` : "Shows upcoming meetings in Meetings and names speakers from the invite."}</span></div>${calLine}</div>
+            <div class="set-line"><div><b>Offer to record calendar meetings</b><span>A minute before a meeting with other people starts, the Barry pill asks if you want to record it.</span></div>${sw(pr.calendarPrompt, "mt-pref", "calendarPrompt", c.status !== "granted")}</div>
+            <div class="set-line"><div><b>Offer to record calls</b><span>When Zoom, Teams, Webex, FaceTime, Slack or Meet in your browser starts using the microphone. Barry never records on its own.</span></div>${sw(pr.callPrompt, "mt-pref", "callPrompt")}</div></div>`)
+          + setSection("Language", "Barry handles meetings in any language, including ones that switch between languages.", `<div class="set-block">
+            <div class="set-line"><div><b>Meetings are held in</b><span>Auto-detect works for most meetings, including mixed ones. Choose a language if one is often misheard.</span></div><select class="select sm" data-input="meet-lang">${langOptions(S.meetLang || "auto", [["auto", "Auto-detect"]])}</select></div>
+            <div class="set-line"><div><b>Write reports in</b><span>The report, action items and tags. The transcript stays as it was said.</span></div><select class="select sm" data-input="report-lang">${langOptions(S.reportLang || "same", [["same", "The meeting's language"]])}</select></div></div>`)
+          + setSection("Voice memory", "Barry recognises people by their voice and names them in your meetings.", `<div class="set-block">
+            ${voiceCompanyOn() ? `<div class="set-line"><div><b>Remember voices</b><span>${S.voiceConsent ? `On since ${esc(new Date(S.voiceConsent.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }))}. Voice signatures stay on this Mac.` : "Off. Names you give speakers are kept for that meeting only."}</span></div>${sw(!!S.voiceConsent, "voice-toggle")}</div>`
+              : `<div class="set-line"><div><b>Turned off by your company</b><span>Your Barry admin switched voice memory off. Speaker names are kept per meeting only.</span></div><span class="badge">Off</span></div>`}
+            ${(S.voices || []).length ? `<div class="vm-list">${S.voices.map(v => `<div class="vm-row"><i>${esc(v.name.charAt(0).toUpperCase())}</i><div><b>${esc(v.name)}</b><span>Heard in ${(S.meetings || []).filter(m => Object.values(m.speakers || {}).some(x => x.profileId === v.id)).length} meeting(s) · learned from ${v.n || 1} · updated ${esc(new Date(v.updatedAt || v.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</span></div><button class="btn sm ghost" data-action="voice-forget" data-id="${v.id}">Forget</button></div>`).join("")}</div>` : ""}
+            <div class="set-line"><div><b>Forget all voices</b><span>Deletes every voice signature from this Mac. Names and transcripts stay.</span></div><button class="btn danger sm" data-action="voice-forget-all">${icon("trash")}Forget all</button></div></div>`);
+      }
+      case "privacy": return setSection("Where your data lives", "", `<div class="set-block"><p class="set-p">Chats and agents are saved on this Mac in <code>~/Library/Application Support/Barry</code>. API keys are stored in the macOS Keychain and only used by the native app to call the provider. Meeting recordings and voice signatures stay on this Mac too; manage voice memory in <button class="linkish" data-action="set-tab" data-tab="meetings">Settings › Meetings</button>.</p></div>`)
+        + setSection("Delete", "These can't be undone.", `<div class="set-block"><div class="set-line"><div><b>Delete all chats</b><span>Removes every chat on this Mac. Agents and settings stay.</span></div><button class="btn danger" data-action="delete-all-chats">${icon("trash")}Delete all chats</button></div></div>`);
+      case "about": return setSection("Barry", "", `<div class="set-block"><div class="set-line"><div><b>Version</b><span>The Barry app on this Mac.</span></div><span class="mono">${esc((window.__BARRY_ENV__ || {}).version || "preview")}</span></div>
+          <div class="set-line"><div><b>Voice</b><span>Calls with Barry use ElevenLabs.</span></div><span class="badge">ElevenLabs</span></div></div>`)
+        + setSection("Your company's services", "Set by your Barry admin. The app shows only these.", `<div class="set-block">${[["app", "Barry app and AI models"], ["voice", "Talk to Barry (Voice Agent)"], ["meetings", "Barry Meetings"], ["rl", "RL environments and Agents"], ["shield", "Barry Shield"], ["monitor", "Barry Monitor"]].map(([k, l]) => `<div class="set-line"><span>${l}</span>${hasService(k) ? `<span class="badge ok">On</span>` : `<span class="badge">Off</span>`}</div>`).join("")}</div>`);
+    }
+    return "";
   }
+  // Settings stays open while you move between tabs: only the panel, the title and the selected tab change.
+  // The window itself is built once (no flash or opening animation on every tab or save).
+  function renderSettings() {
+    const tab = ui.setTab || "general", t = SET_TABS.find(x => x[0] === tab) || SET_TABS[0];
+    const win = $("#layer .set-win");
+    if (win) {
+      win.querySelectorAll(".set-tab").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+      win.querySelector(".set-main-h h2").textContent = t[1];
+      win.querySelector(".set-main-h p").textContent = t[3];
+      const pane = win.querySelector(".set-pane"), same = pane.dataset.tab === tab, top = pane.scrollTop;
+      pane.innerHTML = settingsPane(tab); pane.dataset.tab = tab; pane.scrollTop = same ? top : 0;
+    } else {
+      modal(`<div class="set-win"><nav class="set-nav" role="tablist" aria-label="Settings"><div class="set-nav-h">Settings</div>
+          ${SET_TABS.map(([k, l, ic]) => `<button class="set-tab ${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" data-action="set-tab" data-tab="${k}">${icon(ic)}<span>${l}</span></button>`).join("")}</nav>
+        <div class="set-main"><div class="set-main-h"><div><h2>${t[1]}</h2><p>${t[3]}</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close settings">${icon("x")}</button></div>
+          <div class="set-pane" role="tabpanel" data-tab="${tab}">${settingsPane(tab)}</div></div></div>`, "settings-modal");
+    }
+    const jf = $('#layer [data-prof-set="jobFunction"]'); if (jf) jf.addEventListener("change", () => { const o = $("#layer [data-prof-other]"); if (o) o.classList.toggle("hidden", jf.value !== "other"); });
+  }
+
   async function testProvider(p) {
     const outs = $$(`[data-test-out="${p}"]`);
     outs.forEach(o => { o.className = "test-out"; o.textContent = "Testing…"; });
+    if (p === "elevenlabs") { let t; try { t = await bridge.call("meetingToken", {}); } catch (e) { t = { ok: false, message: String(e) }; } outs.forEach(o => { o.className = "test-out " + (t && t.ok ? "ok" : "bad"); o.textContent = t && t.ok ? "✓ Connected. Meetings can be transcribed" : `✗ ${(t && t.message) || "Failed"}`; }); return; }
     const baseURL = p === "barry" ? (($('[data-barry="url"]') || {}).value || S.settings.barryBaseUrl) : undefined;
     let r; try { r = await bridge.call("testProvider", { provider: p, baseURL }); } catch (e) { r = { ok: false, message: String(e) }; }
     outs.forEach(o => {
@@ -1630,29 +3010,187 @@ Write in the language the person uses.` }],
     });
   }
 
-  function openSearch() {
-    modal(`<div class="mp-search">${icon("search")}<input data-input="search" placeholder="Search chats and agents" autofocus></div><div class="mp-list" id="search-results" style="max-height:420px">${searchResults("")}</div>`, "search-modal");
+  // ───────────────────────── ⌘K: command palette
+  // Search chats, projects, agents and prompts, run actions, or ask Barry straight from here.
+  // ↑↓ moves, ↵ opens, ⌘↵ asks Barry, Tab switches the filter, Esc closes. A preview of the
+  // highlighted item sits on the right.
+  const PAL_SCOPES = [["all", "All"], ["chats", "Chats"], ["meetings", "Meetings"], ["agents", "Agents"], ["projects", "Projects"], ["actions", "Actions"]];
+  // Moments: transcript lines that match the words you typed, best first. Works across languages (Unicode words).
+  const STOP = new Set("a an the and or of to in on at for with by is are was were be did do does we i you they it this that what when where who how why our my your their about from as".split(" "));
+  const words = t => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
+  function meetLines(m) { return (m.segments || []).length ? m.segments.map(x => ({ t: x.start, e: x.end, who: spName(m, x.sp), text: x.text })) : (m.live || []).map(l => ({ t: l.t, e: l.t + 6, who: "", text: l.text })); }
+  function findMoments(q, max = 8, loose = false) {
+    const qw = words(q).filter(w => !STOP.has(w) && w.length > 1); if (!qw.length) return [];
+    const phrase = q.toLowerCase().trim(), out = [];
+    for (const m of S.meetings || []) {
+      if (m.status !== "ready" && m.status !== "failed") continue;
+      const lines = meetLines(m);
+      lines.forEach((l, i) => {
+        const ctx = [lines[i - 1], l, lines[i + 1]].filter(Boolean).map(x => x.text).join(" "), lw = new Set(words(ctx)), own = new Set(words(l.text));
+        const hit = qw.filter(w => lw.has(w) || [...lw].some(x => x.length > 4 && w.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))).length;
+        if (!hit || hit / qw.length < (loose ? 0.34 : qw.length > 2 ? 0.6 : 1)) return;
+        const score = hit / qw.length + qw.filter(w => own.has(w)).length * 0.2 + (l.text.toLowerCase().includes(phrase) ? 2 : 0);
+        out.push({ m, i, l, score });
+      });
+    }
+    out.sort((a, b) => b.score - a.score || (b.m.startedAt || "").localeCompare(a.m.startedAt || ""));
+    const seen = new Set(), res = [];   // one moment per meeting minute
+    for (const x of out) { const k = `${x.m.id}:${Math.floor(x.l.t / 60)}`; if (seen.has(k)) continue; seen.add(k); res.push(x); if (res.length >= max) break; }
+    return res;
   }
-  function searchResults(q) {
-    q = q.toLowerCase().trim();
-    const chats = S.chats.filter(c => !q || (c.title || "").toLowerCase().includes(q) || c.messages.some(m => String(m.content || "").toLowerCase().includes(q))).slice(0, 25);
-    const agents = q ? [...S.agents, ...D.COMPANY_AGENTS].filter(a => `${a.name} ${a.description}`.toLowerCase().includes(q)).slice(0, 6) : [];
-    const snippet = c => {
-      if (!q) return (c.messages[c.messages.length - 1] || {}).content || "";
-      const m = c.messages.find(x => String(x.content || "").toLowerCase().includes(q));
-      if (!m) return "";
-      const i = m.content.toLowerCase().indexOf(q);
-      return (i > 30 ? "…" : "") + m.content.slice(Math.max(0, i - 30), i + 90);
+  // Ask a question across meetings: the matching excerpts go to Barry, which cites the exact moments.
+  function meetAsk(q) {
+    const hits = findMoments(q, 24, true), byM = new Map();
+    for (const h of hits) { if (!byM.has(h.m.id)) byM.set(h.m.id, { m: h.m, idx: new Set() }); for (const d of [-2, -1, 0, 1, 2]) byM.get(h.m.id).idx.add(h.i + d); }
+    let doc = `# Meeting excerpts for: ${q}\nEach line starts with a marker like [[moment:ID@SECONDS]]. When your answer relies on a line, copy its marker right after the sentence, exactly as written, so the user can jump to that moment.\n`;
+    for (const { m, idx } of byM.values()) {
+      const lines = meetLines(m);
+      doc += `\n## ${m.title} · ${new Date(m.startedAt).toLocaleString()}\n${plainNames(m, (m.report || {}).overview || "")}\n`;
+      [...idx].filter(i => i >= 0 && i < lines.length).sort((a, b) => a - b).forEach(i => { const l = lines[i]; doc += `[[moment:${m.id}@${Math.round(l.t)}]] ${l.who ? l.who + ": " : ""}${l.text}\n`; });
+    }
+    // Few exact matches: add the latest reports too, so a question worded differently from what was said still gets answered.
+    if (hits.length < 4) {
+      const recent = (S.meetings || []).filter(m => m.status === "ready" && m.report && !byM.has(m.id)).sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || "")).slice(0, 8);
+      if (recent.length) doc += `\n# Recent meeting reports (no exact moments)\n` + recent.map(m => { const rp = m.report; const lines = meetLines(m); return `\n## ${m.title} · ${new Date(m.startedAt).toLocaleString()}\n${plainNames(m, rp.overview || "")}\n${(rp.decisions || []).length ? `Decisions: ${rp.decisions.map(d => plainNames(m, d)).join("; ")}\n` : ""}${lines.slice(0, 40).map(l => `[[moment:${m.id}@${Math.round(l.t)}]] ${l.who ? l.who + ": " : ""}${l.text}`).join("\n")}\n`; }).join("");
+    }
+    if (!byM.size && hits.length < 4 && !(S.meetings || []).some(m => m.status === "ready")) doc += "\nNo meetings matched. Say so, and suggest other words to search for.";
+    closeModal(); newChat(); ui.attachments = [{ name: "Meeting excerpts.md", chars: doc.length, text: doc }];
+    sendMain(q);
+  }
+  function meetJump(id, sec) {
+    closeModal(); const mt = meetingById(id); if (!mt) { toast("That meeting isn't on this Mac any more"); return; }
+    ui.view = "meeting"; ui.meetingId = id; ui.mtLive = false; ui.prepEventId = null; render();
+    requestAnimationFrame(() => {
+      const d = $(".mt-trans"); if (d) d.open = true;
+      const rows = $$(".mt-lines .mt-line"); let best = null, bd = Infinity;
+      rows.forEach(r => { const b = r.querySelector(".mt-ts"); if (!b) return; const dd = Math.abs(+b.dataset.s - sec); if (dd < bd) { bd = dd; best = r; } });
+      if (best) { best.scrollIntoView({ block: "center", behavior: "smooth" }); best.classList.add("flash"); setTimeout(() => best.classList.remove("flash"), 2600); }
+    });
+  }
+  // [[moment:ID@SEC]] in Barry's answers becomes a chip that jumps to that moment.
+  function momentLinks(html) {
+    return html.replace(/\[\[moment:([\w-]+)@(\d+(?:\.\d+)?)\]\]/g, (all, id, t) => { const m = meetingById(id); return m ? `<button class="moment" data-action="moment-jump" data-id="${id}" data-t="${t}" title="Open ${esc(m.title)} at ${clock(+t)}">${icon("play")}<span>${esc(trunc(m.title, 32))}</span><em>${clock(+t)}</em></button>` : ""; });
+  }
+  const ago = iso => { const t = new Date(iso).getTime(); if (!t) return ""; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "now" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 10080 ? `${Math.round(m / 1440)}d` : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+  const plain = s => String(s || "").replace(/```[\s\S]*?```/g, " ").replace(/[#*_>`|]/g, "").replace(/\s+/g, " ").trim();
+  function hl(text, q) {
+    const s = String(text || ""); if (!q) return esc(s);
+    const i = s.toLowerCase().indexOf(q); if (i < 0) return esc(s);
+    return esc(s.slice(0, i)) + `<mark>${esc(s.slice(i, i + q.length))}</mark>` + esc(s.slice(i + q.length));
+  }
+  function palActions() {
+    const t = nextTask();
+    return [
+      { label: "New chat", hint: "Start a fresh conversation", ic: "newChat", kbd: "⌘N", keys: "new chat start", run: () => newChat() },
+      { label: "Talk to Barry", hint: t ? `Voice or chat · next: ${t.title}` : "Voice or chat with Barry", ic: "phone", keys: "call voice talk barry task", run: () => { closeModal(); openBarryCall(t ? t.id : null, null); } },
+      { label: "New project", hint: "A folder for related chats", ic: "folder", keys: "new project folder", run: () => projectEditor(null) },
+      { label: "Your week in review", hint: "Meetings, decisions and what's still open", ic: "calendar", keys: "week review summary monday meetings actions", run: () => { closeModal(); weekReview(); } },
+      { label: "Build an agent with AI", hint: "Describe it, Barry builds it", ic: "sparkles", keys: "build agent create ai", run: () => { closeModal(); openBuildWithAI(); } },
+      ...(hasService("meetings") ? [{ label: "Start transcribing a meeting", hint: "Live transcript, then a report", ic: "mic", keys: "meeting record transcribe call notes", run: () => { closeModal(); go("meetings"); setTimeout(meetStart, 60); } },
+        { label: "Meetings", hint: `${(S.meetings || []).length} saved`, ic: "mic", keys: "meetings notes transcripts", run: () => { closeModal(); go("meetings"); } }] : []),
+      { label: "Tasks", hint: tasksOpen().length ? `${tasksOpen().length} waiting for you` : "Nothing waiting", ic: "tasks", keys: "tasks todo", run: () => { closeModal(); go("tasks"); } },
+      { label: "Agents", hint: "Your agents and the company bank", ic: "agents", keys: "agents bank", run: () => { closeModal(); go("agents"); } },
+      { label: "My Work", hint: "Where your time goes", ic: "pulse", keys: "my work time activity", run: () => { closeModal(); go("mywork"); } },
+      { label: "Prompts", hint: "Saved prompts", ic: "bookmark", keys: "prompts saved", run: () => { closeModal(); go("prompts"); } },
+      { label: "Connectors", hint: "Gmail, Drive, ConnectWise and more", ic: "integrations", keys: "connectors integrations tools gmail", run: () => { closeModal(); go("connectors"); } },
+      { label: "Settings", hint: "Models, profile, Barry Monitor", ic: "settings", kbd: "⌘,", keys: "settings preferences keys", run: () => openSettings() },
+      { label: "Your profile", hint: "Name, job function, AI experience", ic: "users", keys: "profile name job", run: () => openSettings("profile") },
+      { label: "API keys and models", hint: "OpenAI, Anthropic, Barry Ember", ic: "key", keys: "api keys models openai anthropic ember", run: () => openSettings("models") },
+      { label: "Hide or show the sidebar", hint: "", ic: "sidebar", kbd: "⌃⌘S", keys: "sidebar toggle hide", run: () => { closeModal(); toggleSidebar(); } }
+    ].filter(a => a.label !== "Talk to Barry" || hasService("voice"));
+  }
+  function palItems() {
+    const p = ui.pal, q = p.q.toLowerCase().trim(), sc = p.scope, has = k => sc === "all" || sc === k, out = [];
+    const projName = id => ((S.projects || []).find(x => x.id === id) || {}).name || "";
+    const ask = { group: "", kind: "ask", label: `Ask Barry: “${p.q.trim()}”`, hint: "Starts a new chat", ic: "sparkles", kbd: "⌘↵", run: () => palAsk() };
+    const acts = palActions().filter(a => !q || `${a.label} ${a.keys}`.toLowerCase().includes(q));
+    const chats = [...S.chats].sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || "")).filter(c => !q || (c.title || "").toLowerCase().includes(q) || (c.messages || []).some(m => String(m.content || "").toLowerCase().includes(q)));
+    const snip = c => {
+      const m = q ? (c.messages || []).find(x => String(x.content || "").toLowerCase().includes(q)) : [...(c.messages || [])].reverse().find(x => x.role === "assistant") || (c.messages || [])[0];
+      const s = plain(m && m.content); if (!q) return s.slice(0, 120);
+      const i = s.toLowerCase().indexOf(q); return i < 0 ? s.slice(0, 120) : (i > 40 ? "…" : "") + s.slice(Math.max(0, i - 40), i + 100);
     };
-    let html = "";
-    if (agents.length) html += `<div class="mp-group">Agents</div>` + agents.map(a => `<button class="sr" data-action="search-agent" data-id="${a.id}"><b>${esc(a.icon)} ${esc(a.name)}</b><span>${esc(a.description)}</span></button>`).join("");
-    html += `<div class="mp-group">Chats</div>` + (chats.length ? chats.map(c => `<button class="sr" data-action="search-open" data-id="${c.id}"><b>${esc(c.title || "New chat")}</b><span>${esc(snippet(c).replace(/\s+/g, " ").slice(0, 140))}</span></button>`).join("") : `<div class="side-empty" style="padding:10px 14px">No chats found.</div>`);
-    return html;
+    const projects = (S.projects || []).filter(x => !q || x.name.toLowerCase().includes(q));
+    const agents = q ? [...S.agents, ...D.COMPANY_AGENTS].filter(a => `${a.name} ${a.description}`.toLowerCase().includes(q))
+      : S.recentAgents.map(agentById).filter(Boolean);
+    const prompts = q ? (S.prompts || []).filter(x => `${x.title} ${x.text}`.toLowerCase().includes(q)) : [];
+    const moments = hasService("meetings") && q.length >= 2 && (sc === "all" || sc === "meetings") ? findMoments(q, sc === "meetings" ? 20 : 4) : [];
+    const meetAskItem = hasService("meetings") && q && (words(q).length >= 3 || /\?$/.test(q)) && (S.meetings || []).some(m => m.status === "ready") ? { kind: "ask-meetings", label: `Answer from your meetings: “${p.q.trim()}”`, hint: "Barry reads your transcripts and links the exact moments", ic: "mic", run: () => meetAsk(p.q.trim()) } : null;
+    const push = (group, list, map, max) => list.slice(0, max).forEach((x, i) => out.push(Object.assign({ group: i ? undefined : group }, map(x))));
+    const actFirst = q && acts.some(a => a.label.toLowerCase().startsWith(q));
+    const pushActs = max => has("actions") && push(q ? "Actions" : "Quick actions", acts, a => Object.assign({ kind: "action" }, a), max);
+    // A query that names an action ("sett…") puts that action on top; anything else puts Ask Barry on top.
+    if (!q && sc === "all") pushActs(4);
+    else if (actFirst) { pushActs(sc === "actions" ? 20 : 4); if (sc === "all") out.push(Object.assign({}, ask, { group: "Ask" })); }
+    else if (q && sc === "all") out.push(ask);
+    if (meetAskItem && (sc === "all" || sc === "meetings")) out.push(Object.assign({ group: sc === "meetings" ? "Ask" : undefined }, meetAskItem));
+    if (moments.length) push("In meetings", moments, x => ({ kind: "moment", id: x.m.id, t: x.l.t, label: x.m.title, sub: `${x.l.who ? x.l.who + ": " : ""}${x.l.text}`, meta: `${clock(x.l.t)} · ${new Date(x.m.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`, ic: "mic", hit: x, run: () => meetJump(x.m.id, x.l.t) }), sc === "meetings" ? 20 : 4);
+    if (sc === "meetings" && !q) push("Recent meetings", (S.meetings || []).filter(m => m.status === "ready"), m => ({ kind: "action", label: m.title, sub: plainNames(m, (m.report || {}).overview || "").slice(0, 120), meta: new Date(m.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }), ic: "mic", run: () => { closeModal(); ui.view = "meeting"; ui.meetingId = m.id; ui.mtLive = false; render(); } }), 12);
+    if (has("chats")) push(q ? "Chats" : "Recent chats", chats, c => ({ kind: "chat", id: c.id, label: c.title || "New chat", sub: snip(c), meta: [projName(c.projectId), ago(c.updatedAt || c.createdAt)].filter(Boolean).join(" · "), agent: agentById(c.agentId), run: () => openChat(c.id) }), sc === "chats" ? 60 : q ? 12 : 6);
+    if (has("projects")) push("Projects", projects, x => ({ kind: "project", id: x.id, label: x.name, sub: (n => `${n} ${n === 1 ? "chat" : "chats"}`)(S.chats.filter(c => c.projectId === x.id).length), ic: "folder", run: () => { closeModal(); A["project-new-chat"]({ dataset: { id: x.id } }); } }), sc === "projects" ? 40 : 4);
+    if (has("agents")) push(q ? "Agents" : "Recent agents", agents, a => ({ kind: "agent", id: a.id, label: a.name, sub: a.description || "", agent: a, meta: a.bank || D.COMPANY_AGENTS.some(b => b.id === a.id) ? "Company bank" : "Yours", run: () => { newChat(); ui.draftAgentId = a.id; render(); focusComposer(); } }), sc === "agents" ? 40 : q ? 6 : 3);
+    if (sc === "all" && prompts.length) push("Prompts", prompts, x => ({ kind: "prompt", label: x.title, sub: plain(x.text).slice(0, 100), ic: "bookmark", run: () => { newChat(); setTimeout(() => { const t = $('[data-composer="main"]'); if (t) { t.value = x.text; autosize(t); t.focus(); } }, 40); } }), 4);
+    if (q && !actFirst) pushActs(sc === "actions" ? 20 : 4);
+    if (sc === "actions" && !q) push("Actions", acts, a => Object.assign({ kind: "action" }, a), 20);
+    return out;
   }
-  function openMenu(anchor, items) {
+  function palRowHTML(it, i, q) {
+    const lead = it.agent ? `<span class="em ag ${agentTint(it.agent)}">${agentGlyph(it.agent)}</span>` : it.kind === "ask" ? `<span class="pal-ic ask"><span class="barry-orb" aria-hidden="true"></span></span>` : `<span class="pal-ic">${icon(it.ic || "chat")}</span>`;
+    return `${it.group ? `<div class="pal-g">${esc(it.group)}</div>` : ""}<button class="pal-row ${i === ui.pal.idx ? "on" : ""}" data-action="pal-run" data-i="${i}" role="option" aria-selected="${i === ui.pal.idx}">${lead}
+      <span class="pal-t"><b>${it.kind === "ask" ? esc(it.label) : hl(it.label, q)}</b>${it.sub || it.hint ? `<small>${hl(it.sub || it.hint, q)}</small>` : ""}</span>
+      ${it.meta ? `<em class="pal-meta">${esc(it.meta)}</em>` : ""}${it.kbd ? `<kbd>${esc(it.kbd)}</kbd>` : ""}<span class="pal-go">${icon("arrowUp")}</span></button>`;
+  }
+  function palPeek(it) {
+    if (it && it.kind === "moment") {
+      const m = meetingById(it.id), lines = m ? meetLines(m) : [], i = it.hit ? it.hit.i : 0, q = ui.pal.q.toLowerCase().trim();
+      return `<div class="pal-peek-h"><b>${esc(it.label)}</b><small>${esc(it.meta)}</small></div><div class="pal-peek-msgs">${lines.slice(Math.max(0, i - 2), i + 3).map((l, k) => `<div class="pp-m ${Math.max(0, i - 2) + k === i ? "hit" : ""}"><span>${esc(l.who || clock(l.t))}</span><p>${hl(l.text, q)}</p></div>`).join("")}</div><p class="pal-peek-foot">${icon("play")}Enter opens the meeting at ${clock(it.t)}</p>`;
+    }
+    if (it && it.kind === "ask-meetings") return `<div class="pal-peek-empty">${icon("mic")}<p>Barry searches every transcript for this, answers, and links each part of the answer to the moment it was said.</p></div>`;
+    if (!it) return `<div class="pal-peek-empty">${icon("search")}<p>Nothing matches. Press ⌘↵ to ask Barry instead.</p></div>`;
+    if (it.kind === "chat") {
+      const c = S.chats.find(x => x.id === it.id) || { messages: [] }, msgs = (c.messages || []).slice(-4);
+      return `<div class="pal-peek-h"><b>${esc(c.title || "New chat")}</b><small>${esc([it.meta, `${(c.messages || []).length} messages`].filter(Boolean).join(" · "))}</small></div>
+        <div class="pal-peek-msgs">${msgs.map(m => `<div class="pp-m ${m.role === "user" ? "you" : ""}"><span>${m.role === "user" ? "You" : "Barry"}</span><p>${hl(plain(m.content).slice(0, 220) || "…", ui.pal.q.toLowerCase().trim())}</p></div>`).join("")}</div>`;
+    }
+    if (it.kind === "agent") { const a = it.agent; return `<div class="pal-peek-agent"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><b>${esc(a.name)}</b><p>${esc(a.description || "")}</p>${(a.starters || []).slice(0, 3).map(s => `<span class="pp-starter">${esc(s)}</span>`).join("")}</div>`; }
+    if (it.kind === "project") { const list = S.chats.filter(c => c.projectId === it.id).slice(0, 6); return `<div class="pal-peek-h"><b>${esc(it.label)}</b><small>${esc(it.sub)}</small></div><div class="pp-list">${list.map(c => `<div>${icon("chat")}<span>${esc(c.title || "New chat")}</span></div>`).join("") || "<p class='pp-none'>No chats yet. Enter starts one here.</p>"}</div>`; }
+    if (it.kind === "ask") return `<div class="pal-peek-agent"><span class="barry-orb pp-orb" aria-hidden="true"></span><b>Ask Barry</b><p>Starts a new chat with “${esc(ui.pal.q.trim())}” using ${esc(modelName(currentModelFor("main")))}.</p></div>`;
+    return `<div class="pal-peek-agent"><span class="pal-ic lg">${icon(it.ic || "sparkles")}</span><b>${esc(it.label)}</b><p>${esc(it.hint || "")}</p>${it.kbd ? `<span class="pp-starter">Shortcut ${esc(it.kbd)}</span>` : ""}</div>`;
+  }
+  function palRender() {
+    const p = ui.pal, q = p.q.toLowerCase().trim();
+    p.items = palItems(); p.idx = Math.max(0, Math.min(p.idx, p.items.length - 1));
+    const list = $("#search-results"); if (!list) return;
+    list.innerHTML = p.items.length ? p.items.map((it, i) => palRowHTML(it, i, q)).join("") : `<div class="pal-none">No chats, agents or actions match “${esc(p.q.trim())}”.</div>`;
+    $$("#layer .pal-scope").forEach(b => b.classList.toggle("on", b.dataset.scope === p.scope));
+    palPeekUpdate();
+  }
+  function palPeekUpdate() { const pk = $("#pal-peek"); if (pk) pk.innerHTML = palPeek(ui.pal.items[ui.pal.idx]); }
+  function palMove(i, scroll) {
+    const p = ui.pal; if (!p.items.length) return;
+    p.idx = (i + p.items.length) % p.items.length;
+    $$("#search-results .pal-row").forEach(r => { const on = +r.dataset.i === p.idx; r.classList.toggle("on", on); r.setAttribute("aria-selected", on); if (on && scroll) r.scrollIntoView({ block: "nearest" }); });
+    palPeekUpdate();
+  }
+  function palRun(i) { const it = ui.pal && ui.pal.items[i]; if (!it) return; closeModal(); it.run(); }
+  function palAsk() { const q = ui.pal.q.trim(); if (!q) return; closeModal(); newChat(); setTimeout(() => sendMain(q), 30); }
+  function openSearch() {
+    ui.pal = { q: "", idx: 0, scope: "all", items: [] };
+    modal(`<div class="pal" role="dialog" aria-label="Search and actions">
+      <div class="pal-in">${icon("search")}<input data-input="search" placeholder="Search chats, agents and actions, or ask Barry…" autocomplete="off" spellcheck="false" autofocus><kbd>esc</kbd></div>
+      <div class="pal-scopes" role="tablist">${PAL_SCOPES.map(([k, l]) => `<button class="pal-scope ${k === "all" ? "on" : ""}" data-action="pal-scope" data-scope="${k}">${l}</button>`).join("")}<span class="grow"></span><span class="pal-tip">Tab to switch</span></div>
+      <div class="pal-body"><div class="pal-list" id="search-results" role="listbox"></div><aside class="pal-peek" id="pal-peek" aria-live="polite"></aside></div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd>Move</span><span><kbd>↵</kbd>Open</span><span><kbd>⌘</kbd><kbd>↵</kbd>Ask Barry</span><span class="grow"></span><span><kbd>esc</kbd>Close</span></div></div>`, "search-modal pal-modal");
+    palRender();
+    // The pointer picks the highlighted row too, without rebuilding the list.
+    $("#search-results").addEventListener("mousemove", e => { const r = e.target.closest(".pal-row"); if (r && +r.dataset.i !== ui.pal.idx) palMove(+r.dataset.i); });
+  }
+  // place "side": open to the right of the anchor (the sidebar's More menu), otherwise below it.
+  function openMenu(anchor, items, place) {
     closeMenus();
-    const r = anchor.getBoundingClientRect();
-    document.body.insertAdjacentHTML("beforeend", `<div class="menu" data-menu style="top:${Math.min(r.bottom + 4, window.innerHeight - 120)}px;left:${Math.min(r.left, window.innerWidth - 200)}px">${items.map(it => `<button class="${it.danger ? "danger" : ""}" data-action="${it.action}" data-id="${it.id || ""}">${icon(it.icon)}${esc(it.label)}</button>`).join("")}</div>`);
+    const r = anchor.getBoundingClientRect(), side = place === "side";
+    const top = side ? Math.min(r.top - 6, window.innerHeight - 60 - items.length * 38) : Math.min(r.bottom + 4, window.innerHeight - 120), left = side ? r.right + 8 : Math.min(r.left, window.innerWidth - 200);
+    document.body.insertAdjacentHTML("beforeend", `<div class="menu ${side ? "menu-side" : ""}" data-menu style="top:${top}px;left:${left}px">${items.map(it => `<button class="${it.danger ? "danger" : ""}" data-action="${it.action}" data-id="${it.id || ""}">${icon(it.icon)}${esc(it.label)}</button>`).join("")}</div>`);
   }
   function renameChat(id) {
     const c = S.chats.find(x => x.id === id); if (!c) return;
@@ -1689,7 +3227,7 @@ Write in the language the person uses.` }],
         if (!spec) { if (st) st.innerHTML = `<div class="err-card"><b>Couldn't build that one</b><div class="sel">${esc(trunc(text, 400) || "No response.")}</div></div>`; const g = $("#build-go"); if (g) g.disabled = false; return; }
         const a = newAgent(spec, { source: "ai" });
         S.agents.unshift(a); save(); closeModal();
-        toast(`${a.icon} ${a.name} added to your agents`);
+        toast(`${a.name} added to your agents`);
         ui.view = "agent"; ui.agentId = a.id; render();
       },
       onError: e => { const st = $("#build-status"); if (st) st.innerHTML = `<div class="err-card"><b>Couldn't build the agent</b><div class="sel">${esc(e.message)}</div></div>`; const g = $("#build-go"); if (g) g.disabled = false; },
@@ -1703,7 +3241,7 @@ Write in the language the person uses.` }],
         <div class="set-block"><div class="top"><b>What Barry will be able to do</b></div><div class="caps">${x.actions.map(a => `<span class="cap">${icon("check")}${esc(a)}</span>`).join("")}</div></div>
         <div class="set-block"><div class="top"><b>Status</b></div><div style="display:flex;gap:8px;align-items:center;font-size:13px"><span class="badge wait">Planned</span><span style="color:var(--ink-400)">→</span><span class="badge">In build</span><span style="color:var(--ink-400)">→</span><span class="badge">Live</span></div>
           <p>Approvals stay with people: Barry asks before it writes anything in ${esc(x.name)}.</p></div>
-        ${users.length ? `<div class="set-block"><div class="top"><b>Agents that will use it</b></div><div class="caps">${users.map(a => `<button class="cap" data-action="open-agent" data-id="${a.id}">${esc(a.icon)} ${esc(a.name)}</button>`).join("")}</div></div>` : ""}
+        ${users.length ? `<div class="set-block"><div class="top"><b>Agents that will use it</b></div><div class="caps">${users.map(a => `<button class="cap" data-action="open-agent" data-id="${a.id}"><span class="em ag sm ${agentTint(a)}">${agentGlyph(a)}</span> ${esc(a.name)}</button>`).join("")}</div></div>` : ""}
       </div>
       <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Close</button><button class="btn ${S.requested[id] ? "" : "primary"}" data-action="int-request" data-id="${id}" data-refresh-modal="1">${S.requested[id] ? `${icon("check")}Requested` : "Request this integration"}</button></div>`);
   }
@@ -1725,7 +3263,7 @@ Write in the language the person uses.` }],
   }
   function emojiPicker(btn) {
     closeMenus();
-    btn.parentElement.insertAdjacentHTML("beforeend", `<div class="emoji-pop" data-menu>${D.EMOJIS.map(e => `<button data-action="emoji-set" data-emoji="${e}">${e}</button>`).join("")}</div>`);
+    btn.parentElement.insertAdjacentHTML("beforeend", `<div class="emoji-pop" data-menu>${AGENT_ICONS.map(e => `<button data-action="emoji-set" data-emoji="${e}" title="${e}">${icon(e)}</button>`).join("")}</div>`);
   }
 
   // ───────────────────────── files
@@ -1764,6 +3302,7 @@ Write in the language the person uses.` }],
     if (mcpOn.length) sys += `\n\nConnected tools (MCP) available in this chat: ${mcpOn.map(m => m.label).join(", ")}. Use them whenever the user's request involves those tools or their data, and say which tool you used.`;
     if (chat.search) sys += "\n\nWeb search is ON for this conversation: search the web for anything current, factual or specific, and cite your sources inline.";
     if (chat.feedContext) sys += "\n\n" + feedDigest();
+    if (chat.processName) sys += procContext(chat.processName);
     return sys;
   }
   function applySearchEvent(m, e) {
@@ -1963,7 +3502,9 @@ Write in the language the person uses.` }],
     const feed = chat ? chat.feedContext : ui.draftFeed;
     const mcpOn = activeMCP(chat || { mcpOff: ui.draftMcpOff || [] });
     const mcpChip = mcpOn.length ? `<span class="cchip mcp" title="${esc(mcpOn.map(m => m.label).join(", "))}">${icon("plug")}${mcpOn.length === 1 ? esc(mcpOn[0].label) : `${mcpOn.length} connectors`}</span>` : "";
-    return mcpChip + `${search ? `<span class="cchip">${icon("globe")}Web search<button data-action="toggle-search" title="Turn off">${icon("x")}</button></span>` : ""}${feed ? `<span class="cchip feed">${icon("pulse")}My Work data<button data-action="toggle-feed-ctx" title="Remove">${icon("x")}</button></span>` : ""}`;
+    const proc = chat ? chat.processName : ui.draftProcess;
+    const procChip = proc ? `<span class="cchip proc" data-action="proc-ctx" data-name="${esc(proc)}" title="Context mapped to ${esc(proc)}: ${procCount(proc)} item${procCount(proc) === 1 ? "" : "s"}">${icon("process")}${esc(trunc(proc, 28))}<button data-action="proc-clear" title="Unmap this chat">${icon("x")}</button></span>` : "";
+    return procChip + mcpChip + `${search ? `<span class="cchip">${icon("globe")}Web search<button data-action="toggle-search" title="Turn off">${icon("x")}</button></span>` : ""}${feed ? `<span class="cchip feed">${icon("pulse")}My Work data<button data-action="toggle-feed-ctx" title="Remove">${icon("x")}</button></span>` : ""}`;
   }
   function refreshChips() {
     const foot = $('[data-composer="main"]') && $('[data-composer="main"]').closest(".composer").querySelector(".composer-foot");
@@ -1985,12 +3526,77 @@ Write in the language the person uses.` }],
       <button data-action="toggle-search">${icon("globe")}<span>Web search<small>${search ? "On for this chat" : "Search the web and cite sources"}</small></span>${search ? icon("check", "mk") : ""}</button>
       <button data-action="insert-text" data-text="Create an image of ">${icon("image")}<span>Create an image<small>Made with OpenAI's image model</small></span></button>
       <button data-action="open-slash">${icon("bookmark")}<span>Use a saved prompt<small>Or type / in the message box</small></span></button>
+      ${hasService("meetings") && (S.meetings || []).length ? `<button data-action="meet-picker">${icon("mic")}<span>Add a meeting<small>Its report and transcript as context</small></span></button>` : ""}
+      <button data-action="proc-pick" data-kind="chat">${icon("process")}<span>Map to a process<small>${(chat ? chat.processName : ui.draftProcess) ? `Mapped to ${esc(chat ? chat.processName : ui.draftProcess)}` : "Use and grow a process's context"}</small></span></button>
       ${feedSnapshot() ? `<button data-action="toggle-feed-ctx">${icon("pulse")}<span>Add My Work data<small>${feedOn ? "Included in this chat" : "Your Barry Feed as context"}</small></span>${feedOn ? icon("check", "mk") : ""}</button>` : ""}
       ${(() => { const conns = allConnectors().filter(c => !c.soon && isConnected(c.id) && S.connectors[c.id].enabled !== false); const off = (chat && chat.mcpOff) || ui.draftMcpOff || [];
         return `<div class="menu-sep">Connectors</div>` + (conns.length ? conns.map(c => `<button data-action="toggle-mcp" data-id="${c.id}">${connLogo(c, "xs")}<span>${esc(c.name)}</span>${off.includes(c.id) ? "" : icon("check", "mk")}</button>`).join("") : "") + `<button data-action="go-connectors">${icon("plug")}<span>${conns.length ? "Manage connectors" : "Connect a tool"}<small>${conns.length ? "Add or turn off connectors" : "Notion, Linear, GitHub, any MCP server"}</small></span></button>`; })()}
       <div class="menu-sep">Bring in an agent</div>
-      ${agents.map(a => `<button data-action="use-agent" data-id="${a.id}"><span class="em">${esc(a.icon)}</span><span>${esc(a.name)}</span></button>`).join("")}
+      ${agents.map(a => `<button data-action="use-agent" data-id="${a.id}"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><span>${esc(a.name)}</span></button>`).join("")}
     </div>`);
+  }
+  function allProcesses() {
+    const out = [], seen = new Set();
+    for (const p of [...((feedSnapshot() || {}).processes || []).map(p => Object.assign({ source: "work" }, p)), ...(S.processes || []).map(p => Object.assign({ source: "mine" }, p))])
+      if (p && p.name && !seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); out.push(p); }
+    return out;
+  }
+  const procByName = n => allProcesses().find(p => p.name === n);
+  function procMapAdd(name, item) {
+    S.procMap = S.procMap || {}; const list = S.procMap[name] = S.procMap[name] || [];
+    const same = list.find(x => x.kind === item.kind && (x.id === item.id || (item.kind === "doc" && x.name === item.name)));
+    if (same) Object.assign(same, item, { at: nowISO() }); else list.push(Object.assign({ at: nowISO() }, item));
+  }
+  const procCount = n => ((S.procMap || {})[n] || []).length;
+  // What Barry is told about a process when a chat is mapped to it.
+  function procContext(name) {
+    const p = procByName(name) || { name }, items = (S.procMap || {})[name] || []; let budget = 24000;
+    let s = `\n\n## Process: ${p.name}\nThis chat is mapped to the user's work process "${p.name}". Use what's mapped to it below as context, and say when an answer comes from it.`;
+    if (p.description) s += `\n${p.description}`;
+    if ((p.steps || []).length) s += `\nSteps: ${p.steps.join(" → ")}.`;
+    if (p.hoursPerWeek) s += `\nAbout ${p.hoursPerWeek} h a week.`;
+    const docs = items.filter(x => x.kind === "doc"), mts = items.filter(x => x.kind === "meeting").map(x => meetingById(x.id)).filter(Boolean), chats = items.filter(x => x.kind === "chat");
+    for (const d of docs) { const t = String(d.text || "").slice(0, Math.max(0, Math.min(6000, budget))); budget -= t.length; s += `\n\n### Document: ${d.name}\n${t || "(no text)"}`; }
+    for (const m of mts) { const t = meetingDoc(m).slice(0, Math.max(0, Math.min(5000, budget))); budget -= t.length; s += `\n\n### Meeting\n${t}`; }
+    if (chats.length) s += `\n\nOther chats about this process: ${chats.map(c => `"${c.name || "Untitled"}"`).join(", ")}.`;
+    return s;
+  }
+  function procPicker(target) {
+    ui.procTarget = target; ui.procQ = "";
+    modal(`<div class="modal-head"><h2>${target.kind === "meeting" ? "Map this meeting to a process" : "Map this chat to a process"}</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body"><p class="pp-sub">Documents, chats and meetings you map to a process become its context: Barry uses them whenever you work on it.</p>
+        <div class="pp-search">${icon("search")}<input class="input" data-input="proc-q" placeholder="Find a process or type a new one" autofocus></div>
+        <div class="pp-list" id="pp-list">${procListHTML("")}</div></div>`, "pp-modal");
+  }
+  function procListHTML(q) {
+    const ql = q.trim().toLowerCase(), list = allProcesses().filter(p => !ql || `${p.name} ${p.description || ""}`.toLowerCase().includes(ql));
+    const exact = allProcesses().some(p => p.name.toLowerCase() === ql);
+    return (list.map(p => `<button class="pp-row" data-action="proc-choose" data-name="${esc(p.name)}"><span class="pp-ic">${icon("process")}</span><span class="pp-t"><b>${esc(p.name)}</b><small>${esc(trunc(p.description || (p.source === "mine" ? "Added by you" : ""), 110))}${(p.steps || []).length ? ` · ${p.steps.length} steps` : ""}</small></span><em>${p.source === "work" ? "My Work" : "Yours"}${procCount(p.name) ? ` · ${procCount(p.name)} mapped` : ""}</em></button>`).join("")
+      || (ql ? "" : `<p class="pp-none">${feedSnapshot() ? "No processes found in My Work yet." : "Connect My Work to see the processes Barry found in how you work, or add one by typing its name."}</p>`))
+      + (ql && !exact ? `<button class="pp-row new" data-action="proc-new" data-name="${esc(q.trim())}"><span class="pp-ic">${icon("plus")}</span><span class="pp-t"><b>Add "${esc(q.trim())}"</b><small>A new process of yours</small></span></button>` : "");
+  }
+  function procChoose(name) {
+    const t = ui.procTarget || { kind: "chat" }; closeModal();
+    if (t.kind === "meeting") { const mt = meetingById(t.id); if (!mt) return; procMapAdd(name, { kind: "meeting", id: mt.id, name: mt.title }); save(); renderMainKeepScroll(); toast(`Mapped to ${name}`); return; }
+    const chat = currentChat();
+    if (chat) {
+      chat.processName = name; procMapAdd(name, { kind: "chat", id: chat.id, name: chat.title });
+      for (const m of chat.messages || []) for (const a of m.attachments || []) procMapAdd(name, { kind: "doc", id: "d-" + uid(), name: a.name, text: String(a.text || "").slice(0, 8000), chatId: chat.id });
+    } else ui.draftProcess = name;
+    for (const a of ui.attachments || []) if (a.meetingId) procMapAdd(name, { kind: "meeting", id: a.meetingId, name: a.name });
+    save(); refreshChips(); toast(`This chat is mapped to ${name}`);
+  }
+  function openProcCtx(name) {
+    const p = procByName(name) || { name }, items = (S.procMap || {})[name] || [];
+    const row = (x, i) => { const m = x.kind === "meeting" ? meetingById(x.id) : null;
+      return `<div class="pc-row"><span class="pc-ic">${icon(x.kind === "doc" ? "file" : x.kind === "meeting" ? "mic" : "chat")}</span><span class="pc-t"><b>${esc(m ? m.title : x.name || "Untitled")}</b><small>${x.kind === "doc" ? `Document${x.text ? ` · ${Math.round(x.text.length / 1000)}k characters` : ""}` : x.kind === "meeting" ? "Meeting" : "Chat"} · mapped ${esc(new Date(x.at).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</small></span>
+        ${x.kind === "chat" && S.chats.some(c => c.id === x.id) ? `<button class="btn sm ghost" data-action="open-chat" data-id="${x.id}">Open</button>` : x.kind === "meeting" && m ? `<button class="btn sm ghost" data-action="meet-open" data-id="${m.id}">Open</button>` : ""}
+        <button class="icon-btn sm" data-action="proc-unmap" data-name="${esc(name)}" data-i="${i}" title="Unmap">${icon("x")}</button></div>`; };
+    modal(`<div class="modal-head"><span class="pp-ic big">${icon("process")}</span><h2>${esc(p.name)}</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body">${p.description ? `<p class="pp-sub">${esc(p.description)}</p>` : ""}${(p.steps || []).length ? `<ol class="pc-steps">${p.steps.map(st => `<li>${esc(st)}</li>`).join("")}</ol>` : ""}
+        <h3 class="pc-h">Mapped context <small>${items.length}</small></h3>
+        ${items.length ? `<div class="pc-list">${items.map(row).join("")}</div>` : `<p class="pp-none">Nothing is mapped yet. In a chat, use + › Map to a process; on a meeting, use Map to a process under Tags.</p>`}</div>
+      <div class="modal-foot"><span class="grow"></span><button class="btn primary" data-action="proc-chat" data-name="${esc(name)}">${icon("chat")}New chat about this process</button></div>`, "pc-modal");
   }
   function promptsAll() { return [...S.prompts.map(p => Object.assign({ mine: true }, p)), ...D.COMPANY_PROMPTS.map(p => Object.assign({ company: true }, p))]; }
   function updateSlash(ta) {
@@ -2438,7 +4044,7 @@ Write in the language the person uses.` }],
         <div class="pf-record">${icon("pulse")}<small>Share of your week</small><b>${Math.round(p.oppHours / 40 * 100)}%</b><span>of a 40-hour week is automatable</span></div>
       </div>` : ""}
       ${(f.processes || []).length ? `<div class="section-h" style="margin-top:30px"><h2>Your processes</h2><p>Detected from how you work.</p></div>
-        <div class="mw-list">${f.processes.map((pr, i) => `<div class="mw-row"><span class="mw-n">${i + 1}</span><div><b>${esc(pr.name)}</b><small>${esc(trunc(pr.description, 140))}${pr.steps && pr.steps.length ? ` · ${pr.steps.length} steps` : ""}</small></div>${pr.hoursPerWeek ? `<em>${pr.hoursPerWeek} h/wk · ${Math.round(pr.hoursPerWeek * 46)} h/yr</em>` : "<span></span>"}<button class="btn sm" data-action="mw-process" data-i="${i}">${icon("integrations")}See workflow</button></div>`).join("")}</div>` : ""}
+        <div class="mw-list">${f.processes.map((pr, i) => `<div class="mw-row"><span class="mw-n">${i + 1}</span><div><b>${esc(pr.name)}</b><small>${esc(trunc(pr.description, 140))}${pr.steps && pr.steps.length ? ` · ${pr.steps.length} steps` : ""}</small></div>${pr.hoursPerWeek ? `<em>${pr.hoursPerWeek} h/wk · ${Math.round(pr.hoursPerWeek * 46)} h/yr</em>` : "<span></span>"}<span class="mw-acts"><button class="btn sm ghost" data-action="proc-ctx" data-name="${esc(pr.name)}">${icon("process")}Context${procCount(pr.name) ? ` · ${procCount(pr.name)}` : ""}</button><button class="btn sm" data-action="mw-process" data-i="${i}">${icon("integrations")}See workflow</button></span></div>`).join("")}</div>` : ""}
       ${(f.opportunities || []).length ? `<div class="section-h" style="margin-top:30px"><h2>Ready for an agent</h2><p>Repetitive work Barry found in your feed.</p></div>
         <div class="mw-list">${f.opportunities.map((o, i) => `<div class="mw-row opp"><span class="mw-n">${icon("sparkles")}</span><div><b>${esc(o.title)}</b><small>${esc(trunc(o.evidence, 160))}</small></div>${o.hoursPerWeek ? `<em>~${o.hoursPerWeek} h/wk</em>` : "<span></span>"}<button class="btn sm primary" data-action="mw-opp" data-i="${i}">${icon("agents")}Build agent</button></div>`).join("")}</div>` : ""}
       <div class="section-h" style="margin-top:30px"><h2>Your models</h2><p>AI models built from your own work data, specific to you.</p></div>
@@ -2514,7 +4120,7 @@ Write in the language the person uses.` }],
       instructions: t.instructions, starters: { twin: ["Draft my reply to this email the way I'd write it", "Explain my invoice process to a new colleague", "What's on my plate this week?"], focus: ["Why was my focus low last week?", "Plan tomorrow around my best focus hours", "Show my focus trend"], scout: ["What should I automate first?", "Draw the workflow for my most repetitive process", "Build an agent for my top opportunity"], reporter: ["Write this week's update", "Compare this week with last week", "Show my time split as a chart"] }[tid] || [] };
     const knowledge = [{ id: uid(), name: `Barry Feed snapshot (${new Date().toLocaleDateString()}).md`, chars: digest.length, text: digest }];
     if (existing) { Object.assign(existing, normalizeSpec(spec), { knowledge, updatedAt: nowISO() }); toast(`${existing.icon} ${existing.name} refreshed with your latest data`); }
-    else { const a = newAgent(spec, { source: "mywork", template: tid, knowledge }); S.agents.unshift(a); toast(`${a.icon} ${a.name} built from your work`); }
+    else { const a = newAgent(spec, { source: "mywork", template: tid, knowledge }); S.agents.unshift(a); toast(`${a.name} built from your work`); }
     save(); renderMain(); renderSide();
   }
 
@@ -2804,7 +4410,7 @@ Write in the language the person uses.` }],
     render();
     if (view === "chat") { scrollThreadBottom(); focusComposer(); }
   }
-  function newChat() { ui.view = "chat"; ui.chatId = null; ui.draftAgentId = null; ui.draftModel = null; ui.draftThink = null; ui.attachments = []; ui.draftText = ""; closeModal(); render(); focusComposer(); }
+  function newChat() { ui.draftProcess = null; ui.view = "chat"; ui.chatId = null; ui.draftProjectId = null; ui.draftAgentId = null; ui.draftModel = null; ui.draftThink = null; ui.attachments = []; ui.draftText = ""; closeModal(); render(); focusComposer(); }
   function openChat(id) { ui.fill = null; ui.view = "chat"; ui.chatId = id; ui.draftAgentId = null; closeModal(); render(); scrollThreadBottom(); focusComposer(); }
   function runAgent(id) {
     const a = agentById(id); if (!a) return;
@@ -2823,7 +4429,32 @@ Write in the language the person uses.` }],
     "settings": () => { closeMenus(); openSettings(); },
     "go": el => { closeSlash(); go(el.dataset.view); },
     "open-chat": el => openChat(el.dataset.id),
-    "chat-menu": el => openMenu(el, [{ action: "rename-chat", id: el.dataset.id, icon: "edit", label: "Rename" }, { action: "delete-chat", id: el.dataset.id, icon: "trash", label: "Delete", danger: true }]),
+    "chat-menu": el => { const c = S.chats.find(x => x.id === el.dataset.id); openMenu(el, [c && c.pinned ? { action: "chat-unpin", id: el.dataset.id, icon: "pinOff", label: "Unpin" } : { action: "chat-pin", id: el.dataset.id, icon: "pin", label: "Pin" }, { action: "rename-chat", id: el.dataset.id, icon: "edit", label: "Rename" }, { action: "move-chat", id: el.dataset.id, icon: "folder", label: "Move to project" }, { action: "delete-chat", id: el.dataset.id, icon: "trash", label: "Delete", danger: true }]); },
+    "chat-pin": el => { closeMenus(); const c = S.chats.find(x => x.id === el.dataset.id); if (!c) return; c.pinned = nowISO(); save(); renderSide(); toast("Pinned"); },
+    "chat-unpin": el => { closeMenus(); const c = S.chats.find(x => x.id === el.dataset.id); if (!c) return; c.pinned = null; save(); renderSide(); },
+    "move-chat": el => { closeMenus(); moveToProjectPicker(el.dataset.id); },
+    "move-chat-to": el => { closeModal(); moveChatToProject(el.dataset.chat, el.dataset.project || null); },
+    "side-more": el => openMenu(el, [{ action: "go-more", id: "mywork", icon: "pulse", label: "My Work" }, { action: "go-more", id: "prompts", icon: "bookmark", label: "Prompts" }, { action: "go-more", id: "connectors", icon: "integrations", label: "Connectors" }, { action: "settings", icon: "settings", label: "Settings" }], "side"),
+    "go-more": el => { closeMenus(); go(el.dataset.id); },
+    "new-project": el => { closeMenus(); ui.moveAfterProject = el.dataset.move || null; projectEditor(null); },
+    "project-save": el => {
+      const name = (($('[data-input="project-name"]') || {}).value || "").trim(); if (!name) return;
+      S.projects = S.projects || [];
+      let p = S.projects.find(x => x.id === el.dataset.id);
+      if (p) p.name = name; else { p = { id: "p-" + uid(), name, open: true, createdAt: nowISO() }; S.projects.unshift(p); }
+      S.projectsOpen = true; save(); closeModal();
+      if (ui.moveAfterProject) { moveChatToProject(ui.moveAfterProject, p.id); ui.moveAfterProject = null; } else renderSide();
+    },
+    "project-toggle": el => { const p = (S.projects || []).find(x => x.id === el.dataset.id); if (!p) return; p.open = p.open === false; save(); renderSide(); },
+    "projects-toggle": () => { S.projectsOpen = S.projectsOpen === false; save(); renderSide(); },
+    "project-new-chat": el => { newChat(); ui.draftProjectId = el.dataset.id; const p = (S.projects || []).find(x => x.id === el.dataset.id); if (p) p.open = true; render(); focusComposer(); },
+    "project-menu": el => openMenu(el, [{ action: "project-new-chat", id: el.dataset.id, icon: "newChat", label: "New chat in project" }, { action: "project-rename", id: el.dataset.id, icon: "edit", label: "Rename" }, { action: "project-delete", id: el.dataset.id, icon: "trash", label: "Delete project", danger: true }]),
+    "project-rename": el => { closeMenus(); const p = (S.projects || []).find(x => x.id === el.dataset.id); if (p) projectEditor(p); },
+    "project-delete": el => {
+      closeMenus(); const p = (S.projects || []).find(x => x.id === el.dataset.id); if (!p) return;
+      if (!confirm(`Delete the project "${p.name}"? Its chats stay and move back to Recents.`)) return;
+      S.chats.forEach(c => { if (c.projectId === p.id) c.projectId = null; }); S.projects = S.projects.filter(x => x !== p); save(); renderSide();
+    },
     "rename-chat": el => { closeMenus(); renameChat(el.dataset.id); },
     "rename-save": el => { const c = S.chats.find(x => x.id === el.dataset.id); const v = ($('[data-input="rename"]') || {}).value; if (c && v && v.trim()) { c.title = v.trim(); save(); } closeModal(); render(); },
     "delete-chat": el => {
@@ -2844,7 +4475,6 @@ Write in the language the person uses.` }],
       save(); closeMenus();
       const host = $('.mp[data-mp="main"]');
       if (host) host.outerHTML = modelPicker(currentModelFor("main"), "main");
-      if (m.provider === "barry" && !ui.barryLive) toast("Barry Ember is coming soon — it will answer once its endpoint is live");
     },
     "set-think": el => {
       const lvl = normEffort(el.dataset.level), scope = el.dataset.scope || "main"; const chat = scope === "main" ? currentChat() : null;
@@ -2980,7 +4610,7 @@ Write in the language the person uses.` }],
     "use-agent": el => {
       closeMenus(); const a = agentById(el.dataset.id); if (!a) return;
       const chat = currentChat();
-      if (chat) { chat.agentId = a.id; touchRecentAgent(a.id); save(); renderMainKeepScroll(); toast(`${a.icon} ${a.name} joined this chat`); }
+      if (chat) { chat.agentId = a.id; touchRecentAgent(a.id); save(); renderMainKeepScroll(); toast(`${a.name} joined this chat`); }
       else { const keep = ui.draftText; runAgent(a.id); ui.draftText = keep; const ta = $('[data-composer="main"]'); if (ta) { ta.value = keep; autosize(ta); } }
     },
     "new-prompt": () => { closeSlash(); promptEditor(); },
@@ -3002,21 +4632,30 @@ Write in the language the person uses.` }],
     "save-file": el => saveFile(el),
     "monitor-open-settings": () => { S.monitorIntroSeen = true; save(); closeModal(); openSettings("monitor"); },
     "ob-next": () => obNext(),
-    "ob-provider": el => runProviderSignIn(el.dataset.p),
+    "ob-provider": async el => { if (await obEnsureCompany()) runProviderSignIn(el.dataset.p); },
     "mon-provider": el => runProviderSignIn(el.dataset.p),
     "mon-signin-choose": () => { if (ui.monitor) ui.monitor.sso = {}; renderSignInModal(); },
     "mon-signin-close": () => { bridge.call("monitorSsoCancel", {}); closeModal(); },
     "ob-back": () => obBack(),
-    "ob-no-company": () => { ui.ob.noCompany = true; obGo("permissions"); },
-    "ob-company-save": async () => {
-      const org = ($('[data-ob="org"]') || {}).value.trim(), user = ($('[data-ob="user"]') || {}).value.trim();
-      ui.ob.org = org; ui.ob.user = user; ui.ob.noCompany = false;
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(org)) { ui.ob.error = "The company code looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx."; renderOnboarding(); return; }
-      if (!user) { ui.ob.error = "Add your work email."; renderOnboarding(); return; }
-      try { ui.monitor = await bridge.call("monitorSetup", { orgCode: org, username: user, hubUrl: (ui.monitor && ui.monitor.hubUrl) || "" }); } catch {}
+    "ob-no-company": () => { ui.ob.noCompany = true; obGo("profile"); },
+    // A job function, linked to the company's own team of that name when the admin set one up.
+    "ob-dept": el => {
+      const k = el.dataset.k, d = matchDept(ui.ob.departments || [], k);
+      obKeep({ jobFunction: k, departmentId: d ? String(d.id) : "", department: d ? d.name : k === "other" ? "" : jobFunctionLabel(k) });
+      if (k !== "other") ui.ob.otherText = ""; renderOnboarding();
+    },
+    "ob-dept-save": () => {
+      const val = sel => { const i = $(`#onboard [data-ob="${sel}"]`); return i ? i.value.trim() : ""; };
+      const k = ui.ob.p.jobFunction, other = k === "other" ? val("dept-other") : "";
+      if (k === "other" && !other) { ui.ob.error = "Add your job function, or pick one above."; renderOnboarding(); return; }
+      const deps = ui.ob.departments || [], dep = k === "other" ? null : deps.find(d => String(d.id) === String(ui.ob.p.departmentId || ""));
+      // department: the company's own team when picked, otherwise the job function (the server matches it by name)
+      obKeep({ jobFunctionOther: other, departmentId: dep ? String(dep.id) : "", department: dep ? dep.name : other || jobFunctionLabel(k) });
       obNext();
     },
+    "ob-exp": el => { obKeep({ aiExperience: el.dataset.k }); renderOnboarding(); },
     "ob-sso-start": async () => {
+      if (!(await obEnsureCompany())) return;
       ui.ob.ssoStarting = true; renderOnboarding();
       let r; try { r = await bridge.call("monitorSsoStart", {}); } catch (e) { r = { ok: false, message: String(e) }; }
       if (!ui.ob) return;
@@ -3025,12 +4664,10 @@ Write in the language the person uses.` }],
       if (ui.monitor && ui.monitor.sso && ui.monitor.sso.state === "completed") { ui.ob.signedIn = true; obGo("profile"); } else renderOnboarding();
     },
     "ob-sso-cancel": () => { bridge.call("monitorSsoCancel", {}); if (ui.monitor) ui.monitor.sso = {}; renderOnboarding(); },
-    "ob-profile-save": async () => {
+    "ob-profile-save": () => {
       const v = k => { const i = $(`#onboard [data-prof="${k}"]`); return i ? i.value.trim() : ""; };
-      const profile = { firstName: v("firstName"), lastName: v("lastName"), departmentId: v("departmentId"), department: v("department"), position: v("position"), roleDescription: v("roleDescription") };
-      if (!profile.firstName) { ui.ob.error = "Add your first name."; ui.ob.profile = Object.assign({}, ui.ob.profile, profile); renderOnboarding(); return; }
-      ui.ob.profile = Object.assign({}, ui.ob.profile, profile);
-      try { await bridge.call("monitorProfileSave", { profile }); } catch {}
+      if (!v("firstName")) { ui.ob.error = "Add your first name."; ui.ob.p.lastName = v("lastName"); renderOnboarding(); return; }
+      obKeep({ firstName: v("firstName"), lastName: v("lastName"), position: v("position") });
       obNext();
     },
     "ob-finish": el => finishOnboarding(el.dataset.text || ""),
@@ -3107,6 +4744,40 @@ Write in the language the person uses.` }],
     "mw-opp": el => { const o = (feedSnapshot().opportunities || [])[+el.dataset.i]; if (!o) return; ui.view = "chat"; ui.chatId = null; ui.draftFeed = true; render(); sendMain(`Build me an agent that takes over this work I do: ${o.title}.${o.evidence ? " Evidence from my Barry Feed: " + o.evidence : ""}`); },
     "viz-expand": el => expandViz(el.dataset.key),
     "viz-copy": el => { const v = vizSpecs.get(el.dataset.key); if (v) { bridge.call("copy", { text: JSON.stringify(v.spec, null, 2) }); toast("Data copied"); } },
+    "viz-step-agent": el => {
+      const v = vizSpecs.get(el.dataset.key); if (!v) return;
+      const n = v.spec.nodes.find(x => String(x.id) === el.dataset.node); if (!n) return;
+      const text = `Build an agent that takes over the "${n.label}" step of "${v.spec.title || "this process"}".${n.detail ? ` What happens there: ${String(n.detail).replace(/ · \d+% automatable$/, "")}.` : ""}${n.tool ? ` It works in ${n.tool}.` : ""} It should hand anything it isn't sure about to a person.`;
+      if (ui.view === "chat") sendMain(text); else { newChat(); setTimeout(() => sendMain(text), 30); }
+    },
+    // ── chat widgets
+    "wa-edit": el => { const w = wgOf(el); if (!w) return; w.st.edit = !w.st.edit; wgRedraw(w.m.id, w.key); },
+    "wa-save": el => { const w = wgOf(el); if (!w) return; const vals = Object.assign({}, w.st.vals); $$("[data-wa]", w.host).forEach(i => { vals[i.dataset.wa] = i.value; }); w.st.vals = vals; w.st.edited = true; w.st.edit = false; save(); wgRedraw(w.m.id, w.key); },
+    "wa-cancel": el => { const w = wgOf(el); if (!w) return; w.st.state = "cancelled"; save(); wgRedraw(w.m.id, w.key); toast("Cancelled. Nothing was sent"); },
+    "wa-approve": el => {
+      const w = wgOf(el); if (!w || w.st.state) return;
+      const fin = Object.assign({}, w.spec, w.st.vals || {}); delete fin.cta;
+      w.st.state = "approved"; save(); wgRedraw(w.m.id, w.key);
+      const lines = [["To", fin.to], ["Cc", fin.cc], ["Subject", fin.subject], ...Object.entries(fin.fields || {})].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
+      wgSay(w.chat, `Approved${w.st.edited ? " with my edits" : ""}. ${fin.title ? `${fin.title}. ` : ""}Do exactly this now with ${fin.tool || "the connected tool"}, then confirm what was done.\n\n${lines.join("\n")}${fin.body ? `\n\n${fin.body}` : ""}`);
+    },
+    "wf-chip": el => { const box = el.closest(".wf-chips"); if (!box) return; if (!box.dataset.multi) $$("button", box).forEach(b => b.classList.toggle("on", b === el)); else el.classList.toggle("on"); },
+    "wf-submit": el => {
+      const w = wgOf(el); if (!w) return;
+      const vals = {};
+      $$("[data-wf]", w.host).forEach(c => { const k = c.dataset.wf; vals[k] = c.classList.contains("wf-chips") ? $$("button.on", c).map(b => b.dataset.v).join(", ") : c.type === "checkbox" ? (c.checked ? "Yes" : "No") : c.value.trim(); });
+      const miss = (w.spec.fields || []).filter(f => f.required && !vals[String(f.id || f.label)]).map(f => f.label || f.id);
+      w.st.vals = vals;
+      if (miss.length) { w.st.err = `Please fill in: ${miss.join(", ")}`; wgRedraw(w.m.id, w.key); return; }
+      w.st.err = ""; w.st.state = "sent"; save(); wgRedraw(w.m.id, w.key);
+      wgSay(w.chat, `Here are the details${w.spec.title ? ` for ${w.spec.title.toLowerCase()}` : ""}:\n${(w.spec.fields || []).map(f => `- ${f.label || f.id}: ${vals[String(f.id || f.label)] || "(left blank)"}`).join("\n")}`);
+    },
+    "wt-sort": el => { const h = wgHost(el); const vs = wgView[h.id] = wgView[h.id] || {}; if (vs.sort === el.dataset.k) vs.dir = -(vs.dir || 1); else { vs.sort = el.dataset.k; vs.dir = 1; } wgRedraw(h.dataset.mid, h.dataset.wkey); },
+    "wt-all": el => { const h = wgHost(el); const vs = wgView[h.id] = wgView[h.id] || {}; vs.all = !vs.all; wgRedraw(h.dataset.mid, h.dataset.wkey); },
+    "wt-export": el => { const w = wgOf(el); if (!w) return; const cols = (w.spec.columns && w.spec.columns.length ? w.spec.columns : Object.keys((w.spec.rows || [])[0] || {})).map(c => typeof c === "string" ? { key: c, label: c } : c); wgSaveRows(w.spec.title || "Barry table", wgRows(w.spec, cols), el.dataset.fmt); },
+    "wd-toggle": el => { const w = wgOf(el); if (!w) return; const i = el.dataset.i; w.st.done = Object.assign({}, w.st.done, { [i]: !(w.st.done || {})[i] }); save(); wgRedraw(w.m.id, w.key); },
+    "wd-copy": el => { const w = wgOf(el); if (!w) return; const done = w.st.done || {}; const text = (w.spec.items || []).map((it, i) => { const t = typeof it === "string" ? { text: it } : it; return `${done[i] ? "[x]" : "[ ]"} ${t.text || t.title}${t.due ? ` (due ${t.due})` : ""}${t.owner ? ` · ${t.owner}` : ""}`; }).join("\n"); bridge.call("copy", { text }); toast("Copied"); },
+    "wd-export": el => { const w = wgOf(el); if (!w) return; const done = w.st.done || {}; wgSaveRows(w.spec.title || "To-do", [["Done", "Task", "Owner", "Due", "Priority"], ...(w.spec.items || []).map((it, i) => { const t = typeof it === "string" ? { text: it } : it; return [done[i] ? "Yes" : "No", t.text || t.title || "", t.owner || "", t.due || "", t.priority || ""]; })], "xlsx"); },
     "viz-agent": el => {
       const v = vizSpecs.get(el.dataset.key); if (!v) return;
       const steps = v.spec.nodes.map((n, i) => `${i + 1}. ${n.label}${n.detail ? " — " + n.detail : ""}`).join("\n");
@@ -3145,10 +4816,140 @@ Write in the language the person uses.` }],
     },
     "open-agent": el => openAgent(el.dataset.id),
     "run-agent": el => runAgent(el.dataset.id),
+    "share-open": el => openShare(el.dataset.kind, el.dataset.id),
+    "share-pick": el => { const sh = ui.share; if (!sh) return; const r = (sh.rows || []).find(x => x.key === el.dataset.key); if (!r) return; if (sh.sel.some(x => x.key === r.key)) sh.sel = sh.sel.filter(x => x.key !== r.key); else sh.sel.push(r); sh.q = ""; shareSearch(""); },
+    "share-unpick": el => { const sh = ui.share; if (!sh) return; sh.sel = sh.sel.filter(x => x.key !== el.dataset.key); renderShare(); },
+    "share-find": el => { const i = $("#layer [data-input=share-q]"); if (i) i.value = el.dataset.q; shareSearch(el.dataset.q); },
+    "share-bank": () => { const sh = ui.share; const a = sh && S.agents.find(x => x.id === sh.id); if (!a) return; a.inBank = !a.inBank; touchAgent(a); closeModal(); ui.share = null; if (ui.view === "agent") renderEditorKeep(); toast(a.inBank ? "Shared with everyone in the Company bank" : "Removed from the Company bank"); },
+    "share-send": () => shareSend(),
+    "shared-open": el => { ui.view = "meeting"; ui.mtLive = false; ui.meetingId = "sh-" + el.dataset.sid; render(); },
+    "shared-agent": el => {
+      const x = ui.inbox.items.find(i => i.ShareId === el.dataset.sid); if (!x) return; const a = x.Payload || {};
+      modal(`<div class="modal-head"><h2>${esc(x.Title || a.name)}</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+        <div class="modal-body"><p class="mt-shared">${icon("share")}Shared with you by <b>${esc((x.From || {}).Name || "a colleague")}</b>${x.Message ? `: “${esc(x.Message)}”` : ""}</p><p>${esc(a.description || "")}</p>${a.training ? `<p class="sh-fine">${icon("flask")}Trained · ${a.training.score}%</p>` : ""}</div>
+        <div class="modal-foot"><span class="grow"></span><button class="btn primary" data-action="shared-agent-add" data-sid="${esc(x.ShareId)}">${icon("plus")}Add to my agents</button></div>`);
+    },
+    "shared-agent-add": el => {
+      const x = ui.inbox.items.find(i => i.ShareId === el.dataset.sid); if (!x) return; const p = x.Payload || {};
+      const a = newAgent(Object.assign({}, p, { name: p.name || x.Title }), { source: "shared" }); a.sharedFrom = (x.From || {}).Name || ""; a.knowledge = p.knowledge || []; a.formFields = p.formFields || []; a.model = p.model || null;
+      S.agents.unshift(a); save(); closeModal(); openAgent(a.id); toast(`${a.name} added to your agents`);
+    },
+    "meet-start": () => meetStart(),
+    "meet-stop": () => meetStop(),
+    "meet-pause": () => meetPause(),
+    "meet-source": el => { S.meetSource = el.dataset.k; save(); renderMain(); },
+    "moment-jump": el => meetJump(el.dataset.id, +el.dataset.t),
+    "prep-open": el => { ui.prepEventId = el.dataset.ev; ui.meetingId = null; ui.mtLive = false; ui.view = "meetings"; renderMainKeepScroll(); },
+    "prep-ask": el => { const ev = ((ui.cal || {}).events || []).find(e => e.id === el.dataset.ev); if (!ev) return; const d = prepDoc(prepFor(ev)); newChat(); ui.attachments = [{ name: `Prep · ${ev.title}.md`, chars: d.length, text: d }]; refreshComposer(); const t = $('[data-composer="main"]'); if (t) { t.value = "What should I push for in this meeting, and what might come up?"; ui.draftText = t.value; autosize(t); t.focus(); } },
+    "meet-open": el => { const mt = meetingById(el.dataset.id); if (ui.rec && mt && mt.status === "recording") { ui.mtLive = true; ui.meetingId = null; } else { ui.mtLive = false; ui.meetingId = el.dataset.id; } ui.view = "meeting"; render(); },
+    "meet-live": () => { ui.mtLive = true; ui.view = "meetings"; render(); },
+    "mt-day": el => { ui.mtCal.day = el.dataset.d; $$("#mt-cal-track .mt-day.on").forEach(b => b.classList.remove("on")); $$(`#mt-cal-track .mt-day[data-key="${el.dataset.key}"]`).forEach(b => b.classList.add("on")); mtGoToDay(el.dataset.d); },
+    "mt-cal-open": () => {
+      ui.mtCal.open = !ui.mtCal.open; const cal = $("#mt-cal"); if (!cal) return renderMain();
+      const list = (S.meetings || []).slice().sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""));
+      const tmp = document.createElement("div"); tmp.innerHTML = meetCalHTML(list); cal.replaceWith(tmp.firstElementChild); mtCalBind();
+    },
+    "mt-cal-nav": el => { const track = $("#mt-cal-track"); if (!track) return; track.scrollBy({ left: (+el.dataset.d) * track.clientWidth, behavior: "smooth" }); },
+    "meet-speaker": el => { if (String(el.dataset.id).startsWith("sh-")) return toast("Only the person who shared it can name speakers"); openSpeaker(el.dataset.id, el.dataset.sp); },
+    "meet-play": el => { if (String(el.dataset.id).startsWith("sh-")) return toast("The recording stays with the person who shared it"); meetPlay(el); },
+    "meet-retry": el => meetProcess(el.dataset.id),
+    "meet-task": el => { if (String(el.dataset.id).startsWith("sh-")) return; const mt = meetingById(el.dataset.id); if (!mt) return; mt.done = Object.assign({}, mt.done, { [el.dataset.i]: !(mt.done || {})[el.dataset.i] }); save(); renderMainKeepScroll(); },
+    "sp-save": el => {
+      const mt = meetingById(el.dataset.id), sp = el.dataset.sp; if (!mt || !mt.speakers[sp]) return;
+      const name = (el.spName != null ? el.spName : (($('[data-input="sp-name"]') || {}).value || "")).trim();
+      if (name && voiceCompanyOn() && S.voiceConsent == null) { const d = { id: el.dataset.id, sp }; voiceConsentModal(() => A["sp-save"]({ dataset: d, spName: name })); return; }   // asked once, before the first voice is kept
+      const s = mt.speakers[sp]; s.name = name; s.auto = false;
+      if (name && voiceOn() && !s.print) { const sv = s; speakerPrint(mt, sp).then(v => { if (v) { sv.print = v; const pr = saveVoice(mt, sp, name); if (pr) mapVoice(pr, mt.id); save(); } }); }
+      const prof = name ? saveVoice(mt, sp, name) : null;
+      if (prof) { const n = mapVoice(prof, mt.id); toast(n ? `Saved ${name}'s voice and named them in ${n} other meeting${n > 1 ? "s" : ""}` : `Saved ${name}'s voice. Barry will name them next time`); }
+      else if (!name) s.profileId = null;
+      save(); closeModal(); renderMainKeepScroll();
+      const next = spOrder(mt).find(x => !mt.speakers[x].name && x !== sp); if (next && name) setTimeout(() => openSpeaker(mt.id, next), 120);
+    },
+    "voice-forget": el => { const v = (S.voices || []).find(x => x.id === el.dataset.id); if (!v || !confirm(`Forget ${v.name}'s voice? Barry deletes their voice signature from this Mac and from your meetings. Names and transcripts stay.`)) return; forgetVoices(x => x.id === v.id); toast(`Forgot ${v.name}'s voice`); },
+    "voice-forget-all": () => { if (!(S.voices || []).length && !(S.meetings || []).some(m => Object.values(m.speakers || {}).some(x => x.print))) { toast("No voices to forget"); return; } if (!confirm("Forget every voice? Barry deletes all voice signatures from this Mac. Names and transcripts stay.")) return; forgetVoices(() => true); toast("All voices forgotten"); },
+    "voice-consent-yes": () => { if (!$("#vc-ack") || !$("#vc-ack").checked) { toast("Tick the box to confirm people know"); return; } S.voiceConsent = { at: nowISO(), v: 1 }; save(); const k = ui.voiceAfter; ui.voiceAfter = null; closeModal(); toast("Voice memory is on"); if (k) k(); else if ($("#layer .set-win")) renderSettings(); },
+    "voice-consent-no": () => { S.voiceConsent = false; save(); const k = ui.voiceAfter; ui.voiceAfter = null; closeModal(); if (k) k(); },
+    "voice-toggle": () => { if (S.voiceConsent) { if (confirm("Turn off voice memory? Barry stops recognising voices and deletes every saved voice signature from this Mac. Names and transcripts stay.")) { S.voiceConsent = false; forgetVoices(() => true); } } else { S.voiceConsent = null; voiceConsentModal(() => openSettings("meetings")); return; } save(); renderSettings(); },
+    "meet-ask": el => { const mt = meetingById(el.dataset.id); if (!mt) return; newChat(); attachMeeting(mt); refreshComposer(); const t = $('[data-composer="main"]'); if (t) { t.value = "What did we decide, and who's doing what?"; autosize(t); t.focus(); } },
+    "meet-automate": el => { const mt = meetingById(el.dataset.id); if (!mt) return; newChat(); attachMeeting(mt); setTimeout(() => sendMain("From this meeting, map the process we discussed as a workflow and score which steps an agent could take over. Then list the action items as a checklist."), 40); },
+    "meet-export": async el => { const mt = meetingById(el.dataset.id); if (!mt) return; const doc = meetingDoc(mt); let r; try { r = await bridge.call("saveFile", { name: `${mt.title}.docx`, format: "docx", content: doc, html: md(doc) }); } catch (e) { r = { ok: false, message: String(e) }; } if (r && r.ok) toast("Saved"); else if (r && !r.cancelled) toast(`Couldn't save: ${r.message || "unknown error"}`); },
+    "meet-start-event": el => { const ev = ((ui.cal || {}).events || []).find(e => e.id === el.dataset.ev); if (ev) { ui.prepEventId = null; meetStart({ event: ev }); } },
+    "cal-connect": async () => { let r; try { r = await bridge.call("calendarAccess", {}); } catch { r = null; } if (r) { ui.cal = { status: r.status, events: r.events || [], at: Date.now() }; } if (r && r.status === "granted") toast("Calendar connected"); else if (r && r.status === "denied") toast("Calendar access is off in System Settings"); if ($("#layer .set-win")) { await loadMeetPrefs(); renderSettings(); } renderMainKeepScroll(); },
+    "cal-settings": () => bridge.call("calendarOpenSettings", {}),
+    "mt-pref": async el => { const k = el.dataset.k, pr = ui.meetPrefs || {}; const v = !(pr[k] !== false); try { ui.meetPrefs = Object.assign({}, pr, await bridge.call("meetingPrefs", { [k]: v })); } catch { ui.meetPrefs = Object.assign({}, pr, { [k]: v }); } renderSettings(); },
+    "sp-fill": el => { const i = $('[data-input="sp-name"]'); if (i) { i.value = el.dataset.name; i.focus(); } $$(".sp-pick").forEach(b => b.classList.toggle("on", b === el)); },
+    "meet-followup": el => { closeMenus(); meetFollowup(el.dataset.id); },
+    "fu-copy": () => { const t = `Subject: ${($("#fu-subj") || {}).value || ""}\n\n${($("#fu-text") || {}).value || ""}`; bridge.call("copy", { text: t }); toast("Copied"); },
+    "fu-mail": () => { const to = (($("#fu-to") || {}).value || "").split(/[,;\s]+/).filter(x => /@/.test(x)).join(","), su = ($("#fu-subj") || {}).value || "", body = ($("#fu-text") || {}).value || ""; bridge.call("openExternal", { url: `mailto:${encodeURIComponent(to).replace(/%2C/g, ",").replace(/%40/g, "@")}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}` }); toast("Opened in your mail app"); },
+    "meet-tracker": el => { const mt = meetingById(el.dataset.id), tr = trackerConn(); if (!mt || !tr) return; newChat(); ui.draftMcpOff = (ui.draftMcpOff || []).filter(x => x !== tr.id); attachMeeting(mt); refreshComposer(); const t = $('[data-composer="main"]'); if (t) { t.value = `Create the open action items from this meeting in ${tr.name}: one item each, with the owner and due date, and link back to the meeting title in the description.`; ui.draftText = t.value; autosize(t); t.focus(); } },
+    "week-review": () => weekReview(),
+    "week-dismiss": () => { S.weekSeen = weekKey(); save(); const b = $(".wk-banner"); if (b) b.remove(); },
+    "meet-lang": el => {
+      closeMenus(); const mt = meetingById(el.dataset.id); if (!mt) return; const cur = mt.reportLang || mt.lang || "";
+      modal(`<div class="modal-head"><span class="pp-ic big">${icon("globe")}</span><h2>Report language</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+        <div class="modal-body"><p class="pp-sub">Barry rewrites the report, action items and tags in the language you choose. The transcript stays as it was said${mt.lang ? ` (${esc(langName(mt.lang))})` : ""}.</p>
+        <div class="lang-grid">${(mt.lang ? [[mt.lang, `${langName(mt.lang)} · as spoken`]] : []).concat(LANGS.filter(x => x[0] !== langCode(mt.lang))).map(([v, l]) => `<button class="lang-opt ${langCode(cur) === v ? "on" : ""}" data-action="meet-lang-go" data-id="${mt.id}" data-lang="${v}">${esc(l)}</button>`).join("")}</div></div>`, "lang-modal");
+    },
+    "meet-lang-go": async el => {
+      const mt = meetingById(el.dataset.id); if (!mt) return; closeModal();
+      mt.reportLangOverride = el.dataset.lang === mt.lang ? "same" : el.dataset.lang;
+      mt.status = "processing"; mt.step = "report"; save(); renderMainKeepScroll();
+      try { await meetReport(mt); mt.status = "ready"; mt.step = null; toast(`Report rewritten in ${langName(mt.reportLang || mt.lang)}`); }
+      catch (e) { mt.status = "ready"; mt.step = null; toast("Couldn't rewrite the report. Try again"); }
+      save(); if (ui.meetingId === mt.id) renderMainKeepScroll();
+    },
+    "set-theme": el => { S.settings.theme = el.dataset.v; save(); applyTheme(S.settings.theme); renderSettings(); },
+    "meet-tag-add": el => {
+      const mt = meetingById(el.dataset.id); if (!mt) return;
+      modal(`<div class="modal-head"><h2>Add a tag</h2></div><div class="modal-body"><input class="input" data-input="meet-tag" data-id="${mt.id}" placeholder="e.g. Partner portal, Acme, Q1 budget" autofocus></div>
+        <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="meet-tag-save" data-id="${mt.id}">Add</button></div>`);
+    },
+    "meet-tag-save": el => { const mt = meetingById(el.dataset.id), v = (($('[data-input="meet-tag"]') || {}).value || "").trim(); if (mt && v) { const t = meetTags(mt).slice(); if (!t.some(x => x.toLowerCase() === v.toLowerCase())) t.push(v.slice(0, 40)); mt.tags = t; save(); } closeModal(); renderMainKeepScroll(); },
+    "meet-tag-rm": el => { const mt = meetingById(el.dataset.id); if (!mt) return; const t = meetTags(mt).slice(); t.splice(+el.dataset.i, 1); mt.tags = t; save(); renderMainKeepScroll(); },
+    "proc-pick": el => { closeMenus(); procPicker({ kind: el.dataset.kind || "chat", id: el.dataset.id }); },
+    "proc-choose": el => procChoose(el.dataset.name),
+    "proc-new": el => { const n = el.dataset.name; S.processes = S.processes || []; if (!S.processes.some(p => p.name.toLowerCase() === n.toLowerCase())) S.processes.push({ name: n, description: "", steps: [], createdAt: nowISO() }); procChoose(n); },
+    "proc-ctx": el => { closeMenus(); openProcCtx(el.dataset.name); },
+    "proc-clear": el => { const chat = currentChat(); if (chat) chat.processName = null; else ui.draftProcess = null; save(); refreshChips(); },
+    "proc-unmap": el => { const l = (S.procMap || {})[el.dataset.name]; if (!l) return; l.splice(+el.dataset.i, 1); const c = l.length; save(); openProcCtx(el.dataset.name); if (!c) toast("Nothing is mapped to this process now"); },
+    "proc-unmap-meeting": el => { const l = (S.procMap || {})[el.dataset.name]; if (!l) return; S.procMap[el.dataset.name] = l.filter(x => !(x.kind === "meeting" && x.id === el.dataset.id)); save(); renderMainKeepScroll(); },
+    "proc-chat": el => { const n = el.dataset.name; closeModal(); newChat(); ui.draftProcess = n; refreshChips(); focusComposer(); },
+    "meet-menu": el => {
+      const mt = meetingById(el.dataset.id); if (!mt || mt.shared) return; const id = mt.id;
+      openMenu(el, [
+        { action: "meet-rename", id, icon: "edit", label: "Rename" },
+        mt.pinned ? { action: "meet-pin", id, icon: "pinOff", label: "Unpin" } : { action: "meet-pin", id, icon: "pin", label: "Pin" },
+        { action: "meet-share", id, icon: "share", label: "Share" },
+        ...(mt.report && !mt.empty ? [{ action: "meet-followup", id, icon: "mail", label: "Draft follow-up email" }, { action: "meet-lang", id, icon: "globe", label: "Report language…" }] : []),
+        { action: "meet-delete", id, icon: "trash", label: "Delete", danger: true },
+      ]);
+      // Keep the menu inside the window when it opens from the right-hand header.
+      const m = $("[data-menu]"); if (m) { const r = m.getBoundingClientRect(); if (r.right > window.innerWidth - 8) m.style.left = (window.innerWidth - r.width - 8) + "px"; }
+    },
+    "meet-rename": el => {
+      closeMenus(); const mt = meetingById(el.dataset.id); if (!mt) return;
+      modal(`<div class="modal-head"><h2>Rename meeting</h2></div><div class="modal-body"><input class="input" data-input="meet-rename" data-id="${mt.id}" value="${esc(mt.title || "")}" autofocus></div>
+        <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="meet-rename-save" data-id="${mt.id}">Save</button></div>`);
+      setTimeout(() => { const i = $('[data-input="meet-rename"]'); if (i) { i.focus(); i.select(); } }, 30);
+    },
+    "meet-rename-save": el => { const mt = meetingById(el.dataset.id), v = (($('[data-input="meet-rename"]') || {}).value || "").trim(); if (mt && v) { mt.title = v; mt.autoTitle = false; save(); } closeModal(); renderMainKeepScroll(); },
+    "meet-pin": el => { closeMenus(); const mt = meetingById(el.dataset.id); if (!mt) return; mt.pinned = mt.pinned ? null : nowISO(); save(); renderMainKeepScroll(); toast(mt.pinned ? "Pinned" : "Unpinned"); },
+    "meet-share": el => { closeMenus(); openShare("meeting", el.dataset.id); },
+    "meet-delete": el => {
+      closeMenus(); const mt = meetingById(el.dataset.id); if (!mt || !confirm(`Delete "${mt.title}"? Its recording, transcript and report are removed from this Mac. Saved voices stay.`)) return; bridge.call("meetingDelete", { id: mt.id }); S.meetings = S.meetings.filter(x => x !== mt); ui.meetingId = null; save(); go("meetings"); toast("Meeting deleted"); },
+    "meet-picker": () => { closeMenus(); openMeetingPicker(); },
+    "meet-attach": el => { const mt = meetingById(el.dataset.id); if (!mt) return; closeModal(); attachMeeting(mt); refreshComposer(); focusComposer(); toast("Meeting added to the message"); },
+    "train-agent": el => { closeMenus(); trainAgent(el.dataset.id); },
+    "train-results": el => openTraining(el.dataset.id),
+    "train-improve": el => improveFromTraining(el.dataset.id),
+    "deploy-agent": el => openDeploy(el.dataset.id),
+    "deploy-target": el => { ui.deployTarget = el.dataset.t; $$("#layer .dp-t").forEach(b => b.classList.toggle("on", b.dataset.t === ui.deployTarget)); },
+    "deploy-confirm": el => deployAgent(el.dataset.id),
     "agents-tab": el => { ui.agentsTab = el.dataset.tab; ui.agentCats.clear(); ui.view = "agents"; render(); },
     "agent-cat": el => { const c = el.dataset.cat; ui.agentCats.has(c) ? ui.agentCats.delete(c) : ui.agentCats.add(c); renderMain(); },
     "create-agent": () => {
-      const a = newAgent({ name: "Untitled agent", icon: "🤖", description: "", instructions: "Persona: You are …\n\nTask: …\n\nSteps:\n1. …\n\nFormat: …\n\nGuardrails: …", category: "Productivity" }, { source: "user" });
+      const a = newAgent({ name: "Untitled agent", icon: "agents", description: "", instructions: "Persona: You are …\n\nTask: …\n\nSteps:\n1. …\n\nFormat: …\n\nGuardrails: …", category: "Productivity" }, { source: "user" });
       S.agents.unshift(a); save(); openAgent(a.id);
       setTimeout(() => { const n = $('[data-field="name"]'); if (n) { n.focus(); n.select(); } }, 30);
     },
@@ -3157,7 +4958,7 @@ Write in the language the person uses.` }],
     "copy-agent": el => {
       const src = agentById(el.dataset.id); if (!src) return;
       const a = newAgent(src, { source: "bank-copy", knowledge: (src.knowledge || []).slice(), model: src.model || null });
-      S.agents.unshift(a); save(); toast(`${a.icon} ${a.name} added to your agents`); openAgent(a.id);
+      S.agents.unshift(a); save(); toast(`${a.name} added to your agents`); openAgent(a.id);
     },
     "delete-agent": () => {
       const a = editableAgent(); if (!a || !confirm(`Delete “${a.name}”? This can't be undone.`)) return;
@@ -3166,7 +4967,7 @@ Write in the language the person uses.` }],
     },
     "toggle-bank": () => { const a = editableAgent(); if (!a) return; a.inBank = !a.inBank; touchAgent(a); renderEditorKeep(); toast(a.inBank ? "Shared to the Company bank" : "Removed from the Company bank"); },
     "emoji-pick": el => { if ($(".emoji-pop")) closeMenus(); else emojiPicker(el); },
-    "emoji-set": el => { const a = editableAgent(); if (!a) return; a.icon = el.dataset.emoji; touchAgent(a); closeMenus(); renderEditorKeep(); },
+    "emoji-set": el => { const a = editableAgent(); if (!a) return; a.icon = el.dataset.emoji; touchAgent(a); closeMenus(); renderEditorKeep(); renderSide(); },
     "expand-instr": openInstructionsEditor,
     "close-modal-rerender": () => { closeModal(); if (ui.view === "agent") renderEditorKeep(); },
     "set-input": el => { const a = editableAgent(); if (!a) return; a.inputType = el.dataset.type; if (a.inputType === "form" && !(a.formFields || []).length) a.formFields = [{ id: uid(), label: "Details", placeholder: "", multiline: true }]; touchAgent(a); renderEditorKeep(); },
@@ -3199,6 +5000,19 @@ Write in the language the person uses.` }],
       await bridge.call("setKey", { provider: p, key: "" }); toast(`${PROV[p].name} key removed`); await loadModels(); openSettings();
     },
     "cw-edit": () => { closeMenus(); openCwSetup(); },
+    "open-settings-tab": el => openSettings(el.dataset.tab),
+    "set-tab": el => { if (ui.setTab === el.dataset.tab) return; ui.setTab = el.dataset.tab; renderSettings(); },
+    "set-open-connectors": () => { closeModal(); go("connectors"); },
+    "profile-save": async () => {
+      const v = k => { const i = $(`#layer [data-prof-set="${k}"]`); return i ? i.value.trim() : ""; };
+      if (!v("firstName")) { const o = $('[data-test-out="profile"]'); if (o) { o.className = "test-out bad"; o.textContent = "Add your first name."; } return; }
+      const jf = v("jobFunction"), patch = { firstName: v("firstName"), lastName: v("lastName"), jobFunction: jf, jobFunctionOther: jf === "other" ? v("jobFunctionOther") : "", position: v("position"), aiExperience: v("aiExperience") };
+      const prev = S.profile || {}, dep = prev.departmentId ? prev.department : (patch.jobFunctionOther || jobFunctionLabel(jf) || prev.department || "");
+      S.profile = Object.assign({}, prev, patch, { department: dep }); save();
+      let r; try { r = await bridge.call("monitorProfileSave", { profile: Object.assign({ departmentId: S.profile.departmentId || "", department: dep, roleDescription: "" }, patch) }); } catch { r = null; }
+      const o = $('[data-test-out="profile"]'); if (o) { o.className = "test-out ok"; o.textContent = r && r.pending ? "Saved on this Mac. Sends to your company when you're signed in." : "Saved"; }
+      if (ui.view === "chat" && !ui.chatId) render();
+    },
     "cw-setup-close": () => { ui.cwSetup = false; renderKeepPage(); },
     "cw-save": async () => {
       const v = k => (($(`[data-cw="${k}"]`) || {}).value || "").trim();
@@ -3222,7 +5036,7 @@ Write in the language the person uses.` }],
       const p = el.dataset.provider; const inp = $(`[data-key-input="${p}"]`); const key = (inp.value || "").trim();
       if (!key) { toast("Paste a key first"); return; }
       await bridge.call("setKey", { provider: p, key }); inp.value = "";
-      toast(`${PROV[p].name} key saved to Keychain`);
+      toast(`${(PROV[p] || { name: p }).name} key saved to Keychain`);
       await loadModels(); openSettings();
     },
     "save-barry": async () => {
@@ -3239,6 +5053,8 @@ Write in the language the person uses.` }],
       S.chats = []; ui.chatId = null; save(); closeModal(); render(); toast("All chats deleted");
     },
     "search-open": el => openChat(el.dataset.id),
+    "pal-run": el => palRun(+el.dataset.i),
+    "pal-scope": el => { ui.pal.scope = el.dataset.scope; ui.pal.idx = 0; palRender(); const i = $('#layer [data-input="search"]'); if (i) i.focus(); },
     "search-agent": el => openAgent(el.dataset.id),
   };
 
@@ -3276,7 +5092,7 @@ Write in the language the person uses.` }],
     if (e.target.matches("[data-backdrop]")) { closeModal(); if (ui.view === "agent") renderEditorKeep(); return; }
     const el = e.target.closest("[data-action]");
     if (!el) { if (!e.target.closest("[data-menu]")) closeMenus(); return; }
-    if (!el.closest("[data-menu]") && !["mp-toggle", "emoji-pick", "chat-menu"].includes(el.dataset.action)) closeMenus();
+    if (!el.closest("[data-menu]") && !["mp-toggle", "emoji-pick", "chat-menu", "side-more", "project-menu", "meet-menu"].includes(el.dataset.action)) closeMenus();
     const fn = A[el.dataset.action];
     if (fn) { e.preventDefault(); e.stopPropagation(); fn(el, e); }
   });
@@ -3287,10 +5103,17 @@ Write in the language the person uses.` }],
     if (t.dataset.composer) { autosize(t); if (t.dataset.composer === "main") { ui.draftText = t.value; updateSlash(t); } else ui.previewText = t.value; return; }
     if (t.dataset.input === "conn-query") { ui.connectorQuery = t.value; const r = $("#conn-results"); if (r) r.innerHTML = connResults(); return; }
     if (t.dataset.input === "prompt-query") { ui.promptQuery = t.value; const r = $("#prompt-results"); if (r) r.innerHTML = promptResults(); return; }
+    if (t.dataset.input === "meet-lang") { S.meetLang = t.value; save(); toast(t.value === "auto" ? "Barry detects each meeting's language" : `Meetings: ${langName(t.value)}`); return; }
+    if (t.dataset.input === "report-lang") { S.reportLang = t.value; save(); toast(t.value === "same" ? "Reports use each meeting's language" : `New reports in ${langName(t.value)}`); return; }
+    if (t.dataset.input === "proc-q") { const r = $("#pp-list"); if (r) r.innerHTML = procListHTML(t.value); return; }
     if (t.classList.contains("autosize")) autosize(t);
     const inp = t.dataset.input;
     if (inp === "agent-query") { ui.agentQuery = t.value; const r = $("#agent-results"); if (r) r.innerHTML = agentResults(); return; }
-    if (inp === "search") { $("#search-results").innerHTML = searchResults(t.value); return; }
+    if (inp === "search") { ui.pal.q = t.value; ui.pal.idx = 0; palRender(); return; }
+    if (inp === "share-q") { shareSearch(t.value); return; }
+    if (inp === "share-transcript" && ui.share) { ui.share.transcript = t.checked; renderShare(); return; }
+    if (inp === "share-knowledge" && ui.share) { ui.share.knowledge = t.checked; renderShare(); return; }
+    if (inp === "share-msg" && ui.share) { ui.share.msg = t.value; return; }
     if (inp === "mp-search") {
       const q = t.value.toLowerCase().trim();
       $$(".mp-fly .mp-item").forEach(it => it.classList.toggle("hidden", !!q && !it.dataset.search.includes(q)));
@@ -3354,8 +5177,16 @@ Write in the language the person uses.` }],
     if (t.dataset && t.dataset.composer && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault(); t.dataset.composer === "preview" ? sendPreview() : sendMain(); return;
     }
+    if (e.key === "Enter" && t.dataset && t.dataset.input === "meet-tag") { A["meet-tag-save"]({ dataset: { id: t.dataset.id } }); return; }
+    if (e.key === "Enter" && t.dataset && t.dataset.input === "proc-q") { const b = $("#pp-list .pp-row"); if (b) b.click(); return; }
+    if (e.key === "Enter" && t.dataset && t.dataset.input === "meet-rename") { A["meet-rename-save"]({ dataset: { id: t.dataset.id } }); return; }
     if (e.key === "Enter" && t.dataset && t.dataset.input === "rename") { A["rename-save"]({ dataset: { id: t.dataset.id } }); return; }
-    if (e.key === "Enter" && t.dataset && t.dataset.input === "search") { const first = $("#search-results .sr"); if (first) first.click(); return; }
+    if (t.dataset && t.dataset.input === "search" && ui.pal) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); palMove(ui.pal.idx + (e.key === "ArrowDown" ? 1 : -1), true); return; }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); palAsk(); return; }
+      if (e.key === "Enter") { e.preventDefault(); palRun(ui.pal.idx); return; }
+      if (e.key === "Tab") { e.preventDefault(); const i = PAL_SCOPES.findIndex(x => x[0] === ui.pal.scope); ui.pal.scope = PAL_SCOPES[(i + (e.shiftKey ? -1 : 1) + PAL_SCOPES.length) % PAL_SCOPES.length][0]; ui.pal.idx = 0; palRender(); return; }
+    }
     if (e.key === "Enter" && t.dataset && t.dataset.input === "mp-search") { const first = $(".mp-fly .mp-item:not(.hidden)"); if (first) first.click(); return; }
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && t.id === "build-desc") { runBuildWithAI(); return; }
     if (e.key === "Escape") {
@@ -3391,7 +5222,7 @@ Write in the language the person uses.` }],
     }
     if (ui.view === "tasks") { // a file dropped on a task's upload box
       const box = e.target.closest && e.target.closest("[data-task-drop]");
-      if (box) { ui.taskFiles[box.dataset.taskDrop] = files.slice(0, 1).map(f => ({ name: f.name, size: f.size })); delete ui.taskSaveAs[box.dataset.taskDrop]; renderMain(); }
+      if (box) taskUpload(box.dataset.taskDrop, files[0]);
       return;
     }
     if (zone && zone.dataset.drop === "knowledge") addFiles("knowledge", files);
@@ -3461,7 +5292,9 @@ Write in the language the person uses.` }],
         ${a.files && a.files.length ? `<span class="tk-filechip">${icon("file")}${esc(a.files[0].name)}</span>` : ""}</div></div>`
       : t.kind === "upload" ? `<div class="tk-up">
           <div class="tk-want">${icon("file")}<div><small>Barry is asking for</small><b>${esc(t.doc)}</b></div></div>
-          ${file ? `<div class="tk-picked"><span class="tk-filechip">${icon("check")}${esc(file.name)}${file.size ? ` · ${kb(file.size)}` : ""}</span><button class="btn ghost" data-action="task-pick" data-id="${t.id}">Choose another</button></div>
+          ${file && !(ui.taskUp[t.id] || {}).done ? `<div class="tk-uploading" id="tk-up-${t.id}"><div class="tk-up-row">${icon("file")}<b>${esc(file.name)}</b><span class="grow"></span><em id="tk-up-pct-${t.id}">${Math.round((ui.taskUp[t.id] || {}).pct || 0)}%</em></div>
+            <div class="tk-up-bar"><i id="tk-up-bar-${t.id}" style="width:${(ui.taskUp[t.id] || {}).pct || 0}%"></i></div><small>Uploading${file.size ? ` · ${kb(file.size)}` : ""}</small></div>`
+          : file ? `<div class="tk-picked"><span class="tk-filechip">${icon("check")}${esc(file.name)}${file.size ? ` · ${kb(file.size)}` : ""} · uploaded</span><button class="btn ghost" data-action="task-pick" data-id="${t.id}">Choose another</button></div>
             <label class="tk-saveas"><span>Save as</span><input class="input" data-input="task-saveas" data-id="${t.id}" value="${esc(ui.taskSaveAs[t.id] || (t.doc ? t.doc.replace(/\.[a-z0-9]+$/i, "") + extOf(file.name) : file.name))}"></label>`
           : `<button class="tk-drop" data-action="task-pick" data-id="${t.id}" data-task-drop="${t.id}">${icon("upload")}<b>Choose the file</b><span>or drop it here · Word, Excel, PDF</span></button>`}</div>`
       : t.kind === "call" ? `<div class="tk-call">
@@ -3478,36 +5311,119 @@ Write in the language the person uses.` }],
       ${done ? "" : `<div class="tk-foot"><span class="tk-goes">${icon("share")}Goes to ${(t.feeds || []).map(esc).join(" · ")}</span><span class="grow"></span>
         <button class="btn ghost" data-action="task-decline" data-id="${t.id}">Not something I do</button>
         ${t.kind !== "call" ? `<button class="btn" data-action="task-agent" data-id="${t.id}">${icon("phone")}Do it with Barry</button>` : ""}
-        ${t.kind === "call" ? `<button class="btn primary" data-action="task-call" data-id="${t.id}">${icon("phone")}Start call now</button>` : `<button class="btn primary" data-action="task-send" data-id="${t.id}">${t.kind === "upload" ? "Upload" : "Send"}</button>`}</div>`}
+        ${t.kind === "call" ? `<button class="btn primary" data-action="task-call" data-id="${t.id}">${icon("phone")}Start call now</button>` : `<button class="btn primary" data-action="task-send" data-id="${t.id}" ${t.kind === "upload" && !(ui.taskUp[t.id] || {}).done ? "disabled" : ""}>${t.kind === "upload" ? "Submit" : "Send"}</button>`}</div>`}
     </article>`;
   }
   function viewTasks() {
     const all = taskStore().tasks, open = all.filter(t => t.status === "open"), done = all.filter(t => t.status !== "open");
-    const list = ui.tasksTab === "done" ? done : open;
+    const list = ui.tasksTab === "done" ? done : open, acts = meetActions(), actOpen = acts.reduce((n, g) => n + g.items.filter(x => !x.done).length, 0);
     return `<div class="topbar">${expandBtn()}<span class="grow"></span></div>
       <div class="page"><div class="page-inner tk-page">
         <h1 class="headline">Tasks.<span>Barry needs your help to learn how the work really gets done.</span></h1>
         <div class="page-actions"><div class="tabs">
           <button class="${ui.tasksTab === "todo" ? "on" : ""}" data-action="tasks-tab" data-tab="todo">${icon("tasks")}To do <small>${open.length}</small></button>
+          ${hasService("meetings") ? `<button class="${ui.tasksTab === "meetings" ? "on" : ""}" data-action="tasks-tab" data-tab="meetings">${icon("mic")}From meetings <small>${actOpen}</small></button>` : ""}
           <button class="${ui.tasksTab === "done" ? "on" : ""}" data-action="tasks-tab" data-tab="done">${icon("check")}Done <small>${done.length}</small></button></div></div>
         <p class="tk-note">${icon("info")}Barry asks because it saw you do this work. What you send goes to your company's knowledge base, so agents and colleagues can follow it. It's never used to score you.</p>
-        <div class="tk-grid">${list.length ? list.map(taskCard).join("") : `<div class="tk-empty">${icon("check")}<b>${ui.tasksTab === "done" ? "Nothing sent yet" : "You're all caught up"}</b><span>${ui.tasksTab === "done" ? "Tasks you complete appear here." : "Barry will let you know when it needs your help."}</span></div>`}</div>
+        <div class="tk-grid">${ui.tasksTab === "meetings" ? meetActionsHTML(acts) : list.length ? list.map(taskCard).join("") : `<div class="tk-empty">${icon("check")}<b>${ui.tasksTab === "done" ? "Nothing sent yet" : "You're all caught up"}</b><span>${ui.tasksTab === "done" ? "Tasks you complete appear here." : "Barry will let you know when it needs your help."}</span></div>`}</div>
       </div></div>`;
   }
   // Pick a file: the native picker in the app, a normal file input in a browser preview.
+  // Action items from every meeting report, newest meeting first.
+  function meetActions() {
+    return (S.meetings || []).filter(m => m.report && (m.report.tasks || []).length).sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""))
+      .map(m => ({ m, items: m.report.tasks.map((t, i) => Object.assign({ i, done: !!(m.done || {})[i] }, t)) }));
+  }
+  function trackerConn() { return allConnectors().find(c => !c.soon && isConnected(c.id) && S.connectors[c.id].enabled !== false && /linear|jira|asana|clickup|monday|trello|github/i.test(`${c.id} ${c.name}`)) || null; }
+  function meetActionsHTML(groups) {
+    const g2 = groups.filter(g => g.items.some(x => !x.done) || ui.tkShowDone);
+    if (!g2.length) return `<div class="tk-empty">${icon("check")}<b>${groups.length ? "Every action item is done" : "No action items yet"}</b><span>${groups.length ? "Nice. New ones appear here after each meeting." : "Record a meeting and its action items land here, with owners and due dates."}</span></div>`;
+    const tr = trackerConn();
+    return g2.map(({ m, items }) => `<article class="tk-card ma-card"><div class="tk-top"><span class="tk-glyph">${icon("mic")}</span><div class="tk-meta"><span>${esc(new Date(m.startedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</span><span>${items.filter(x => !x.done).length} open of ${items.length}</span></div><span class="grow"></span><button class="btn sm ghost" data-action="meet-open" data-id="${m.id}">Open meeting</button></div>
+      <h3>${esc(m.title)}</h3>
+      <ul class="wd-list mt-tasks">${items.map(t => `<li class="${t.done ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${m.id}" data-i="${t.i}" aria-pressed="${t.done}">${t.done ? icon("check") : ""}</button><div><span class="wd-t">${withNames(m, t.text)}</span>${t.owner || t.due ? `<small>${[t.owner && plainNames(m, t.owner), t.due && `Due ${t.due}`].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${t.priority ? `<span class="wd-pr ${/high/i.test(t.priority) ? "high" : /low/i.test(t.priority) ? "low" : "med"}">${esc(t.priority)}</span>` : ""}</li>`).join("")}</ul>
+      <div class="tk-foot"><span class="grow"></span><button class="btn ghost" data-action="meet-followup" data-id="${m.id}">${icon("mail")}Follow-up email</button>${tr ? `<button class="btn" data-action="meet-tracker" data-id="${m.id}">${connLogo(tr, "xs")}Create in ${esc(tr.name)}</button>` : ""}</div></article>`).join("");
+  }
+  // The follow-up email: drafted by Barry from the report, sent from your own mail app.
+  async function meetFollowup(id) {
+    const mt = meetingById(id); if (!mt) return;
+    const to = (mt.attendees || []).filter(a => !a.me && a.email).map(a => a.email).join(", ");
+    modal(`<div class="modal-head"><span class="pp-ic big">${icon("mail")}</span><h2>Follow-up email</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body fu-body"><label class="fu-f"><span>To</span><input class="input" id="fu-to" value="${esc(to)}" placeholder="name@company.com, …"></label>
+        <label class="fu-f"><span>Subject</span><input class="input" id="fu-subj" value="${esc(`Follow-up: ${mt.title}`)}"></label>
+        <div class="fu-wait" id="fu-wait"><span class="spinner"></span>Barry is writing it from the meeting…</div>
+        <textarea class="input fu-body-ta" id="fu-text" rows="12" hidden></textarea></div>
+      <div class="modal-foot"><button class="btn ghost" data-action="fu-copy">${icon("copy")}Copy</button><span class="grow"></span><button class="btn primary" data-action="fu-mail">${icon("mail")}Open in Mail</button></div>`, "wide fu-modal");
+    const me = S.profile && S.profile.firstName ? S.profile.firstName : "";
+    let out = ""; try { out = await askOnce({ model: judgeModel(), system: "You write short, warm, professional follow-up emails after meetings. Plain text only, no Markdown.",
+      user: `Meeting notes:\n\n${meetingDoc(mt).slice(0, 30000)}\n\nWrite the follow-up email${me ? ` from ${me}` : ""} to the attendees: one line of thanks, the decisions, the action items as a list with owner and due date, and the next step. Under 180 words. Use people's names, never S1/S2. Return ONLY {"subject":"…","body":"…"}` }); } catch {}
+    let r = {}; try { r = jsonIn(out) || {}; } catch { r = {}; }
+    const ta = $("#fu-text"), w = $("#fu-wait"); if (!ta) return;
+    if (r.subject && $("#fu-subj")) $("#fu-subj").value = r.subject;
+    ta.value = r.body || `Thanks for the time today.\n\n${plainNames(mt, (mt.report || {}).overview || "")}\n\nAction items:\n${((mt.report || {}).tasks || []).map(t => `- ${plainNames(mt, t.text)}${t.owner ? ` (${plainNames(mt, t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""}`).join("\n")}`;
+    ta.hidden = false; if (w) w.remove(); autosize(ta);
+  }
+  // Your week: meetings, decisions and open action items from the last seven days, plus open tasks.
+  const weekKey = (d = new Date()) => { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(x.getUTCFullYear(), 0, 1)); return `${x.getUTCFullYear()}-W${String(Math.ceil(((x - y0) / 864e5 + 1) / 7)).padStart(2, "0")}`; };
+  function weekDigest() {
+    const since = Date.now() - 7 * 864e5, mts = (S.meetings || []).filter(m => Date.parse(m.startedAt) >= since && m.status === "ready" && !m.empty);
+    const open = meetActions().flatMap(g => g.items.filter(x => !x.done).map(x => ({ m: g.m, t: x })));
+    let s = `# My week (${new Date(since).toLocaleDateString()} – ${new Date().toLocaleDateString()})\n\n## Meetings (${mts.length})\n`;
+    for (const m of mts) { const rp = m.report || {}; s += `\n### ${m.title} · ${new Date(m.startedAt).toLocaleString()}\n${plainNames(m, rp.overview || "")}\n${(rp.decisions || []).length ? `Decisions: ${rp.decisions.map(d => plainNames(m, d)).join("; ")}\n` : ""}${meetTags(m).length ? `Tags: ${meetTags(m).join(", ")}\n` : ""}`; }
+    s += `\n## Open action items (${open.length})\n${open.map(({ m, t }) => `- ${plainNames(m, t.text)}${t.owner ? ` (${plainNames(m, t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""} — from "${m.title}"`).join("\n") || "None"}\n`;
+    const tasks = tasksOpen(); s += `\n## Barry tasks waiting for me (${tasks.length})\n${tasks.map(t => `- ${t.title} (due ${t.due})`).join("\n") || "None"}\n`;
+    if (feedSnapshot()) s += `\n${feedDigest().slice(0, 12000)}\n`;
+    return { text: s, meetings: mts.length, open: open.length, tasks: tasks.length };
+  }
+  function weekReview() {
+    const d = weekDigest(); S.weekSeen = weekKey(); save();
+    newChat(); ui.attachments = [{ name: "My week.md", chars: d.text.length, text: d.text }];
+    sendMain("Give me my week in review: what happened in my meetings, what was decided, what's still open with owners and due dates, and the 3 things I should focus on this week.");
+  }
+  function weekBannerHTML() {
+    if (!hasService("meetings") && !feedSnapshot()) return "";
+    const dow = new Date().getDay(); if (!(dow === 1 || (dow === 2 && S.weekSeen !== weekKey())) || S.weekSeen === weekKey()) return "";
+    const d = weekDigest(); if (!d.meetings && !d.open && !d.tasks) return "";
+    return `<div class="wk-banner"><span class="pp-ic">${icon("calendar")}</span><div><b>Your week in review</b><span>${[d.meetings && `${d.meetings} meeting${d.meetings > 1 ? "s" : ""}`, d.open && `${d.open} open action item${d.open > 1 ? "s" : ""}`, d.tasks && `${d.tasks} task${d.tasks > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span></div><span class="grow"></span><button class="btn sm primary" data-action="week-review">See my week</button><button class="icon-btn sm" data-action="week-dismiss" title="Not now">${icon("x")}</button></div>`;
+  }
+  function taskRedraw(id) {
+    const t = taskStore().tasks.find(x => x.id === id), el = document.getElementById("task-" + id);
+    if (!t || !el) return renderMainKeepScroll();
+    // Keep the card exactly where it is on screen, even when it gets taller or shorter.
+    const sc = el.closest(".page"), y0 = el.getBoundingClientRect().top;
+    const tmp = document.createElement("div"); tmp.innerHTML = taskCard(t).trim(); const nu = tmp.firstElementChild; el.replaceWith(nu);
+    if (sc) sc.scrollTop += nu.getBoundingClientRect().top - y0;
+  }
+  // The file uploads with a progress bar; Submit turns on when it's done.
+  function taskUpload(id, file) {
+    ui.taskFiles[id] = [{ name: file.name, size: file.size || 0 }]; delete ui.taskSaveAs[id];
+    const up = ui.taskUp[id] = { pct: 0, done: false, token: uid() }, token = up.token;
+    taskRedraw(id);
+    const total = Math.min(2600, 700 + (file.size || 200000) / 4000), t0 = performance.now();
+    const step = now => {
+      if (!ui.taskUp[id] || ui.taskUp[id].token !== token) return;              // a different file was chosen
+      const k = Math.min(1, (now - t0) / total), pct = 100 * (1 - Math.pow(1 - k, 2.2));
+      up.pct = pct;
+      const bar = document.getElementById("tk-up-bar-" + id), lbl = document.getElementById("tk-up-pct-" + id);
+      if (bar) bar.style.width = pct.toFixed(1) + "%"; if (lbl) lbl.textContent = Math.round(pct) + "%";
+      if (k < 1) requestAnimationFrame(step);
+      else { up.done = true; setTimeout(() => { taskRedraw(id); const b = document.querySelector(`#task-${id} [data-action="task-send"]`); if (b) b.classList.add("ready"); }, 220); }
+    };
+    requestAnimationFrame(step);
+  }
   async function taskPick(id) {
     let files = [];
     if (NATIVE) { try { files = await bridge.call("pickFiles", { message: "Choose the document Barry asked for" }) || []; } catch { files = []; } }
     else files = await new Promise(res => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".doc,.docx,.xls,.xlsx,.xlsm,.pdf,.ppt,.pptx,.csv,.txt"; inp.onchange = () => res([...inp.files].map(f => ({ name: f.name, size: f.size }))); inp.click(); });
     if (!files.length) return;
-    ui.taskFiles[id] = files.slice(0, 1).map(f => ({ name: f.name, size: f.size || 0 })); delete ui.taskSaveAs[id];
-    renderMain();
+    taskUpload(id, files[0]);
   }
   function taskSend(id) {
     const st = taskStore(), t = st.tasks.find(x => x.id === id); if (!t) return;
     const by = `a ${t.team} team member`;
     if (t.kind === "upload") {
       const f = (ui.taskFiles[id] || [])[0]; if (!f) { toast("Choose the file first"); return; }
+      if (!(ui.taskUp[id] || {}).done) { toast("Wait for the upload to finish"); return; }
       const name = (ui.taskSaveAs[id] || (t.doc ? t.doc.replace(/\.[a-z0-9]+$/i, "") + extOf(f.name) : f.name)).trim() || f.name;
       t.answer = { files: [{ name, size: f.size, original: f.name }], at: nowLabel(), by };
     } else {
@@ -3516,9 +5432,15 @@ Write in the language the person uses.` }],
       if (a.filter(Boolean).length < Math.min(1, need) || !a[0]) { toast(t.kind === "question" ? "Answer at least the first question" : "Write a few words first"); return; }
       t.answer = t.kind === "question" ? { answers: a.slice(0, need), at: nowLabel(), by } : { text: a[0], at: nowLabel(), by };
     }
-    t.status = "done"; taskSave(st); delete ui.taskFiles[id]; if (ui.taskDraft) delete ui.taskDraft[id];
-    toast(t.kind === "upload" ? `Uploaded. ${t.doc || "The document"} goes to the knowledge base` : "Sent. Thank you, that goes to the knowledge base");
-    taskBadge(); render();
+    t.status = "done"; taskSave(st); delete ui.taskFiles[id]; delete ui.taskUp[id]; if (ui.taskDraft) delete ui.taskDraft[id];
+    toast(t.kind === "upload" ? `Submitted. ${t.doc || "The document"} goes to the knowledge base` : "Sent. Thank you, that goes to the knowledge base");
+    taskBadge();
+    if (ui.view === "tasks") {
+      taskRedraw(id); const card = document.getElementById("task-" + id); if (card) card.classList.add("just-done");
+      const all = taskStore().tasks, tabs = $$(".tk-page .tabs button small");
+      if (tabs[0]) tabs[0].textContent = all.filter(x => x.status === "open").length;
+      if (tabs[1]) tabs[1].textContent = all.filter(x => x.status !== "open").length;
+    } else render();
   }
   function taskDecline(id) {
     const st = taskStore(), t = st.tasks.find(x => x.id === id); if (!t) return;
@@ -4012,7 +5934,11 @@ void main() {
   window.addEventListener("storage", e => { if (e.key === TASK_KEY) { taskNotify(); if (ui.view === "tasks") renderMain(); } });
 
   // ───────────────────────── boot
-  window.barry = { _event: onEvent, _monitor: st => { ui.monitor = st; refreshMonitorUI(); }, openSettings, newChat, openSearch, toggleSidebar };
+  setTimeout(() => { prepTick(); setInterval(prepTick, 60000); }, 4000);
+  window.barry = { _event: onEvent, _monitor: st => { const was = JSON.stringify((ui.monitor || {}).services); ui.monitor = st; refreshMonitorUI(); if (JSON.stringify(st.services) !== was) render(); if (st.signedIn) flushShareOutbox(); }, _meet: ev => meetEvent(ev),
+    // The menu bar's meeting controls (main.swift): stop and pause go through the same path as the in-app buttons.
+    _meetTray: (a, payload) => { if (a === "start") { if (!ui.rec && hasService("meetings")) meetStart({ event: payload && payload.event, system: true }); return; } if (!ui.rec) return; if (a === "stop") meetStop(); else if (a === "pause") meetPause(); else if (a === "show") { ui.mtLive = true; ui.view = "meetings"; render(); } },
+    openSettings, newChat, openSearch, toggleSidebar };
   if (S.paneW) $("#app").style.setProperty("--pane-w", S.paneW);
   if (new URLSearchParams(location.search).get("view") === "tasks") ui.view = "tasks";
   render();

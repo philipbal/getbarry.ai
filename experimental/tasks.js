@@ -546,7 +546,7 @@
       : !kind ? "Pick the kind of task in step 3." : !title ? "Give the task a title at the top."
       : kind === "collect" && !docs.length ? "Name at least one document to collect in step 6." : kind !== "collect" && !qs.length ? "Add at least one question in step 5." : "";
     if (err) { ctx.toast(err); return; }
-    if (kind === "call" && !canCall()) { ctx.toast("Calls with Barry come with Monitor Plus. Pick another kind of task, or change plan in Billing."); return; }
+    if (kind === "call" && !canCall()) { ctx.toast("Calls with Barry aren't in this plan. Pick another kind of task, or change plan in Billing."); return; }
     const dept = d.audience.find((a) => a.type === "department"), person = d.audience.find((a) => a.type === "person");
     const team = dept ? dept.name : p ? p.team : person && empOf(person.name) ? empOf(person.name).dept : "your team";
     const t = raise({
@@ -623,10 +623,10 @@
   function suggestions() {
     const ps = (D.processes || []).filter((p) => p.status === "analysed"), seen = (f) => st.tasks.some(f), docs = [], asks = [], calls = [], pulses = [];
     ps.forEach((p) => {
-      ((D.docsSeen || {})[p.id] || []).forEach((d) => { if (!d[5] && !seen((t) => t.kind === "upload" && t.doc === d[0])) docs.push({ k: "collect", tone: "amber", title: `Collect the ${bare(d[0])}`, d: `Seen filled in ${d[3]} times last week at “${d[2]}”, in ${p.name}. It isn't in the Knowledge Base yet.`, team: p.team, run: () => raiseDoc(p, d[0]) }); });
-      (p.variants || []).filter((v) => v[1] >= 10).forEach((v) => { if (!seen((t) => t.proc === p.id && t.step === v[0] && t.kind !== "upload")) asks.push({ k: "ask", tone: "sky", title: `Why runs go to “${v[0]}”`, d: `${v[1]} of ${p.runs} runs of ${p.name} took this path last week. Barry can see it, not why.`, team: p.team, run: () => raiseQ(p, v[0], v[1]) }); });
-      if (canCall() && !seen((t) => t.proc === p.id && t.kind === "call")) calls.push({ k: "call", tone: "barry", title: `Talk through ${p.name}`, d: `A 12-minute call with ${p.team} to fill the gaps in the knowledge map.`, team: p.team, run: () => raise(callFor(p)) });
-      if (!seen((t) => t.proc === p.id && t.loopKind === "pulse")) pulses.push({ k: "pulse", tone: "sage", title: `Monthly check-in on ${p.name}`, d: `Two questions to ${p.team} each month, so Barry notices when the work changes.`, team: p.team, run: () => raise(pulseFor(p)) });
+      ((D.docsSeen || {})[p.id] || []).forEach((d) => { if (!d[5] && !seen((t) => t.kind === "upload" && t.doc === d[0])) docs.push({ k: "collect", tone: "amber", people: d[4] || Math.max(3, Math.round(p.people * 0.4)), title: `Collect the ${bare(d[0])}`, d: `Seen filled in ${d[3]} times last week at “${d[2]}”, in ${p.name}. It isn't in the Knowledge Base yet.`, team: p.team, run: () => raiseDoc(p, d[0]) }); });
+      (p.variants || []).filter((v) => v[1] >= 10).forEach((v) => { if (!seen((t) => t.proc === p.id && t.step === v[0] && t.kind !== "upload")) asks.push({ k: "ask", tone: "sky", people: Math.max(3, Math.round(p.people * 0.4)), title: `Why runs go to “${v[0]}”`, d: `${v[1]} of ${p.runs} runs of ${p.name} took this path last week. Barry can see it, not why.`, team: p.team, run: () => raiseQ(p, v[0], v[1]) }); });
+      if (canCall() && !seen((t) => t.proc === p.id && t.kind === "call")) calls.push({ k: "call", tone: "barry", people: Math.max(3, Math.round(p.people * 0.3)), title: `Talk through ${p.name}`, d: `A 12-minute call with ${p.team} to fill the gaps in the knowledge map.`, team: p.team, run: () => raise(callFor(p)) });
+      if (!seen((t) => t.proc === p.id && t.loopKind === "pulse")) pulses.push({ k: "pulse", tone: "sage", people: Math.max(3, Math.round(p.people * 0.4)), title: `Monthly check-in on ${p.name}`, d: `Two questions to ${p.team} each month, so Barry notices when the work changes.`, team: p.team, run: () => raise(pulseFor(p)) });
     });
     const out = [], lists = [docs, asks, calls, pulses];
     for (let i = 0; lists.some((l) => l.length); i = (i + 1) % 4) if (lists[i].length) out.push(lists[i].shift());
@@ -634,11 +634,14 @@
   }
   const KIND_NAME = { collect: "Collect documents", ask: "Ask questions", call: "Call with Barry", pulse: "Pulse" };
   const SUG_PER = 6;
+  // How many people a suggestion goes to: the same number the task gets when it's run. Under 10 stays vague,
+  // like everywhere else in Tasks.
+  const pplChip = (n) => (n ? `<span class="tk-ppl" title="People this task goes to">${icon("people", 13)}${n < 10 ? "Under 10" : n} ${n === 1 ? "person" : "people"}</span>` : "");
   function sugGrid() {
     const pages = Math.max(1, Math.ceil(SUG.length / SUG_PER));
     ui.sugPage = Math.min(Math.max(0, ui.sugPage), pages - 1);
     const from = ui.sugPage * SUG_PER;
-    return SUG.slice(from, from + SUG_PER).map((x, n) => { const i = from + n; return `<section class="card card-pad rep tk-pre">${orb(x.tone, true)}<b>${esc(x.title)}</b><p>${esc(x.d)}</p>
+    return SUG.slice(from, from + SUG_PER).map((x, n) => { const i = from + n; return `<section class="card card-pad rep tk-pre"><div class="tk-pre-top">${orb(x.tone, true)}${pplChip(x.people)}</div><b>${esc(x.title)}</b><p>${esc(x.d)}</p>
         <div class="rep-foot"><button class="btn btn-sm btn-primary" data-tk="preset" data-i="${i}">Run ${icon("arrow", 14)}</button><span class="tk-kindtag t-${x.tone}">${KIND_NAME[x.k]} · ${esc(x.team)}</span></div></section>`; }).join("");
   }
   function sugNav() {
@@ -774,5 +777,9 @@
   });
 
   (window.BARRY_EXT = window.BARRY_EXT || []).push((c) => { ctx = c; c.pages.tasks = (id) => page(id); c.TITLES.tasks = "Tasks"; });
-  window.BARRY_TASKS = { openCount, docsCard, askCard, withDocs, callsCard, glyph, builder };
+  // For Barry Ember: read the tasks, the suggestions and switch automatic collection (each with the same effect as the page).
+  window.BARRY_TASKS = { openCount, docsCard, askCard, withDocs, callsCard, glyph, builder,
+    list: () => st.tasks, auto: () => st.auto !== false, setAuto: (on) => { st.auto = !!on; save(); },
+    suggestions: () => suggestions().map((x, i) => ({ i, title: x.title, kind: KIND_NAME[x.k], team: x.team, people: x.people })),
+    runSuggestion: (i) => { if (!SUG.length) suggestions(); const x = SUG[i]; if (!x) return null; const t = x.run(); return { id: t.id, to: whoTo(t), title: x.title }; } };
 })();

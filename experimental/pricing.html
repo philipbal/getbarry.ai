@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Barry</title>
+<meta name="description" content="Barry pricing: Barry Core €9.99 per seat a month for headless analytics over MCP; Barry Plus €29.99 with the Barry app, advanced monitoring and Barry Ember, and 5x the credits. Add-ons and usage on top, paid from credits and limited by you.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=1">
+<link rel="stylesheet" href="home-v2.css?v=33">
+</head>
+<body data-page="pricing">
+
+<main id="main">
+
+  <section class="hero pr-hero">
+    <div class="wrap hero-in">
+      <h1 class="fx hero-2l">Start with analytics.<br> Add AI when you&rsquo;re ready.</h1>
+      <p class="hero-sub fx d1">Barry Core is headless analytics in the AI tools you already use. Barry Plus adds the Barry app, advanced monitoring and Barry Ember, with 5x the credits. Usage on top is paid from credits, and you can watch it and limit it. Start with a 30-day pilot.</p>
+      <div class="pr-ctl fx d2">
+        <label class="pr-users"><span>Users</span><input id="pr-seats" type="number" min="5" step="5" value="100" aria-label="Number of users"></label>
+        <div class="pr-presets" id="pr-presets"></div>
+        <div class="pr-bill" role="radiogroup" aria-label="Billing"><button type="button" role="radio" aria-checked="true" class="on" data-bill="0">Monthly</button><button type="button" role="radio" aria-checked="false" data-bill="1">Annual <em>Save 20%</em></button></div>
+        <div class="pr-bill" role="radiogroup" aria-label="AI models"><button type="button" role="radio" aria-checked="true" class="on" data-byok="0">AI models included</button><button type="button" role="radio" aria-checked="false" data-byok="1">Bring your own keys</button></div>
+      </div>
+      <div class="pr-tabs fx d2" role="tablist"><button role="tab" class="on" data-tab="plans" aria-selected="true">Plans</button><button role="tab" data-tab="voice" aria-selected="false">Voice Agent <em>Add-on</em></button><button role="tab" data-tab="meetings" aria-selected="false">Meetings <em>Add-on</em></button><button role="tab" data-tab="rl" aria-selected="false">RL and Agents <em>Add-on</em></button><button role="tab" data-tab="api" aria-selected="false">API and models <em>Add-on</em></button></div>
+    </div>
+    <div class="wrap">
+      <div class="pr-panel" data-panel="plans">
+        <div class="pr-plans pr-two fx d2" id="pr-plans"></div>
+        <div class="pr-extra fx" id="pr-shield"></div>
+        <div class="pr-extra fx" id="pr-credits"></div>
+      </div>
+      <div class="pr-panel" data-panel="voice" hidden><p class="pr-lead">Barry calls your people to collect the context AI needs: interviews, document requests, checks and questions. Buy minutes for the whole workspace each month.</p><div class="pr-plans" id="pr-voice"></div><div id="pr-voice-custom"></div><p class="pr-foot" id="pr-voice-foot"></p></div>
+      <div class="pr-panel" data-panel="meetings" hidden><p class="pr-lead">Barry transcribes any meeting or call in the Barry app, then writes the report: decisions, action items and who said what. Buy hours for the whole workspace each month.</p><div class="pr-plans" id="pr-meetings"></div><div id="pr-meetings-custom"></div><p class="pr-foot" id="pr-meetings-foot"></p></div>
+      <div class="pr-panel" data-panel="rl" hidden><p class="pr-lead">A simulation of each process, and agents that practise there until they pass. Add a package per workspace.</p><div class="pr-plans pr-two" id="pr-rl"></div><p class="pr-foot" id="pr-rl-foot"></p></div>
+      <div class="pr-panel" data-panel="api" hidden><p class="pr-lead">One API and MCP server for your company&rsquo;s blueprint and every leading model. No fee: tokens are paid from credits at each model&rsquo;s API price.</p><div id="pr-api"></div></div>
+    </div>
+  </section>
+
+  <!-- At a glance -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Pricing at a glance.</span> <br class="br"><span class="soft">One seat price. Add-ons you choose. Usage at API prices.</span></h2>
+      <div class="pr-split">
+        <div class="pr-table fx" id="pr-glance"></div>
+        <div class="pr-table fx d1" id="pr-usage"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec">
+    <div class="wrap faq-in">
+      <h2 class="h2 fx">Questions? Answers.</h2>
+      <div class="faq fx d1" id="pr-faq"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="cta c-ink fx">
+        <h2>Start with one team.</h2>
+        <p>A 30-day pilot on Barry Plus, with €10 of credits. Your first Blueprint at the end of it.</p>
+        <div class="hero-cta"><a class="pill pill-light pill-lg" href="dashboard.html#/setup">Start a 30-day pilot</a><a class="pill pill-ghost pill-lg" href="demo.html">Talk to sales</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div><a class="logo" href="home-v2.html">Barry<i>.</i></a><p>Find the work AI can do. Prove it. Then run it.</p></div>
+    <nav aria-label="Footer"><b>Platform</b><a href="blueprint.html">Blueprint</a><a href="process-intelligence.html">Process Intelligence</a><a href="rl-environments.html">RL environments</a><a href="agents.html">Agents</a></nav>
+    <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="voice-agent.html">Barry Voice Agent</a><a href="meetings.html">Barry Meetings</a><a href="trust.html">Barry Shield</a><a href="pricing.html">Pricing</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="msp-partners.html">For MSPs</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
+  </div>
+  <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Prices in euros, excluding VAT.</span></div>
+</footer>
+
+<script src="price-list.js?v=13"></script>
+<style>
+  .pr-plans.pr-two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  #pr-plans.pr-plans.pr-two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pr-plans.pr-two .pr-card.wide .pr-f ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+  .pr-card .pr-sel { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 14.5px; }
+  .pr-info { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-size: 14px; color: var(--mute); text-align: left; }
+  .pr-models { padding: 8px 24px 20px; border: 1px solid var(--line); border-radius: 22px; background: #fff; text-align: left; }
+  .pr-models table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .pr-models th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--mute); padding: 14px 0 10px; border-bottom: 1px solid var(--line); }
+  .pr-models td { padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .pr-models tr:last-child td { border-bottom: 0; }
+  .pr-models .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .pr-models .tag { margin-left: 8px; font-size: 11.5px; color: var(--mute); background: #F4F1EC; padding: 2px 8px; border-radius: 99px; }
+  .pr-models .eu { font-size: 12px; color: var(--mute); }
+  .pr-calc { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin-top: 16px; padding: 16px 20px; border-radius: 16px; background: #FBF8F3; font-size: 14px; text-align: left; }
+  .pr-calc b { font-weight: 600; }
+  .pr-payg.credits { background: linear-gradient(120deg, #F3EEFF, #fff 55%); }
+  /* Choose your own amount: under the packs on Voice Agent and Meetings */
+  .pr-cust { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(150px, auto) auto; gap: 22px 32px; align-items: center; margin-top: 16px; padding: 22px 26px; border: 1px solid var(--line); border-radius: 22px; background: #fff; text-align: left; }
+  .pr-cust-h { display: flex; gap: 14px; align-items: flex-start; } .pr-cust-h b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.01em; } .pr-cust-h p { margin: 4px 0 0; font-size: 13.5px; color: var(--mute); }
+  .pr-cust-in { display: grid; gap: 12px; }
+  .pr-cust-row { display: flex; gap: 14px; align-items: center; }
+  .pr-cust-row input[type=range] { flex: 1; min-width: 0; accent-color: #E5503C; height: 24px; cursor: pointer; }
+  .pr-cust-num { display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 13.5px; color: var(--mute); }
+  .pr-cust-num:focus-within { border-color: #E5503C; box-shadow: 0 0 0 3px rgba(229, 80, 60, .12); }
+  .pr-cust-num input { width: 76px; border: 0; outline: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; background: transparent; }
+  .pr-cust-num input::-webkit-outer-spin-button, .pr-cust-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .pr-cust-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pr-cust-chips button { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; font: inherit; font-size: 12.5px; color: var(--mute); cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+  .pr-cust-chips button:hover { color: var(--ink); } .pr-cust-chips button.on { border-color: #E5503C; color: var(--ink); background: #FFF7F4; }
+  .pr-cust-p { display: grid; gap: 2px; } .pr-cust-p b { font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; } .pr-cust-p span { font-size: 13px; color: var(--mute); } .pr-cust-p small { font-size: 12.5px; color: var(--mute); }
+  @media (max-width: 1000px) { .pr-cust { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .pr-plans.pr-two { grid-template-columns: 1fr; } .pr-plans.pr-two .pr-card.wide .pr-f ul { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .pr-tabs { flex-wrap: wrap; justify-content: center; max-width: 100%; } }
+</style>
+<script>
+/* Pricing, drawn from the same numbers the dashboard uses (price-list.js, window.BARRY_PLANS):
+   one plan, Barry Core, and add-ons. Usage is paid from credits at each model's API price. */
+(() => {
+  const P = window.BARRY_PLANS; if (!P) return;
+  const $ = (s) => document.querySelector(s), m = P.money, n = (x) => Math.round(x).toLocaleString("en-US");
+  const tick = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>';
+  const orb = (tone) => `<span class="barry-orb" data-orb data-orb-state="live" data-orb-tone="${tone}" aria-hidden="true"></span>`;
+  const st = { seats: 100, annual: false, byok: false, rl: "business", allModels: false, voice: 3000, meetings: 300 };
+  const o = () => ({ annual: st.annual, byok: st.byok });
+  const C = P.core;
+
+  function plans() {
+    const card = (p) => { const total = P.standardTotal(p.k, st.seats, o());
+      return `<article class="pr-card${p.popular ? " pop" : ""}">${p.popular ? '<span class="pr-tag">Recommended</span>' : ""}
+        <div class="pr-h">${orb(p.tone)}<b>${p.n}</b></div>
+        <p class="pr-d">${p.d}</p>
+        <div class="pr-price"><b>${m(P.bandPrice(p.k, 0, o()))}</b><span>per user a month${st.annual ? ", billed annually" : ""}</span></div>
+        <div class="pr-max">${p.max && !st.byok ? `<span>or</span><b>${m(P.maxPrice(p.k, st.annual))}</b><span>Max seat, 5x the usage</span>` : p.ai ? "<span>With your own keys, model use is billed by your provider.</span>" : `<span>${m(p.credits, 0)} of credits per seat a month</span>`}</div>
+        <p class="pr-team">${n(st.seats)} users: <b>${m(total, 0)}</b> a month · ${m(P.includedCredits(p.k, st.seats), 0)} credits</p>
+        <a class="pill ${p.popular ? "pill-dark" : "pill-line"} pr-go" href="dashboard.html#/setup">Start a 30-day pilot</a>
+        <div class="pr-f"><b>${p.head}</b><ul>${p.feats.map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`; };
+    const ent = `<article class="pr-card">
+        <div class="pr-h">${orb("violet")}<b>Enterprise</b></div>
+        <p class="pr-d">For large rollouts, with volume pricing.</p>
+        <div class="pr-price"><b>Custom</b><span>Flexible pricing</span></div>
+        <div class="pr-max"><span>From ${n(P.enterpriseFrom)} users</span></div>
+        <p class="pr-team">Dedicated deployment possible</p>
+        <a class="pill pill-line pr-go" href="demo.html">Talk to sales</a>
+        <div class="pr-f"><b>Everything in Barry Plus, plus:</b><ul>${["Volume pricing", "Custom credits and MCP limits", "Dedicated deployment in your cloud", "Custom support and SLAs", "Tailored rollout with training"].map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`;
+    $("#pr-plans").innerHTML = P.plans.map(card).join("") + ent;
+    $("#pr-shield").innerHTML = `<div class="pr-payg shield">${orb("amber")}<div><b>${P.shield.n} <small>Add-on, any plan</small></b><p>${P.shield.d}</p></div><div class="pr-pp"><b>+${m(P.shieldPrice(st.annual))}</b><span>per seat a month</span></div><a class="pill pill-line" href="trust.html">How Shield works</a></div>`;
+    $("#pr-credits").innerHTML = `<div class="pr-payg credits">${orb("sky")}<div><b>Usage is on top, paid from credits</b><p>Each plan includes credits every month: ${m(P.core.credits, 0)} per seat on Core, ${m(P.plus.credits, 0)} on Plus (5x). MCP calls, extra usage, the model API, agents, and Voice minutes and Meetings hours beyond a pack draw on them at each model&rsquo;s API price. Watch usage live, top up automatically when the balance falls below 20%, and set a monthly limit for each area. Nothing is unlimited.</p></div><div class="pr-pp"><b>${m(1, 0)}</b><span>per credit</span></div><a class="pill pill-line" href="#" data-goto="api">Model prices</a></div>`;
+  }
+  function voice() {
+    const v = P.voice;
+    $("#pr-voice").innerHTML = v.packs.map((x) => `<article class="pr-card${x.popular ? " pop" : ""}">${x.popular ? '<span class="pr-tag">Popular</span>' : ""}
+      <div class="pr-h">${orb("sea")}<b>${x.n}</b></div>
+      <p class="pr-d">A month, for the whole workspace</p>
+      <div class="pr-price"><b>${m(x.price, 0)}</b><span>per workspace a month</span></div>
+      <div class="pr-max"><span>${m(x.price / x.min, 2)} a minute</span></div>
+      <p class="pr-team">About ${n(x.min / 12)} calls of 12 minutes</p>
+      <a class="pill ${x.popular ? "pill-dark" : "pill-line"} pr-go" href="dashboard.html#/setup">Add to Barry Plus</a>
+      <div class="pr-f"><ul>${["Interviews, document requests, checks and questions", "Transcripts go to the Knowledge Base", "EU voice and model hosting", `Then ${m(v.over)} a minute from credits`].map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`).join("");
+    $("#pr-voice-foot").innerHTML = `Pick a pack or your own amount. Unused minutes expire at the end of each billing month. Minutes beyond the pack are paid from credits at ${m(v.over)} a minute, so calls never stop mid-way. <a href="voice-agent.html">How the Voice Agent works</a>.`;
+  }
+  function meetings() {
+    const v = P.meetings;
+    $("#pr-meetings").innerHTML = v.packs.map((x) => `<article class="pr-card${x.popular ? " pop" : ""}">${x.popular ? '<span class="pr-tag">Popular</span>' : ""}
+      <div class="pr-h">${orb("barry")}<b>${x.n}</b></div>
+      <p class="pr-d">A month, for the whole workspace</p>
+      <div class="pr-price"><b>${m(x.price, 0)}</b><span>per workspace a month</span></div>
+      <div class="pr-max"><span>${m(x.price / x.hours, 2)} an hour</span></div>
+      <p class="pr-team">About ${n(x.hours * 2)} meetings of 30 minutes</p>
+      <a class="pill ${x.popular ? "pill-dark" : "pill-line"} pr-go" href="dashboard.html#/setup">Add to Barry Plus</a>
+      <div class="pr-f"><ul>${["Live transcript, then speakers separated", "A report: overview, decisions, action items", "Voice profiles that recognise speakers", "Ask about any meeting in chat", `Then ${m(v.over)} an hour from credits`].map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`).join("");
+    $("#pr-meetings-foot").innerHTML = `Needs Barry Plus. Pick a pack or your own amount. Unused hours expire at the end of each billing month. Hours beyond the pack are paid from credits at ${m(v.over)} an hour, so a meeting is never cut off. <a href="meetings.html">How Barry Meetings works</a>.`;
+  }
+  // Choose your own amount: a slider (log scale, so small and large amounts are both easy to reach), a number field
+  // and the pack sizes as shortcuts. Priced by P.voiceCustom / P.meetCustom, the same as the dashboard.
+  const CU = {
+    voice: { def: () => P.voice, price: (q) => P.voiceCustom(q), word: "minutes", per: "a minute", dp: 3, tone: "sea", use: (q) => `About ${n(q / 12)} calls of 12 minutes`, key: "min" },
+    meetings: { def: () => P.meetings, price: (q) => P.meetCustom(q), word: "hours", per: "an hour", dp: 2, tone: "barry", use: (q) => `About ${n(q * 2)} meetings of 30 minutes`, key: "hours" }
+  };
+  const toT = (c, q) => Math.round((1000 * Math.log(q / c.min)) / Math.log(c.max / c.min));
+  const fromT = (c, t) => c.min * Math.pow(c.max / c.min, t / 1000);
+  function custom(kind) {
+    const k = CU[kind], d = k.def(), c = d.custom; if (!c) return;
+    $(`#pr-${kind}-custom`).innerHTML = `<div class="pr-cust" data-cust-box="${kind}">
+      <div class="pr-cust-h">${orb(k.tone)}<div><b>Or choose your own amount</b><p>Any number of ${k.word} from ${n(c.min)} to ${n(c.max)} a month. The more you take, the lower the rate.</p></div></div>
+      <div class="pr-cust-in">
+        <div class="pr-cust-row"><input type="range" min="0" max="1000" step="1" data-cust-range="${kind}" aria-label="${k.word} a month"><label class="pr-cust-num"><input type="number" inputmode="numeric" min="${c.min}" max="${c.max}" step="${c.step}" data-cust-num="${kind}" aria-label="${k.word} a month"><span>${k.word}</span></label></div>
+        <div class="pr-cust-chips" role="group" aria-label="Pack sizes">${d.packs.map((x) => `<button type="button" data-cust-set="${kind}" data-v="${x[k.key]}">${n(x[k.key])}</button>`).join("")}</div>
+      </div>
+      <div class="pr-cust-p" aria-live="polite"><b data-cust-price></b><span data-cust-rate></span><small data-cust-use></small></div>
+      <a class="pill pill-dark" href="dashboard.html#/setup">Add to Barry Plus</a></div>`;
+    setCustom(kind, st[kind]);
+  }
+  function setCustom(kind, q, from) {
+    const k = CU[kind], c = k.def().custom, box = $(`[data-cust-box="${kind}"]`); if (!box) return;
+    const x = k.price(q); st[kind] = x[k.key];
+    if (from !== "range") box.querySelector("[data-cust-range]").value = toT(c, st[kind]);
+    if (from !== "num") box.querySelector("[data-cust-num]").value = st[kind];
+    box.querySelector("[data-cust-price]").textContent = m(x.price, 0);
+    box.querySelector("[data-cust-rate]").textContent = `a month for ${n(st[kind])} ${k.word} · ${m(x.price / st[kind], k.dp)} ${k.per}`;
+    box.querySelector("[data-cust-use]").textContent = k.use(st[kind]);
+    box.querySelectorAll("[data-cust-set]").forEach((b) => b.classList.toggle("on", +b.dataset.v === st[kind]));
+  }
+  function rl() {
+    const r = P.rl, cur = P.pkg(st.rl);
+    $("#pr-rl").innerHTML = `<article class="pr-card pop wide"><span class="pr-tag">Add-on</span>
+        <div class="pr-h">${orb("violet")}<b>${r.n}</b></div>
+        <p class="pr-d">For companies running agents at scale.</p>
+        <div class="pr-price"><b>${m(cur.price, 2)}</b><span>per workspace a month</span></div>
+        <div class="pr-max"><select class="pr-sel" id="pr-rl-sel" aria-label="Runs a month">${r.packages.map((x) => `<option value="${x.k}" ${x.k === st.rl ? "selected" : ""}>${n(x.runs / 1000)}k runs a month · ${m(x.price, 0)}</option>`).join("")}<option value="more">Need more? Talk to us</option></select></div>
+        <p class="pr-team">AI model use paid from credits at API prices</p>
+        <a class="pill pill-dark pr-go" href="dashboard.html#/setup">Add to Barry Plus</a>
+        <div class="pr-f"><ul>${r.feats.map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>
+      <article class="pr-card"><div class="pr-h">${orb("sage")}<b>How runs work</b></div>
+        <p class="pr-d">One run is one agent attempt in a simulation, with every step checked.</p>
+        <div class="pr-price"><b>${m(r.tokenRate)}</b><span>Barry RL rate per 1M tokens, on top of the model&rsquo;s API price</span></div>
+        <div class="pr-max"><span>${m(r.tokenRateCheap)} for low-cost models · none for Barry Ember</span></div>
+        <p class="pr-team">Unused runs don&rsquo;t roll over</p>
+        <a class="pill pill-line pr-go" href="rl-environments.html">How RL environments work</a>
+        <div class="pr-f"><ul>${r.notes.map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`;
+    $("#pr-rl-foot").innerHTML = `Example: a month on Claude Sonnet 5.5 using about 20M tokens in and 4M out costs ${m(P.tokenCost("claude-sonnet-5-5", 20, 4, { rl: true }), 2)} in credits, on top of the package.`;
+  }
+  function api() {
+    const list = st.allModels ? P.models : P.models.slice(0, 6);
+    $("#pr-api").innerHTML = `<div class="pr-info"><span aria-hidden="true">ⓘ</span><span>API prices apply to the API and to everything paid from credits. Barry Plus seats with AI models included have no usage-based costs until a seat&rsquo;s limit; MCP calls use credits on every plan. All prices exclude VAT.</span></div>
+      <div class="pr-models"><table><thead><tr><th>Model</th><th class="r">Input tokens</th><th class="r">Output tokens</th><th class="r">Hosting</th></tr></thead><tbody>
+        ${list.map((x) => `<tr><td>${x.n}${x.own ? '<span class="tag">Barry&rsquo;s own</span>' : ""}</td><td class="r">${m(x.in)} / 1M</td><td class="r">${m(x.out)} / 1M</td><td class="r eu">${x.region}</td></tr>`).join("")}
+      </tbody></table>${P.models.length > 6 ? `<p style="text-align:center;margin:14px 0 0"><button type="button" class="pill pill-line" id="pr-all">${st.allModels ? "Show fewer" : `See all (${P.models.length})`}</button></p>` : ""}</div>
+      <div class="pr-calc"><span>Spend limit: <b>${m(P.api.limit, 0)}</b> a month to start</span><span>Raise it yourself up to <b>${m(P.api.max, 0)}</b></span><span>With your own keys up to <b>${m(P.api.byokMax, 0)}</b></span><span>Every key is per workspace and every call is logged</span></div>`;
+  }
+  function glance() {
+    $("#pr-glance").innerHTML = `<h3>Plan and add-ons</h3><table><tbody>
+      <tr><td>Barry Core, per seat</td><td class="r">${m(P.bandPrice("core", 0, {}))} monthly · ${m(P.bandPrice("core", 0, { annual: true }))} annual</td></tr>
+      <tr><td>Barry Plus, per seat</td><td class="r">${m(P.bandPrice("plus", 0, {}))} monthly · ${m(P.bandPrice("plus", 0, { annual: true }))} annual</td></tr>
+      <tr><td>Max seat on Plus (5x usage)</td><td class="r">${m(P.maxPrice("plus", false))} monthly · ${m(P.maxPrice("plus", true))} annual</td></tr>
+      <tr><td>Voice Agent minutes</td><td class="r">from ${m(P.voice.packs[0].price, 0)} for ${n(P.voice.packs[0].min)} a month, or any amount</td></tr>
+      <tr><td>Meetings hours</td><td class="r">from ${m(P.meetings.packs[0].price, 0)} for ${n(P.meetings.packs[0].hours)} a month, or any amount</td></tr>
+      <tr><td>RL environments and Agents</td><td class="r">from ${m(P.rl.packages[0].price, 0)} for ${n(P.rl.packages[0].runs)} runs a month</td></tr>
+      <tr><td>Model API (Plus)</td><td class="r">No fee</td></tr>
+      <tr><td>Barry Shield, per seat</td><td class="r">${m(P.shieldPrice(false))} monthly · ${m(P.shieldPrice(true))} annual</td></tr></tbody></table>
+      <p>Excluding VAT. Annual billing takes 20% off seats and Shield.</p>`;
+    $("#pr-usage").innerHTML = `<h3>Usage on top, paid from credits</h3><table><tbody>
+      <tr><td>Included each month</td><td class="r">${m(P.core.credits, 0)} per seat on Core · ${m(P.plus.credits, 0)} on Plus</td></tr>
+      <tr><td>MCP calls</td><td class="r">Model API price</td></tr>
+      <tr><td>Extra usage, after a seat&rsquo;s limit</td><td class="r">Model API price</td></tr>
+      <tr><td>Model API tokens</td><td class="r">Model API price</td></tr>
+      <tr><td>Agents and simulations</td><td class="r">API price + ${m(P.rl.tokenRate)} / 1M</td></tr>
+      <tr><td>Voice minutes beyond a pack</td><td class="r">${m(P.voice.over)} a minute</td></tr>
+      <tr><td>Meetings hours beyond a pack</td><td class="r">${m(P.meetings.over)} an hour</td></tr></tbody></table>
+      <p>1 credit = €1. Automatic top-up below 20%, with a monthly top-up limit. Every area has its own monthly limit, and admins get alerts at 75% and 100%.</p>`;
+  }
+  function faq() {
+    const qa = [
+      ["How much does Barry cost?", `Barry Core is ${m(P.bandPrice("core", 0, {}))} and Barry Plus ${m(P.bandPrice("plus", 0, {}))} per user a month (${m(P.bandPrice("core", 0, { annual: true }))} and ${m(P.bandPrice("plus", 0, { annual: true }))} with annual billing), excluding VAT. Enterprise is custom from ${n(P.enterpriseFrom)} users. Usage on top is paid from credits.`],
+      ["What's the difference between Core and Plus?", `Core is headless: Barry Monitor runs on every laptop and you see the analytics over MCP in Claude, ChatGPT or Copilot. No Barry app and no AI models. Plus adds the Barry app and dashboard, advanced monitoring (Blueprint and Process Intelligence), AI models and Barry Ember trained on your company's data, and 5x everything: credits, MCP limit and usage.`],
+      ["What are credits?", `A balance in euros: 1 credit is €1 of usage at the model's API price. Each plan includes credits every month (${m(P.core.credits, 0)} per seat on Core, ${m(P.plus.credits, 0)} on Plus). MCP calls, extra usage, the model API, agents, and Voice minutes and Meetings hours beyond a pack draw on them. Buy more from ${m(P.credits.packs[0], 0)}; bought credits last ${P.credits.months} months.`],
+      ["Can we control usage?", "Yes. Billing shows usage live, by area and by day. Top up automatically when the balance falls below 20%, with a monthly top-up limit, or turn it off so usage stops when credits run out. Set a monthly limit for each area (MCP, extra usage, the model API, agents, Voice, Meetings) and a budget per member. Admins get alerts at 75% and 100%."],
+      ["Are AI models included?", "On Barry Plus, yes: a Plus seat includes Barry Ember and the leading models with fair-use limits, and a Max seat gives 5x the usage. Nothing is unlimited: extra usage after the limit is paid from credits. Barry Core has no AI models."],
+      ["How are the Voice Agent, Meetings and RL environments priced?", `As add-ons to Barry Plus. Voice: ${P.voice.packs.map((x) => `${x.n} for ${m(x.price, 0)}`).join(", ")} a month. Meetings: ${P.meetings.packs.map((x) => `${x.n} for ${m(x.price, 0)}`).join(", ")} a month, then ${m(P.meetings.over)} an hour from credits. Or choose your own number of minutes or hours, priced between the packs. RL environments and Agents: ${P.rl.packages.map((x) => `${n(x.runs)} runs for ${m(x.price, 0)}`).join(" or ")} a month. Their model use is paid from credits.`],
+      ["Is there a free trial?", `Yes. Every workspace starts with a ${P.pilotDays}-day pilot and ${m(P.credits.pilot, 0)} of credits, with your first Blueprint at the end of it.`],
+      ["Can our IT partner sell Barry?", 'Yes. Partners buy at a discount on every seat and add-on, and bill their clients their way. <a href="msp-partners.html">See Barry for MSPs</a>.']
+    ];
+    $("#pr-faq").innerHTML = qa.map(([q, a], i) => `<details${i ? "" : " open"}><summary>${q}</summary><p>${a}</p></details>`).join("");
+  }
+  const draw = () => { plans(); voice(); meetings(); rl(); api(); glance(); };
+  custom("voice"); custom("meetings");
+  document.addEventListener("input", (e) => {
+    const t = e.target, r = t.dataset && t.dataset.custRange, nm = t.dataset && t.dataset.custNum;
+    if (r) { const c = CU[r].def().custom; setCustom(r, fromT(c, +t.value), "range"); }
+    if (nm && t.value !== "") { const c = CU[nm].def().custom, v = +t.value; if (v >= c.min && v <= c.max) setCustom(nm, v, "num"); }
+  });
+  document.addEventListener("change", (e) => { const nm = e.target.dataset && e.target.dataset.custNum; if (nm) setCustom(nm, +e.target.value || CU[nm].def().custom.min); });
+  $("#pr-presets").innerHTML = [50, 100, 250, 500, 1000].map((v) => `<button type="button" data-seats="${v}" class="${v === st.seats ? "on" : ""}">${n(v)}</button>`).join("");
+  const showTab = (k) => { document.querySelectorAll("[data-tab]").forEach((x) => { const on = x.dataset.tab === k; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); }); document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#pr-all")) { st.allModels = !st.allModels; return api(); }
+    const cs = e.target.closest("[data-cust-set]"); if (cs) return setCustom(cs.dataset.custSet, +cs.dataset.v);
+    const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); showTab(g.dataset.goto); document.querySelector(".pr-tabs").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    const b = e.target.closest("[data-bill],[data-byok],[data-tab],[data-seats]"); if (!b) return;
+    if (b.dataset.bill != null) { st.annual = b.dataset.bill === "1"; }
+    if (b.dataset.byok != null) { st.byok = b.dataset.byok === "1"; }
+    if (b.dataset.seats) { st.seats = +b.dataset.seats; $("#pr-seats").value = st.seats; }
+    if (b.dataset.tab) return showTab(b.dataset.tab);
+    const grp = b.dataset.bill != null ? "[data-bill]" : b.dataset.byok != null ? "[data-byok]" : "[data-seats]";
+    document.querySelectorAll(grp).forEach((x) => { x.classList.toggle("on", x === b); if (x.hasAttribute("aria-checked")) x.setAttribute("aria-checked", String(x === b)); });
+    draw();
+  });
+  document.addEventListener("change", (e) => { if (e.target.id !== "pr-rl-sel") return; if (e.target.value === "more") { location.href = "demo.html"; return; } st.rl = e.target.value; rl(); });
+  $("#pr-seats").addEventListener("input", (e) => { st.seats = Math.max(5, Math.round(+e.target.value || 5)); document.querySelectorAll("[data-seats]").forEach((x) => x.classList.toggle("on", +x.dataset.seats === st.seats)); draw(); });
+  draw(); faq();
+})();
+</script>
+<script src="nav2.js?v=8"></script>
+<script src="barry-orb.js?v=5"></script>
+<script src="home-v2.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barry Meetings · Every meeting, written up and ready to act on</title>
+<meta name="description" content="Barry Meetings transcribes any meeting or call in the Barry app on your Mac, then writes the report: an overview, the decisions, action items with owners and due dates, and who said what. Ask about it in chat or turn it into tasks.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=1">
+<link rel="stylesheet" href="home-v2.css?v=33">
+<style>
+  /* Hero: a large orb. Press it to play a sample meeting: the transcript fills in, then the report is written. */
+  .mt-hear { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 auto 24px; }
+  .mt-rec { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+  .mt-rec .hero-orb { margin: 0; width: 168px; box-shadow: 0 28px 70px -18px rgba(229, 80, 60, .55); }
+  .mt-rec.on .hero-orb { animation: mtBreathe 1.8s ease-in-out infinite; }
+  @keyframes mtBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  .mt-rec-ic { position: absolute; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .9); color: #C2412F;
+    box-shadow: 0 8px 22px -8px rgba(34, 31, 29, .45); backdrop-filter: blur(6px); transition: transform .25s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
+  .mt-rec-ic i { display: block; width: 18px; height: 18px; border-radius: 50%; background: currentColor; transition: border-radius .25s, width .25s, height .25s; }
+  .mt-rec.on .mt-rec-ic i { width: 16px; height: 16px; border-radius: 4px; }
+  .mt-rec:hover .mt-rec-ic { transform: scale(1.08); }
+  .mt-rec.on .mt-rec-ic { opacity: 0; transform: scale(.8); }
+  .mt-rec.on:hover .mt-rec-ic { opacity: 1; transform: none; }
+  .mt-rec:focus-visible { outline: 2px solid #E5503C; outline-offset: 8px; }
+  .mt-rec::before, .mt-rec::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 1.5px solid rgba(229, 80, 60, .35); opacity: 0; }
+  .mt-rec.on::before { animation: mtRing 2s ease-out infinite; } .mt-rec.on::after { animation: mtRing 2s ease-out 1s infinite; }
+  @keyframes mtRing { 0% { opacity: .7; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.3); } }
+  .mt-hear-l { font-size: 13.5px; color: var(--mute); }
+  .hero h1.mt-h1 { max-width: 19ch; }
+
+  /* Live transcript card (dark, like the Voice Agent call) and the report beside it */
+  .mt-clock { font: 12.5px var(--mono); opacity: .7; margin-left: 8px; }
+  .mt-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .mt-lines li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; font-size: 14.5px; line-height: 1.45; }
+  .mt-lines li[hidden] { display: none; }
+  .mt-lines time { font: 12px var(--mono); opacity: .5; padding-top: 2px; }
+  .mt-lines b { display: block; font-size: 12px; font-weight: 500; margin-bottom: 2px; letter-spacing: .01em; }
+  .mt-lines .s1 b { color: #FD9B90; } .mt-lines .s2 b { color: #A7C5F9; } .mt-lines .s3 b { color: #BFE3CB; }
+  .mt-lines li.new { animation: mtIn .45s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes mtIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .mt-st { font-size: 12.5px; opacity: .7; margin-top: auto; }
+  .mt-rep .card-k { margin-bottom: 2px; }
+  .mt-rep h4 { margin: 8px 0 0; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  .mt-rep ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.45; }
+  .mt-rep .dec li::before, .mt-doc .dec li::before { content: "✓"; color: var(--sage-700); margin-right: 8px; font-weight: 600; }
+  .mt-acts li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); }
+  .mt-acts em { font-style: normal; font-size: 12.5px; color: var(--mute); }
+  .mt-who { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .mt-who i { width: 8px; height: 8px; border-radius: 50%; background: var(--coral); } .mt-who.s2 i { background: #5C63FB; } .mt-who.s3 i { background: #3E8B63; }
+  .mt-rep-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+  .mt-rep-btns span { font-size: 13px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line-2); }
+  .mt-rep.wait > :not(.card-k):not(.mt-wait) { opacity: 0; }
+  .mt-rep > * { transition: opacity .5s; }
+  .mt-wait { display: none; font-size: 14px; color: var(--mute); }
+  .mt-rep.wait .mt-wait { display: block; }
+  .mt-rep.writing .mt-wait { display: block; }
+
+  /* The report, as a document */
+  .mt-doc { padding: 34px 36px; border-radius: 22px; border: 1px solid var(--line); background: #fff; box-shadow: 0 30px 60px -40px rgba(34, 31, 29, .35); }
+  .mt-doc-h { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .mt-doc-h .barry-orb { width: 34px; flex: none; }
+  .mt-doc-h b { display: block; font-weight: 500; font-size: 18px; } .mt-doc-h small { color: var(--mute); font-size: 13px; }
+  .mt-doc section { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .mt-doc section:last-child { border-bottom: 0; padding-bottom: 0; }
+  .mt-doc h4 { margin: 0 0 8px; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  .mt-doc p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+  .mt-doc ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 14.5px; }
+  .mt-talk li { display: grid; grid-template-columns: 110px 1fr 48px; gap: 12px; align-items: center; }
+  .mt-talk i { display: block; height: 8px; border-radius: 99px; background: var(--coral-500); width: 0; transition: width 1.1s var(--ease); }
+  .mt-talk li:nth-child(2) i { background: #7A8FFB; } .mt-talk li:nth-child(3) i { background: #69AE86; } .mt-talk li:nth-child(4) i { background: var(--ink-400); }
+  .play .mt-talk i { width: var(--w); }
+  .mt-talk em { font: 12.5px var(--mono); font-style: normal; color: var(--mute); text-align: right; }
+  .mt-parts { display: grid; gap: 10px; align-content: start; }
+  .mt-parts .vo-k { cursor: default; } .mt-parts .vo-k:hover { transform: none; border-color: var(--line); }
+
+  /* Speakers */
+  .tile .mt-spk, .tile .mt-sug, .tile .mt-chat { margin-top: auto; padding-top: 28px; }
+  .tile .mt-sug { padding-top: 18px; }
+  .mt-spk { padding: 0 44px 44px; display: grid; gap: 10px; }
+  .mt-spk > div { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .78); color: var(--ink); }
+  .mt-spk .pl { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--cream); }
+  .mt-spk .pl svg { margin-left: 2px; }
+  .mt-spk b { font-weight: 500; font-size: 15px; } .mt-spk small { display: block; font-size: 12.5px; color: var(--mute); }
+  .mt-spk em { font: 12.5px var(--mono); font-style: normal; color: var(--mute); }
+  .mt-spk .unk { border: 1.5px dashed var(--line-2); background: rgba(255, 255, 255, .5); }
+  .mt-spk .name { height: 34px; min-width: 150px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: #fff; font-size: 13.5px; color: var(--mute); display: flex; align-items: center; }
+  .mt-mini-wave { display: inline-flex; gap: 2px; align-items: center; height: 16px; margin-left: 8px; vertical-align: middle; }
+  .mt-mini-wave i { width: 3px; border-radius: 2px; background: var(--coral-500); height: 30%; animation: voWave 1.4s ease-in-out infinite; }
+  .mt-mini-wave i:nth-child(2n) { animation-delay: -.5s; } .mt-mini-wave i:nth-child(3n) { animation-delay: -.9s; }
+  .mt-sug { margin: 0 32px 40px; padding: 18px; border-radius: 16px; background: rgba(249, 248, 244, .08); border: 1px solid rgba(249, 248, 244, .14); display: grid; gap: 12px; }
+  .mt-sug-h { display: flex; align-items: center; gap: 12px; } .mt-sug-h .barry-orb { width: 34px; flex: none; }
+  .mt-sug b { font-weight: 500; } .mt-sug small { display: block; opacity: .65; font-size: 13px; }
+  .mt-sug-btns { display: flex; gap: 8px; } .mt-sug-btns span { font-size: 13px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(249, 248, 244, .25); }
+  .mt-sug-btns span:first-child { background: var(--cream); color: var(--ink); border-color: var(--cream); }
+
+  /* Chat */
+  .mt-chat { padding: 0 32px 40px; display: grid; gap: 10px; }
+  .mt-chat .q { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 14px; background: var(--ink); color: var(--cream); font-size: 14.5px; }
+  .mt-chat .a { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .8); color: var(--ink); font-size: 14.5px; line-height: 1.5; }
+  .mt-chat .a .barry-orb { width: 26px; }
+  .mt-chat .a small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--mute); }
+  .mt-chat .ctx { justify-self: start; font-size: 12.5px; padding: 5px 10px; border-radius: 99px; background: rgba(255, 255, 255, .6); color: var(--ink-2); }
+
+  @media (max-width: 900px) { .mt-talk li { grid-template-columns: 90px 1fr 44px; } .mt-doc { padding: 26px 22px; } }
+  @media (max-width: 640px) { .mt-spk, .mt-chat { padding-left: 22px; padding-right: 22px; } .mt-sug { margin-left: 22px; margin-right: 22px; } .mt-spk .name { min-width: 0; } .mt-acts li { grid-template-columns: 1fr auto; } .mt-acts li em { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .mt-rec.on .hero-orb, .mt-rec.on::before, .mt-rec.on::after, .mt-mini-wave i, .mt-lines li.new { animation: none; } .mt-talk i { width: var(--w); transition: none; } }
+</style>
+</head>
+<body data-page="meetings">
+
+<div class="bar">
+  <div class="wrap">Barry Meetings is an add-on to Barry Plus<span id="mt-from"></span>. <a href="pricing.html">See pricing <span aria-hidden="true">→</span></a></div>
+</div>
+
+<main id="main">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div class="mt-hear fx">
+        <button type="button" class="mt-rec" id="mt-rec" aria-label="Play a sample meeting: see Barry transcribe it and write the report" aria-pressed="false">
+          <span class="barry-orb hero-orb" data-orb data-orb-state="live" aria-hidden="true"></span>
+          <span class="mt-rec-ic" aria-hidden="true"><i></i></span>
+        </button>
+        <span class="mt-hear-l" id="mt-hear-l">Press the orb to play a sample meeting</span>
+      </div>
+      <span class="eyebrow-pill fx"><i></i>Barry Meetings</span>
+      <h1 class="fx d1 mt-h1">Every meeting, written up<br> and ready to act on</h1>
+      <p class="hero-sub fx d2">Barry transcribes any meeting or call as it happens. When it ends, you get the decisions, the action items and who said what. Ask about it in chat, or turn it into tasks.</p>
+      <div class="hero-cta fx d3">
+        <a class="pill pill-dark pill-lg" href="demo.html">Start a 30-day pilot</a>
+        <a class="pill pill-line pill-lg" href="#pricing">See pricing</a>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="voice vo-stage fx d3" data-play>
+        <div class="vo-call" aria-label="A sample meeting transcribed live by Barry">
+          <div class="vo-top"><span class="barry-orb vo-orb" data-orb data-orb-state="thinking" aria-hidden="true"></span><div><b>Supplier invoices: weekly review</b><small>Zoom · microphone and computer audio · 3 speakers</small></div><span class="vo-live"><i></i><span id="mt-live">Live</span><span class="mt-clock" id="mt-clock">32:10</span></span></div>
+          <div class="vo-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <ol class="mt-lines" id="mt-lines" aria-live="polite">
+            <li class="s1"><time>00:12</time><div><b>Maya</b>Let&rsquo;s start with the invoice exceptions. Jonas, where are we with the supplier list?</div></li>
+            <li class="s2"><time>00:31</time><div><b>Jonas</b>Twelve suppliers still email PDFs. I can move eight of them to the portal by the end of the month.</div></li>
+            <li class="s3"><time>01:05</time><div><b>Priya</b>That takes most of the re-keying off my team. The other four are the big ones, though.</div></li>
+            <li class="s1"><time>01:22</time><div><b>Maya</b>Agreed. Anything over &euro;5,000 still goes to the AP lead, and we look at the big four in January.</div></li>
+          </ol>
+          <p class="mt-st" id="mt-st">Transcribed live. Speakers separated when the meeting ends.</p>
+        </div>
+        <div class="vo-why mt-rep" id="mt-rep">
+          <span class="card-k">The report</span>
+          <p class="mt-wait" id="mt-wait">Barry writes the report when the meeting ends.</p>
+          <h3>8 suppliers move to the portal this month.</h3>
+          <p>The team reviewed invoice exceptions. Most re-keying goes away with the portal; the four largest suppliers are reviewed in January.</p>
+          <h4>Decisions</h4>
+          <ul class="dec"><li>Invoices over &euro;5,000 still need the AP lead</li><li>The four largest suppliers are reviewed in January</li></ul>
+          <h4>Action items</h4>
+          <ul class="mt-acts">
+            <li>Move 8 suppliers to the portal<span class="mt-who s2"><i></i>Jonas</span><em>31 Dec</em></li>
+            <li>List re-keyed invoices by supplier<span class="mt-who s3"><i></i>Priya</span><em>19 Dec</em></li>
+            <li>Book the January supplier review<span class="mt-who"><i></i>Maya</span><em>8 Jan</em></li>
+          </ul>
+          <div class="mt-rep-btns"><span>Make 3 tasks</span><span>Ask about this meeting</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>How it works.</span> <br class="br"><span class="soft">From pressing the orb to work that gets done.</span></h2>
+      <div class="vo-grid">
+        <article class="lcard c-ink fx" id="record"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="barry" aria-hidden="true"></span><span class="card-k">1 · Record</span></span><h3>Press the orb</h3><p>Open Meetings in the Barry app on your Mac. Use the microphone in a room, or the microphone and computer audio for Zoom, Teams and Meet.</p>
+          <ul class="lmini"><li>In the room <em>microphone</em></li><li>Zoom, Teams, Meet <em>+ computer audio</em></li><li>Phone and video calls <em>on your Mac</em></li></ul></article>
+        <article class="lcard c-paper fx d1" id="transcript"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="sky" aria-hidden="true"></span><span class="card-k">2 · Live transcript</span></span><h3>Words as people say them</h3><p>The transcript fills in while the meeting runs, so you can scroll back to what you missed. When it ends, a second pass separates the speakers.</p>
+          <ul class="lmini"><li>Live while it runs <em>realtime</em></li><li>Speakers separated <em>after</em></li><li>A timestamp on every line <em>00:31</em></li></ul></article>
+        <article class="lcard c-sage fx d2" id="report"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="sage" aria-hidden="true"></span><span class="card-k">3 · Report</span></span><h3>Written when it ends</h3><p>An overview, the decisions, action items with owners and due dates, then who said what. Ready a minute after the meeting.</p>
+          <ul class="lmini"><li>Overview <em>3 lines</em></li><li>Decisions <em>2</em></li><li>Action items <em>3, with owners</em></li></ul></article>
+        <article class="lcard c-indigo fx d3" id="act"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="violet" aria-hidden="true"></span><span class="card-k">4 · Act</span></span><h3>Turn it into work</h3><p>Ask about the meeting in chat, turn the action items into tasks, or build an agent from what was discussed.</p>
+          <ul class="lmini"><li>Ask about this meeting <em>chat</em></li><li>Action items to tasks <em>3 created</em></li><li>Build an agent <em>draft</em></li></ul></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- The report -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>The report.</span> <br class="br"><span class="soft">The same four parts after every meeting, so people know where to look.</span></h2>
+      <div class="voice">
+        <article class="mt-doc fx" data-play aria-label="A sample meeting report">
+          <div class="mt-doc-h"><span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span><div><b>Supplier invoices: weekly review</b><small>Tuesday 15 Dec · 32 minutes · Zoom · 3 speakers</small></div></div>
+          <section><h4>Overview</h4><p>The team reviewed this week&rsquo;s invoice exceptions. Twelve suppliers still email PDFs; eight move to the supplier portal this month, which removes most of the re-keying in AP. The four largest suppliers are reviewed in January.</p></section>
+          <section><h4>Decisions</h4><ul class="dec"><li>Invoices over &euro;5,000 still need the AP lead&rsquo;s sign-off</li><li>The four largest suppliers are reviewed in January, not now</li></ul></section>
+          <section><h4>Action items</h4><ul class="mt-acts">
+            <li>Move 8 suppliers to the portal<span class="mt-who s2"><i></i>Jonas</span><em>31 Dec</em></li>
+            <li>List re-keyed invoices by supplier<span class="mt-who s3"><i></i>Priya</span><em>19 Dec</em></li>
+            <li>Book the January supplier review<span class="mt-who"><i></i>Maya</span><em>8 Jan</em></li></ul></section>
+          <section><h4>Who said what</h4><ul class="mt-talk">
+            <li><span>Maya</span><i style="--w:44%"></i><em>14 min</em></li>
+            <li><span>Jonas</span><i style="--w:31%"></i><em>10 min</em></li>
+            <li><span>Priya</span><i style="--w:19%"></i><em>6 min</em></li>
+            <li><span>Not named</span><i style="--w:6%"></i><em>2 min</em></li></ul></section>
+        </article>
+        <div class="mt-parts">
+          <div class="vo-k fx"><span class="barry-orb" data-orb data-orb-tone="barry" aria-hidden="true"></span><div><b>Overview</b><small>What the meeting was about and where it landed, in a few lines. Enough for someone who wasn&rsquo;t there.</small></div></div>
+          <div class="vo-k fx d1"><span class="barry-orb" data-orb data-orb-tone="sage" aria-hidden="true"></span><div><b>Decisions</b><small>What was agreed, written as a plain statement, so nobody has to work it out from the transcript.</small></div></div>
+          <div class="vo-k fx d2"><span class="barry-orb" data-orb data-orb-tone="amber" aria-hidden="true"></span><div><b>Action items</b><small>Each one with an owner and a due date, taken from what people said. Edit them before you turn them into tasks.</small></div></div>
+          <div class="vo-k fx d3"><span class="barry-orb" data-orb data-orb-tone="sky" aria-hidden="true"></span><div><b>Who said what</b><small>The full transcript by speaker, with timestamps and talk time. Jump from any point in the report to the moment it was said.</small></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Speakers and voice profiles -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Name a speaker once.</span> <br class="br"><span class="soft">Barry recognises them in the next meeting.</span></h2>
+      <div class="bento">
+        <div class="tile t-wide c-stone fx">
+          <div class="tile-h"><h3>Tap a speaker to hear them</h3><p>Barry plays a short clip of each voice. Type a name, and every line they said is named in the transcript and the report.</p></div>
+          <div class="mt-spk" aria-label="Speakers in a sample meeting">
+            <div><span class="pl" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg></span><div><b>Maya</b><small>Recognised from an earlier meeting</small></div><em>14 min</em></div>
+            <div><span class="pl" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg></span><div><b>Jonas</b><small>Named in this meeting</small></div><em>10 min</em></div>
+            <div class="unk"><span class="pl" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg></span><div><b>Speaker 3<span class="mt-mini-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></b><small>Playing a 5-second clip</small></div><span class="name">Type a name</span></div>
+          </div>
+        </div>
+        <div class="tile c-ink fx d1">
+          <div class="tile-h"><h3>Recognised next time</h3><p>Barry keeps a voice profile and suggests the name. You confirm it.</p></div>
+          <div class="mt-sug">
+            <div class="mt-sug-h"><span class="barry-orb" data-orb data-orb-tone="sky" aria-hidden="true"></span><div><b>This sounds like Priya.</b><small>Speaker 3 · matched to a saved voice profile</small></div></div>
+            <div class="mt-sug-btns"><span>Yes, Priya</span><span>Someone else</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chat and automation -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>A meeting is the start of the work.</span> <br class="br"><span class="soft">Ask about it in chat, or let Barry turn it into tasks and agents.</span></h2>
+      <div class="bento">
+        <div class="tile t-half c-paper fx">
+          <div class="tile-h"><h3>Ask about this meeting</h3><p>Every meeting is part of chat in the Barry app. Ask about one meeting, or about every meeting on a topic.</p></div>
+          <div class="mt-chat">
+            <span class="ctx">Supplier invoices: weekly review</span>
+            <div class="q">What did we decide about the large suppliers?</div>
+            <div class="a"><span class="barry-orb" data-orb data-orb-state="live" aria-hidden="true"></span><div>You agreed to review the four largest suppliers in January, not now. Maya is booking the review for 8 January.<small>From the meeting at 01:22</small></div></div>
+          </div>
+        </div>
+        <div class="tile t-half c-teal fx d1">
+          <div class="tile-h"><h3>Turn it into work</h3><p>Action items become tasks with their owners and due dates. Or ask Barry to build an agent from a process the meeting talked through.</p></div>
+          <div class="chips"><span>Action items to tasks</span><span>Owners and due dates kept</span><span>Build an agent from the discussion</span><span>Find any meeting in chat</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Privacy and consent -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Everyone knows.</span> <br class="br"><span class="soft">Transcription is never hidden, and it stays in your workspace.</span></h2>
+      <div class="bento">
+        <div class="tile t-wide c-stone fx">
+          <div class="tile-h"><h3>Open about it, by design</h3><p>Barry tells everyone in the meeting that it is being transcribed. Audio and transcripts stay in your company&rsquo;s workspace.</p></div>
+          <div class="mock mock-capture">
+            <ul class="yes"><li>Everyone is told it&rsquo;s transcribed</li><li>Audio and transcripts stay in your workspace</li><li>Admins can turn Meetings off</li><li>Names only when you confirm them</li></ul>
+            <ul class="no"><li>No recording until someone starts it</li><li>No hidden transcription</li><li>No scores or rankings</li><li>No names guessed without asking</li></ul>
+          </div>
+        </div>
+        <div class="tile c-ink fx d1">
+          <div class="tile-h"><h3>Admins decide</h3><p>Turn Meetings on or off for the whole workspace. Off means no one can start a recording.</p></div>
+          <div class="badges"><span><b>Told</b>everyone, every time</span><span><b>Off</b>with one switch</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="sec" id="pricing">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Pricing.</span> <br class="br"><span class="soft">An add-on to Barry Plus. Hour packs for the whole workspace.</span></h2>
+      <div class="vp fx" id="vp"></div>
+      <p class="vp-fine fx" id="vp-fine">Needs Barry Plus. Prices in euros, excluding VAT. <a href="pricing.html">See every plan</a></p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec">
+    <div class="wrap faq-in">
+      <h2 class="h2 fx">Questions? Answers.</h2>
+      <div class="faq fx d1">
+        <details open><summary>What is Barry Meetings?</summary><p>A Meetings tab in the Barry app on your Mac. Press the orb and Barry transcribes the meeting or call. When it ends, Barry writes a report: an overview, the decisions, action items with owners and due dates, and who said what.</p></details>
+        <details><summary>Which meetings does it work with?</summary><p>Any meeting or call you can hear on your Mac. Use the microphone for a meeting in the room, or the microphone and computer audio for Zoom, Microsoft Teams, Google Meet and other calls. Nothing needs to join the call.</p></details>
+        <details><summary>How does Barry know who is speaking?</summary><p>While the meeting runs, the transcript is live. When it ends, a second pass separates the speakers. Tap a speaker to hear a short clip and name them. Barry saves a voice profile and suggests the name in later meetings; you confirm it.</p></details>
+        <details><summary>Do people know they&rsquo;re being transcribed?</summary><p>Yes. Everyone in the meeting is told it is being transcribed. Admins can turn Meetings off for the whole workspace.</p></details>
+        <details><summary>Where are the audio and transcripts kept?</summary><p>In your company&rsquo;s Barry workspace. Transcription runs on ElevenLabs Scribe, and the report is written by the AI models in your Barry Plus plan.</p></details>
+        <details><summary>How is it priced?</summary><p id="mt-faq-price">It&rsquo;s an add-on to Barry Plus: a pack of hours for the whole workspace each month. Hours beyond the pack are paid from credits, so a meeting is never cut off. Nothing is unlimited.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="cta c-ink fx">
+        <h2>Stop taking notes.</h2>
+        <p>Start with one team. Your first meeting report the same day.</p>
+        <div class="hero-cta"><a class="pill pill-light pill-lg" href="demo.html">Start a 30-day pilot</a><a class="pill pill-ghost pill-lg" href="pricing.html">See pricing</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div><a class="logo" href="home-v2.html">Barry<i>.</i></a><p>Find the work AI can do. Prove it. Then run it.</p></div>
+    <nav aria-label="Footer"><b>Platform</b><a href="blueprint.html">Blueprint</a><a href="process-intelligence.html">Process Intelligence</a><a href="rl-environments.html">RL environments</a><a href="agents.html">Agents</a></nav>
+    <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="voice-agent.html">Barry Voice Agent</a><a href="meetings.html">Barry Meetings</a><a href="trust.html">Barry Shield</a><a href="pricing.html">Pricing</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="msp-partners.html">For MSPs</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
+  </div>
+  <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Names and figures are demonstration data for a sample company.</span></div>
+</footer>
+
+<script src="price-list.js?v=13"></script>
+<script>
+/* Meetings pricing: an add-on to Barry Plus, as hour packs (price-list.js, window.BARRY_PLANS.meetings). */
+(() => {
+  const P = window.BARRY_PLANS, el = document.getElementById("vp"); if (!P || !el || !P.meetings) return;
+  const M = P.meetings, m = P.money, n = (x) => Math.round(x).toLocaleString("en-US"), LEN = 0.5; // a meeting of about 30 minutes
+  const from = M.packs.reduce((a, x) => (x.price < a.price ? x : a), M.packs[0]);
+  document.getElementById("mt-from").textContent = `, from ${m(from.price, 0)} a month`;
+  document.getElementById("mt-faq-price").textContent = `It's an add-on to Barry Plus: a pack of hours for the whole workspace each month (${M.packs.map((x) => `${x.n} for ${m(x.price, 0)}`).join(", ")}). Hours beyond the pack are paid from credits at ${m(M.over)} an hour, so a meeting is never cut off. Nothing is unlimited.`;
+  document.getElementById("vp-fine").innerHTML = `Needs Barry Plus. Unused hours expire at the end of each billing month. Prices in euros, excluding VAT. <a href="pricing.html">See every plan</a>`;
+  let meets = 400;
+  // The pack that costs least for these hours, counting the hours beyond it at the credit rate.
+  const sums = () => {
+    const hrs = meets * LEN, best = M.packs.map((x) => ({ x, cost: x.price + Math.max(0, hrs - x.hours) * M.over })).sort((a, b) => a.cost - b.cost)[0];
+    return `<div><span>Hours a month</span><b>${n(hrs)}</b><small>${n(meets)} meetings of about 30 minutes</small></div>
+      <div><span>Best pack</span><b>${best.x.n}</b><small>${m(best.x.price, 0)} a month${hrs > best.x.hours ? ` + ${m((hrs - best.x.hours) * M.over, 0)} from credits` : ""} · ${m(best.cost / hrs, 2)} an hour</small></div>`;
+  };
+  el.innerHTML = `
+    <div class="vp-cards">${M.packs.map((x) => `<article class="vp-card"><span class="barry-orb" data-orb data-orb-tone="${x.popular ? "barry" : "sea"}" aria-hidden="true"></span><b>${x.n}${x.popular ? " · Popular" : ""}</b><div class="vp-big">${m(x.price, 0)}<small> a month</small></div><p>${m(x.price / x.hours, 2)} an hour, about ${n(x.hours / LEN)} meetings. Then ${m(M.over)} an hour from credits.</p></article>`).join("")}</div>
+    <div class="vp-calc"><label><span>Meetings a month</span><input type="number" min="10" step="10" value="${meets}" id="vp-meets" aria-label="Meetings a month"></label><div class="vp-sums" id="vp-sums">${sums()}</div></div>`;
+  el.addEventListener("input", (e) => { if (e.target.id !== "vp-meets") return; meets = Math.max(10, +e.target.value || 10); document.getElementById("vp-sums").innerHTML = sums(); });
+})();
+</script>
+<script>
+/* Hero orb: play a sample meeting. The transcript fills in line by line, then Barry writes the report.
+   No microphone is used on this page; the lines are demonstration data. */
+(() => {
+  const btn = document.getElementById("mt-rec"); if (!btn) return;
+  const orb = btn.querySelector(".hero-orb"), lab = document.getElementById("mt-hear-l"), lines = [...document.querySelectorAll("#mt-lines li")];
+  const rep = document.getElementById("mt-rep"), wait = document.getElementById("mt-wait"), live = document.getElementById("mt-live"), clock = document.getElementById("mt-clock"), st = document.getElementById("mt-st");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches, STEP = reduced ? 0 : 1700;
+  let timers = [], tick = 0, t0 = 0;
+  const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(tick); };
+  const ui = (on) => { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on)); btn.setAttribute("aria-label", on ? "Stop the sample meeting" : "Play a sample meeting: see Barry transcribe it and write the report"); orb.dataset.orbState = on ? "thinking" : "live"; };
+  const done = () => { clear(); ui(false); rep.classList.remove("wait", "writing"); live.textContent = "Ended"; st.textContent = "Speakers separated. The report is ready."; lab.textContent = "Press the orb to play it again"; };
+  const start = () => {
+    clear(); ui(true); lab.textContent = "Transcribing a sample meeting";
+    lines.forEach((l) => { l.hidden = true; l.classList.remove("new"); });
+    rep.classList.add("wait"); wait.textContent = "Barry writes the report when the meeting ends."; live.textContent = "Live"; st.textContent = "Transcribing live.";
+    t0 = performance.now(); clock.textContent = "00:00";
+    tick = setInterval(() => { clock.textContent = mmss((performance.now() - t0) / 1000 * 14); }, 250); // a sample meeting, played 14x faster
+    lines.forEach((l, i) => timers.push(setTimeout(() => { l.hidden = false; l.classList.add("new"); }, STEP * (i + 0.5))));
+    timers.push(setTimeout(() => { clearInterval(tick); live.textContent = "Ended"; st.textContent = "Separating speakers."; rep.classList.add("writing"); wait.textContent = "Writing the report..."; }, STEP * (lines.length + 0.5)));
+    timers.push(setTimeout(done, STEP * (lines.length + 1.6)));
+  };
+  btn.addEventListener("click", () => { if (btn.classList.contains("on")) { done(); lines.forEach((l) => { l.hidden = false; }); return; } start(); });
+})();
+</script>
+<script src="nav2.js?v=8"></script>
+<script src="barry-orb.js?v=5"></script>
+<script src="home-v2.js?v=1"></script>
+</body>
+</html>

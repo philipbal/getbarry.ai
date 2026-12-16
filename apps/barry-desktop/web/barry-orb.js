@@ -139,6 +139,8 @@ ${Object.entries(TONES).filter(([k]) => k !== "barry").map(([k, t]) => `.barry-o
     : null;
 
   function mount(el) {
+    // The app's own orbs (.orb, drawn by app.js makeOrb) use data-orb for their state; leave them alone.
+    if (el.classList.contains("orb")) return;
     if (el._orb || el._orbTried) return;
     el._orbTried = true;
     if (!renderer()) return;

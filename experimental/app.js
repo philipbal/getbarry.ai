@@ -80,7 +80,8 @@
   const setView = (v) => { state.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } document.body.classList.toggle("view-client", v === "client"); };
   document.body.classList.toggle("view-client", isClient());
   /* Every action Barry takes is charged in credits (billing.js). Returns false when credits run out or the action needs an add-on that is off. */
-  const charge = (k, o) => !window.BARRY_CREDITS || window.BARRY_CREDITS.charge(k, o);
+  // Since 12 Dec 2026 AI use is included in each seat (price-list.js), so actions no longer spend credits.
+  const charge = () => true;
 
   /* Account menu at the bottom of the sidebar, like Claude's */
   let acctSettingsOpen = true;
@@ -121,9 +122,13 @@
     const count = (n, alert) => `<span class="count${alert ? " alert" : ""}"${n ? "" : " hidden"}${alert ? ' title="Open alerts"' : ""}>${n}</span>`;
     const W = window.BARRY_WS, allMode = W && W.isAll() && !isClient();
     const notIn = (k) => W && !W.has({ monitor: "m", rl: "r", shield: "s" }[k]);
-    const head = (k) => `<div class="nav-prod${notIn(k) ? " off" : ""}">${mod(PRODUCTS[k].glyph, "np-ico")}<span><b>${PRODUCTS[k].name}</b><small>${notIn(k) ? "Not in plan" : PRODUCTS[k].line}</small></span></div>`;
+    // The company's services (onboarding.js): without the Barry app (Barry Core) Monitor is headless analytics,
+    // and Tasks, Blueprint, Process Intelligence and the Knowledge Base are not in the plan.
+    const svc = (k) => !W || W.has(k), core = !notIn("monitor") && !svc("app");
+    const head = (k) => `<div class="nav-prod${notIn(k) ? " off" : ""}">${mod(PRODUCTS[k].glyph, "np-ico")}<span><b>${PRODUCTS[k].name}</b><small>${notIn(k) ? "Not in plan" : k === "monitor" && core ? "Headless · analytics over MCP" : PRODUCTS[k].line}</small></span></div>`;
     const workspace = `${link("#/reports", "Reports", "doc")}
-        ${window.BARRY_TASKS ? link("#/tasks", "Tasks", "check", count(window.BARRY_TASKS.openCount(), true)) : ""}`;
+        ${window.BARRY_TASKS && svc("app") ? link("#/tasks", "Tasks", "check", count(window.BARRY_TASKS.openCount(), true)) : ""}
+        ${svc("meetings") ? link("#/meetings", "Meetings", "people") : ""}`;
     const orgBlock = isClient() || !W ? `<a class="org" href="#/home" aria-label="${esc(o.name)}">
         <span class="org-mark">${o.initials}</span>
         <span><span class="org-name">${o.name}</span><br><span class="org-sub">${fmt(o.seats)} seats · run by <span class="msp-logo xs" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span> ${esc(D.partner.name)}</span></span>
@@ -135,7 +140,7 @@
         ${allMode ? workspace : `${link("#/home", "Home", "home")}
         ${workspace}
         ${head("monitor")}
-        ${notIn("monitor") ? "" : `<ol class="nav-steps">${step(0)}${step(1)}</ol>
+        ${notIn("monitor") ? "" : core ? link("#/settings/mcp", "Analytics over MCP", "plug") : `<ol class="nav-steps">${step(0)}${step(1)}</ol>
         ${link("#/knowledge", "Knowledge Base", "book")}`}
         ${head("rl")}
         ${notIn("rl") ? "" : `<ol class="nav-steps">${step(2)}${step(3)}</ol>`}
@@ -148,10 +153,11 @@
           <button role="radio" aria-checked="${!isClient()}" class="${isClient() ? "" : "on"}" data-act="view" data-v="partner" title="What you, the partner, see">Partner view</button>
           <button role="radio" aria-checked="${isClient()}" class="${isClient() ? "on" : ""}" data-act="view" data-v="client" title="What ${esc(D.org.name)}'s own people see">Client view</button>
         </div>
-        ${window.BARRY_CREDITS && !isClient() ? window.BARRY_CREDITS.side() : ""}
+
         ${acctBlock()}
       </div>`;
     $$(".nav > a svg").forEach((s) => { s.setAttribute("width", 17); s.setAttribute("height", 17); });
+    document.body.classList.toggle("no-app", core); // Barry Core: no Barry Ember (workspace.css hides its dock)
     state.justUnlocked = null;
   }
 
@@ -216,7 +222,7 @@
         ? `<a href="${c[1]}">${esc(c[0])}</a><span class="sep">/</span>`
         : `<span class="here">${esc(c[0])}</span>`)).join("")}</div>
       <div class="spacer"></div>
-      ${window.BARRY_CREDITS && !isClient() ? window.BARRY_CREDITS.chip() : ""}
+
       <span class="demo-tag">Demo data</span>
       <button class="btn btn-primary connect-btn po" data-act="connect" aria-haspopup="dialog" title="Let Claude, ChatGPT or Copilot read what Barry knows about how this company works">${icon("plug")} Connect AI tools <span class="pulse" title="Live"></span></button>
     </header>`;
@@ -225,54 +231,67 @@
   /* ── Pages ─────────────────────────────────────────── */
   const pages = {};
 
-  /* Home: one orb, one question box, and a door into each service. */
   const HOME_ORB = (tone, size, live = true) => `<span class="barry-orb" data-orb${live ? ' data-orb-state="live"' : ""} data-orb-tone="${tone}" style="width:${size}px"></span>`;
-  function homeTiles() {
-    const W = window.BARRY_WS, has = (k) => !W || W.has(k), T = window.BARRY_TASKS;
-    const stepTile = (i, tone, stat) => { const s = STEPS[i], st = stepState(i);
-      return { href: s.href, name: s.label, tone, stat: st === "locked" ? `Opens after ${STEPS[i - 1].label}` : stat, locked: st === "locked", tag: st === "current" ? (state[s.gen] ? "Ready to approve" : "Now") : "" }; };
-    const tiles = [];
-    if (T) tiles.push({ href: "#/tasks", name: "Tasks", tone: "barry", stat: T.openCount() ? `${T.openCount()} waiting on your people` : "Nothing waiting", tag: T.openCount() ? String(T.openCount()) : "" });
-    tiles.push({ href: "#/reports", name: "Reports", tone: "amber", stat: "Run, export or schedule a report" });
-    if (has("m")) {
-      tiles.push(stepTile(0, "sky", state.bpGenerated ? `${fmt(N.ready())} h/wk could go to AI` : `Learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`));
-      tiles.push(stepTile(1, "sea", state.piGenerated ? `${fmt(Math.round(autoCeil()))} h/wk in mapped processes` : "Map each process from real work"));
-      tiles.push({ href: "#/knowledge", name: "Knowledge Base", tone: "amber", stat: "Documents, answers and call transcripts" });
-    }
-    if (has("r")) {
-      tiles.push(stepTile(2, "violet", state.envGenerated ? `${crewMembers()} agents practising` : "A safe copy of each process"));
-      tiles.push(stepTile(3, "sage", liveAgents() ? `${liveAgents()} agents at work` : state.agGenerated ? `${provenAgents()} agents proven` : "Agents, forecast and go-live"));
-    }
-    if (has("s")) tiles.push({ href: "#/security", name: "Alerts and AI tools", tone: "barry", stat: `${secOpen()} open alert${secOpen() === 1 ? "" : "s"} · ${D.security.tools.length} AI tools`, tag: secOpen() ? String(secOpen()) : "", alert: true });
-    return tiles;
+
+  /* Home is a chat, the same as the Barry app's Chat screen: one question, one box, a tray of
+   * quick questions and "Picked for you" built from this workspace. Ember (ember-chat.js) answers. */
+  let pickOff = 0;
+  function homePicks() {
+    const W = window.BARRY_WS, has = (k) => !W || W.has(k), T = window.BARRY_TASKS, B = window.BARRY_BILLING, out = [];
+    const live = D.org.seatsLive, seats = D.org.seats;
+    if (has("m") && live < seats) out.push({ ic: "download", t: "Finish rolling out Barry Monitor", s: `${fmt(seats - live)} laptops still to go`, q: "Which laptops are not deployed yet?" });
+    if (has("s") && secOpen()) out.push({ ic: "shield", t: "Review open Shield alerts", s: `${secOpen()} waiting for a decision`, q: "Review our security feed" });
+    if (T && T.openCount()) out.push({ ic: "check", t: "Chase open tasks", s: `${T.openCount()} waiting on your people`, q: "Show open tasks" });
+    if (has("m")) out.push({ ic: "spark", t: "What can AI take first?", s: state.bpGenerated ? `${fmt(Math.round(N.ready()))} h/wk could go to AI` : `Blueprint is learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`, q: "What can AI take first?" });
+    out.push({ ic: "doc", t: "Write a summary for leadership", s: "A one-page document you can share", q: "Summary for leadership" });
+    if (has("m")) out.push({ ic: "clock", t: "Chart where the week goes", s: "Hours by team, as a chart", q: "Chart where the week goes" });
+    if (B) { try { const u = B.usage(), pl = B.planNow(); if (pl.extra && !pl.byok) out.push({ ic: "coins", t: "How is AI usage tracking?", s: `${window.BARRY_PLANS.money(u.extraUsed, 0)} of ${window.BARRY_PLANS.money(pl.cap, 0)} extra usage this month`, q: "Show billing" }); } catch (e) {} }
+    return out;
   }
+  function homePickCards() {
+    const all = homePicks(), n = all.length, start = n ? (pickOff * 3) % n : 0;
+    const show = n <= 3 ? all : [0, 1, 2].map((k) => all[(start + k) % n]);
+    return show.map((p) => `<button type="button" class="hx-pick hm-sug" data-ember-ask="${esc(p.q)}"><span class="hx-pick-top"><span class="hx-pick-ic">${icon(p.ic, 16)}</span><span class="hx-try">Try</span></span><b>${esc(p.t)}</b><small>${esc(p.s)}</small></button>`).join("");
+  }
+  document.addEventListener("click", (ev) => {
+    const r = ev.target.closest && ev.target.closest("#hx-refresh"); if (!r) return;
+    pickOff++; const g = $("#hx-picks"); if (g) { g.innerHTML = homePickCards(); g.classList.remove("swap"); void g.offsetWidth; g.classList.add("swap"); }
+  });
+
   pages.home = () => {
-    const cur = currentStep(), u = isClient() ? D.clientUser : D.partnerUser, h = new Date().getHours();
-    const hello = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-    const W = window.BARRY_WS, emberOff = isClient() && W && W.ws().portal && W.ws().portal.sections.ember === false;
-    const next = cur < STEPS.length ? `<a class="hm-next" href="${STEPS[cur].href}"><span>Next</span>Step ${cur + 1} · ${STEPS[cur].label}${state[STEPS[cur].gen] ? " is ready to approve" : ""} ${icon("arrow", 14)}</a>`
-      : deployPending().length ? `<a class="hm-next" href="#/agents"><span>Next</span>Put proven agents live ${icon("arrow", 14)}</a>` : "";
-    return `<header class="topbar hm-topbar"><button class="burger" data-act="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="${document.body.classList.contains("menu-open")}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></svg></button></header>
-    <div class="page hm">
-      <section class="hm-hero">
-        <span class="eyebrow">${esc(D.org.name)} · Barry Monitor on ${D.org.seatsLive} of ${fmt(D.org.seats)} laptops</span>
-        <h1>${hello}, ${esc(u.name.split(" ")[0])}</h1>
-        ${emberOff ? "" : `<div class="hm-box" id="hm-box">
-          <form class="hm-ask" id="hm-ask" autocomplete="off">
-            <button type="button" class="hm-ask-orb" aria-label="Ask Barry Ember">${HOME_ORB("barry", 30)}</button>
-            <textarea id="hm-in" rows="1" placeholder="Ask Barry anything about ${esc(D.org.name)}" aria-label="Ask Barry Ember"></textarea>
-            <button class="hm-send" type="submit" aria-label="Ask">${icon("arrow", 16)}</button>
+    const u = isClient() ? D.clientUser : D.partnerUser;
+    const W = window.BARRY_WS, has = (k) => !W || W.has(k), emberOff = isClient() && W && W.ws().portal && W.ws().portal.sections.ember === false;
+    const top = `<header class="topbar hm-topbar"><button class="burger" data-act="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="${document.body.classList.contains("menu-open")}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></svg></button></header>`;
+    if (emberOff) return `${top}<div class="page hm hx2"><section class="hx2-main"><h1>Hi ${esc(u.name.split(" ")[0])}</h1><p class="hx2-off">Barry Ember is turned off for this workspace.</p></section></div>`;
+    // Barry Core (no Barry app): headless analytics, so Home points to MCP and the rollout instead of Ember.
+    if (W && !W.isAll() && has("monitor") && !has("app")) {
+      const Su = window.BARRY_SETUP ? window.BARRY_SETUP.parts() : {};
+      return `${top}<div class="page hm hx2"><section class="hx2-main core-home">
+        <span class="eyebrow">Barry Core</span><h1>Your analytics, in the AI tools you already use</h1>
+        <p class="hx2-off">Barry Monitor runs headless on every laptop. Ask about ${esc(D.org.name)} from Claude, ChatGPT or Copilot over MCP. The Barry app, Barry Ember, Blueprint and Process Intelligence come with Barry Plus.</p>
+        <div class="core-acts"><button class="btn btn-primary" data-act="connect">${icon("plug", 15)} Connect AI tools</button><a class="btn" href="#/plan/services">Add the Barry app</a></div>
+        <div class="core-cards">${Su.monitor || ""}</div>
+      </section></div>`;
+    }
+    return `${top}
+    <div class="page hm hx2">
+      <section class="hx2-main">
+        <h1>What should we work on?</h1>
+        <div class="hm-box hx2-box" id="hm-box">
+          <form class="hm-ask hx2-ask" id="hm-ask" autocomplete="off">
+            <textarea id="hm-in" rows="2" placeholder="Ask Barry anything about ${esc(D.org.name)}" aria-label="Ask Barry Ember"></textarea>
+            <div class="hx2-bar">
+              <span class="hx2-scope" title="Ember answers from this workspace's data, with names hidden">${has("m") ? '<i class="hx-live"></i>' : icon("plug", 14)}${esc(D.org.name)} workspace</span>
+              <span class="hx2-grow"></span>
+              <button type="button" class="hx2-model" data-ember-model aria-haspopup="menu" title="Change model"><span class="hx2-orb">${HOME_ORB("barry", 18)}</span><span class="mdl-n">${window.BARRY_EMBER && window.BARRY_EMBER.modelLabel ? window.BARRY_EMBER.modelLabel() : "Barry Ember"}</span>${icon("down", 13)}</button>
+              <button class="hm-send" type="submit" aria-label="Ask">${icon("arrow", 16)}</button>
+            </div>
           </form>
-          <div class="hm-sugs">${[["Summary for leadership", "doc"], ["What can AI take first?", "spark"], ["Where does the week go?", "clock"], ["Review our security feed", "shield"]].map(([q, ic]) => `<button type="button" class="hm-sug" data-ember-ask="${esc(q)}">${icon(ic, 14)}${esc(q)}</button>`).join("")}</div>
-        </div>`}
-        ${next}
-      </section>
-      <section class="hm-stats">${heroStats().map(([v, l, off]) => `<div class="hm-stat${off ? " off" : ""}"><b class="num">${v}</b><span>${l}</span></div>`).join("")}</section>
-      <section class="hm-go">
-        <h2>Jump in</h2>
-        <div class="hm-grid">${homeTiles().map((t) => `<a class="hm-tile${t.locked ? " hm-off" : ""}" href="${t.href}"${t.locked ? ' aria-disabled="true"' : ""}>
-          ${HOME_ORB(t.tone, 40, false)}<span class="hm-t"><b>${esc(t.name)}</b><small>${esc(t.stat)}</small></span>
-          ${t.tag ? `<em class="hm-tag${t.alert || /^\d+$/.test(t.tag) ? " n" : ""}">${esc(t.tag)}</em>` : ""}${t.locked ? `<span class="hm-lock">${LOCK(13)}</span>` : `<span class="hm-arr">${icon("arrow", 15)}</span>`}</a>`).join("")}</div>
+        </div>
+        <div class="hx2-picks">
+          <div class="hx2-ph">${icon("spark", 16)}<b>Picked for you</b><span>Based on ${esc(D.org.name)}'s workspace</span><span class="hx2-grow"></span><button type="button" class="hx2-refresh" id="hx-refresh" aria-label="New suggestions" title="New suggestions"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-1.76-4.24"/><path d="M16.5 3.5v3.5H13"/></svg></button></div>
+          <div class="hx2-grid" id="hx-picks">${homePickCards()}</div>
+        </div>
       </section>
     </div>`;
   };
@@ -286,14 +305,6 @@
     liveHours: () => D.crews.reduce((a, c) => a + c.members.filter(memberLive).reduce((s, m) => s + m.hours, 0), 0)
   };
   const hrs = (h) => `${fmt(Math.round(h))}<small> h/wk</small>`;
-  function heroStats() {
-    return [
-      [hrs(N.observed()), "Work observed each week"],
-      state.bpGenerated ? [hrs(N.ready()), "Could go to AI"] : ["—", "Could go to AI · step 1", true],
-      !state.agGenerated ? ["—", "Agents at work · step 4", true] : [`${liveAgents()}<small> of ${crewMembers()}</small>`, liveAgents() ? "Agents at work" : "Agents ready to go live"],
-      [String(secOpen()), `Open Shield alert${secOpen() === 1 ? "" : "s"}`]
-    ];
-  }
   function valueChain() {
     const B = D.blueprint, eurY = (h) => eurK(Math.round(h * B.weeks * B.hourCost));
     const steps = [
@@ -429,7 +440,13 @@
     // One lane per app Barry sees; events arrive at "now" (right) and drift left as a timeline.
     const LANES = [["Zendesk", "zendesk"], ["Salesforce", "salesforce"], ["HubSpot", "hubspot"], ["SAP", "sap"], ["Excel", "excel"], ["Okta", "okta"]];
     const imgs = LANES.map(([, f]) => { const im = new Image(); im.src = `assets/logos/${f}.svg`; return im; });
-    const CORAL = [251, 91, 78], OLD = [222, 214, 203];
+    const CORAL = [251, 91, 78];
+    // Canvas colours follow the Light / Dark / Auto setting (light keeps the original values).
+    const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+    const LIGHT_INK = { old: [222, 214, 203], grid: "rgba(34,31,29,.06)", lane: "rgba(34,31,29,.07)", tick: "#A79D92", name: "#5F5850", now: "#3F3C99", nowRGB: "63,60,153", done: "#2F6249", doneDot: "#3E7C4F" };
+    const DARK_INK = { old: [70, 65, 60], grid: "rgba(244,241,237,.08)", lane: "rgba(244,241,237,.09)", tick: "#7B736B", name: "#B7AFA7", now: "#A3A1F0", nowRGB: "163,161,240", done: "#5DBB7E", doneDot: "#5DBB7E" };
+    const inkNow = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (t === "auto" && darkMQ.matches) ? DARK_INK : LIGHT_INK; };
+    let K = inkNow(), OLD = K.old;
     const SPEED = 22; // px per second
     let W = 0, H = 0, GUT = 132, nowX = 0, top = 16, rowH = 34;
     const size = () => {
@@ -473,8 +490,9 @@
       speed = done ? 0 : build ? SPEED * (1 - wave.progress * 0.85) : SPEED;
       const step = reduce ? 0 : dt * speed / SPEED;
       ctx.clearRect(0, 0, W, H);
+      K = inkNow(); OLD = K.old;
       // time grid every 30 s
-      ctx.strokeStyle = "rgba(34,31,29,.06)"; ctx.lineWidth = 1; ctx.fillStyle = "#A79D92"; ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.strokeStyle = K.grid; ctx.lineWidth = 1; ctx.fillStyle = K.tick; ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace"; ctx.textAlign = "center";
       for (let s = 0; nowX - s * SPEED > GUT; s += 30) {
         const x = Math.round(nowX - s * SPEED) + .5;
         if (s) { ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(x, top - 6); ctx.lineTo(x, H - 24); ctx.stroke(); ctx.setLineDash([]); }
@@ -483,9 +501,9 @@
       // lanes
       LANES.forEach(([name], i) => {
         const y = laneY(i);
-        ctx.strokeStyle = "rgba(34,31,29,.07)"; ctx.beginPath(); ctx.moveTo(GUT, Math.round(y) + .5); ctx.lineTo(nowX, Math.round(y) + .5); ctx.stroke();
+        ctx.strokeStyle = K.lane; ctx.beginPath(); ctx.moveTo(GUT, Math.round(y) + .5); ctx.lineTo(nowX, Math.round(y) + .5); ctx.stroke();
         const im = imgs[i]; if (im.complete && im.naturalWidth) ctx.drawImage(im, 4, y - 8, 16, 16);
-        if (GUT > 60) { ctx.fillStyle = "#5F5850"; ctx.font = "500 12.5px 'Instrument Sans', system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText(name, 28, y + 4.5); }
+        if (GUT > 60) { ctx.fillStyle = K.name; ctx.font = "500 12.5px 'Instrument Sans', system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText(name, 28, y + 4.5); }
       });
       // links (build): coral threads stitching events into cases
       for (const l of links) {
@@ -510,10 +528,10 @@
         ctx.beginPath(); ctx.arc(nowX, laneY(r.lane), 5 + (1 - r.life) * 12, 0, Math.PI * 2); ctx.stroke();
       }
       // now line
-      ctx.strokeStyle = done ? "#2F6249" : "#3F3C99"; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = done ? K.done : K.now; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(nowX, top - 8); ctx.lineTo(nowX, H - 24); ctx.stroke();
       const pulse = reduce || done ? 1 : 0.6 + 0.4 * Math.sin((now || 0) / 260);
-      ctx.fillStyle = done ? "#3E7C4F" : `rgba(63,60,153,${pulse.toFixed(3)})`; ctx.beginPath(); ctx.arc(nowX, top - 8, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = done ? K.doneDot : `rgba(${K.nowRGB},${pulse.toFixed(3)})`; ctx.beginPath(); ctx.arc(nowX, top - 8, 3.5, 0, Math.PI * 2); ctx.fill();
       // ambient activity between feed events
       if (!build && !done && !reduce) LANES.forEach((_, i) => { if (Math.random() < dt * (0.35 + i * 0.05)) add(i); });
       waveRAF = requestAnimationFrame(draw);
@@ -543,12 +561,8 @@
     if (wave.size) window.removeEventListener("resize", wave.size);
   }
 
-  /* simulations and agents are charged per item built: 2,000 credits an environment, 1,000 an agent (billing.js). */
   const buildCount = (kind) => kind === "env" ? D.environments.length : kind === "ag" ? D.agents.length : 1;
-  const buildCost = (kind) => {
-    const r = window.BARRY_CREDITS && window.BARRY_CREDITS.rate(`${kind}.generate`), n = buildCount(kind);
-    return r && (kind === "env" || kind === "ag") ? ` · ${(r.cr * n).toLocaleString("en-US")} credits` : "";
-  };
+  const buildCost = () => ""; // building no longer costs credits (AI use is included in each seat)
   function runGenerate(kind) {
     const g = GEN[kind]; if (genState.building) return;
     const built = buildCount(kind);
@@ -2485,7 +2499,49 @@
 
   /* ── Rollout ─────────────────────────────────────────── */
   // Where Barry Monitor is installed: every tracked person, their Monitor version and whether it is collecting.
-  pages.rollout = () => {
+  /* Seats whose laptop isn't sending data yet: the difference between seats and laptops reporting.
+     Shown by pseudonym and laptop name, never by name (names need a DPO-approved reveal). */
+  const ND_STATES = [["missing", "Not installed", "Push the Barry app from your device manager"], ["failed", "Install failed", "macOS blocked it: approve the Barry system extension in your MDM profile"],
+    ["signin", "Waiting for sign-in", "Installed. The person still has to sign in with your company account"], ["offline", "Laptop offline", "Not seen online for 14 days"]];
+  function notDeployed() {
+    const n = Math.max(0, (D.org.seats || 0) - (D.org.seatsLive || 0)), depts = D.departments && D.departments.length ? D.departments : ["Operations"];
+    let h = 0; for (const ch of D.org.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const r = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
+    const pre = (D.org.initials || "BA").toUpperCase();
+    return Array.from({ length: n }, (_, i) => {
+      const x = r(), st = x < 0.55 ? ND_STATES[0] : x < 0.72 ? ND_STATES[1] : x < 0.9 ? ND_STATES[2] : ND_STATES[3];
+      return { id: `EMP-N${String(10 + ((i * 37) % 89)).padStart(2, "0")}`, team: depts[Math.floor(r() * depts.length)], laptop: `${pre}-MBP-${1000 + Math.floor(r() * 8999)}`, st,
+        since: ["2 days", "4 days", "1 week", "2 weeks"][Math.floor(r() * 4)] };
+    });
+  }
+  // Shared with Settings › Barry Monitor (workspace.js).
+  window.BARRY_ROLLOUT = { notDeployed, latest: MON_LATEST, states: ND_STATES };
+  function notDeployedCard() {
+    const rows = notDeployed(), shown = rows.slice(0, 40);
+    if (!rows.length) return `<section class="card card-pad nd-card" id="not-deployed"><span class="ap-t">${icon("check", 15)} Every laptop is sending data</span><p class="muted">All ${fmt(D.org.seats)} seats have Barry Monitor running.</p></section>`;
+    const count = (k) => rows.filter((x) => x.st[0] === k).length;
+    return `<section class="card nd-card" id="not-deployed">
+      <div class="ap-head"><span class="ap-t">${icon("download", 15)} Not deployed yet <span class="nd-n">${rows.length}</span></span><small>People with a Barry seat whose laptop isn't sending data yet. Shown by pseudonym and laptop name; names show only after a DPO-approved reveal.</small></div>
+      <div class="toolbar"><div class="chips">${ND_STATES.filter(([k]) => count(k)).map(([k, l]) => `<span class="chip">${l}<span class="c">${count(k)}</span></span>`).join("")}</div><span class="spacer"></span>
+        <button class="btn btn-sm" data-nd="copy">${icon("download", 14)} Copy install command</button><button class="btn btn-primary btn-sm" data-nd="remind-all">Remind all ${rows.length}</button></div>
+      <div class="tbl-scroll"><table class="table nd-table"><thead><tr><th>Person</th><th>Team</th><th>Laptop</th><th>Status</th><th>What to do</th><th>Waiting</th><th class="right"></th></tr></thead><tbody>
+        ${shown.map((x) => `<tr><td><div class="person"><span class="avatar">${x.id.slice(4, 6)}</span><b>${x.id}</b></div></td><td class="muted">${esc(x.team)}</td><td class="mono-cell">${x.laptop}</td>
+          <td><span class="nd-st nd-${x.st[0]}">${x.st[1]}</span></td><td class="muted nd-do">${x.st[2]}</td><td class="muted">${x.since}</td>
+          <td class="right"><button class="btn btn-sm btn-ghost" data-nd="remind" data-id="${x.id}">Remind</button></td></tr>`).join("")}
+      </tbody></table></div>
+      ${rows.length > shown.length ? `<p class="muted nd-more">Showing ${shown.length} of ${rows.length}. Export the full list from Reports › Monitor coverage.</p>` : ""}
+    </section>`;
+  }
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-nd]"); if (!b) return;
+    const k = b.dataset.nd;
+    if (k === "copy") { try { navigator.clipboard.writeText("sudo installer -pkg BarryApp.pkg -target /"); } catch { /* no clipboard */ } return toast("Install command copied. Push it with your device manager"); }
+    if (k === "remind") { b.textContent = "Reminded"; b.disabled = true; return toast(`Reminder sent to ${b.dataset.id}`); }
+    if (k === "remind-all") { document.querySelectorAll('[data-nd="remind"]').forEach((x) => { x.textContent = "Reminded"; x.disabled = true; }); b.disabled = true; return toast("Reminders sent to everyone not deployed yet"); }
+  });
+
+  pages.rollout = (sub) => {
+    if (sub === "pending") setTimeout(() => { const el = $("#not-deployed"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120);
     const onLatest = D.employees.filter((e) => e.monitor[0] === MON_LATEST).length, due = D.employees.filter((e) => e.monitor[1] === "update").length, paused = D.employees.filter((e) => e.monitor[1] === "paused").length;
     const depts = ["All", ...D.departments], sh = D.shield;
     return `${topbar([["Home", "#/home"], ["Rollout"]])}
@@ -2495,12 +2551,14 @@
         <h1>Rollout</h1>
         <p>Where Barry is installed at ${esc(D.org.name)}: every person Barry Monitor tracks, the version on their laptop and whether it is sending data.</p>
       </div><div class="actions">${sh.devices ? `<a class="btn btn-sm po" href="#/security/install">${icon("download", 14)} Install Shield</a>` : ""}</div></div>
+      ${window.BARRY_WS && window.BARRY_WS.installCard ? window.BARRY_WS.installCard() : ""}
       <div class="grid g-4" style="margin-bottom:20px">
         ${kpi("Laptops reporting", `${fmt(D.org.seatsLive)}<small> / ${fmt(D.org.seats)}</small>`, `${Math.round((D.org.seatsLive / D.org.seats) * 100)}% of seats run Barry Monitor`)}
         ${kpi("On the latest version", `${onLatest}<small> / ${D.employees.length}</small>`, `v${MON_LATEST} · in the sample below`)}
         ${kpi("Update due", due, "installs on its own at the next restart")}
         ${kpi("Paused", paused, "the user or IT switches it back on")}
       </div>
+      ${notDeployedCard()}
       <section class="card admin-people" id="people">
         <div class="ap-head"><span class="ap-t">${icon("people", 15)} Everyone Barry tracks</span><small>Each person is either <b>Collecting</b>, with Barry Monitor sending data, or has an <b>Issue</b> to fix: an update due or a paused laptop. Names stay pseudonymised unless an admin reveals them. No scores, no ranking.</small></div>
         <div class="toolbar">
@@ -2548,12 +2606,21 @@
   /* ── Partner console ────────────────────────────────── */
   const PROD_SHORT = { m: "Monitor", r: "RL", s: "Shield" };
   // € per seat per month at list price, and € per live agent per month. Placeholder figures until pricing is decided.
-  const PRICE = { m: D.pricing.monitor, s: D.pricing.shield, agent: D.pricing.agent };
-  const clientMRR = (c) => c.seats * ((c.products.includes("m") ? PRICE.m : 0) + (c.products.includes("s") ? PRICE.s : 0)) + (c.products.includes("r") ? (c.id === "acme" ? liveAgents() : c.agents) * PRICE.agent : 0);
+  // A client's monthly bill and extra usage, from the seat plans (price-list.js) via Billing (plan.js).
+  const BB = () => window.BARRY_BILLING;
+  const clientMRR = (c) => (BB() ? Math.round(BB().planNow(c).q.total) : 0);
+  const extraCell = (c) => {
+    if (!BB()) return '<span class="muted">—</span>';
+    const pl = BB().planNow(c);
+    if (pl.k === "shield") return '<span class="muted">None</span>';
+    if (pl.byok) return '<span class="muted">Own keys</span>';
+    if (!pl.extra) return '<span class="muted">Off</span>';
+    return `€${fmt(Math.round(BB().usage(c).extraUsed))} <small class="muted">/ €${fmt(pl.cap)} cap</small>`;
+  };
   // Acme is the live demo tenant, so its row follows the dashboard state; the other clients are fixed demo rows.
   const acmeRow = (c) => ({ ...c,
     stage: liveAgents() ? "Agents live" : state.agGenerated ? "Ready to go live" : state.envGenerated ? "Simulation" : state.piGenerated ? "Mapping processes" : state.bpGenerated ? "Blueprint ready" : `Learning · day ${D.org.pilotDay} of ${D.org.pilotDays}`,
-    hours: state.bpGenerated ? N.ready() : 0, alerts: secOpen(), agents: liveAgents(), ...(window.BARRY_CREDITS ? { credits: window.BARRY_CREDITS.stats().used, cap: window.BARRY_CREDITS.stats().cap } : {}) });
+    hours: state.bpGenerated ? N.ready() : 0, alerts: secOpen(), agents: liveAgents() });
   const clientRows = () => D.clients.map((c) => (c.id === "acme" ? acmeRow(c) : c));
   const sevPill = (k) => sev(k);
   pages.partner = () => {
@@ -2577,7 +2644,7 @@
         ${kpi("Your margin", `€${fmt(Math.round(mrr * P.margin))}`, `${Math.round(P.margin * 100)}% a month · ${esc(P.tier)} tier`)}
         ${kpi("Open Shield alerts", C.reduce((a, c) => a + c.alerts, 0), "across all clients")}
       </div>
-      <div class="card"><table class="table partner-table"><thead><tr><th>Client</th><th>Products</th><th class="right">Seats</th><th>Where they are</th><th class="right">Could go to AI</th><th class="right">Agents at work</th><th class="right">Open alerts</th><th>Health</th><th class="right">Monthly</th><th class="right">Credits used</th><th>Next review</th></tr></thead><tbody>
+      <div class="card"><table class="table partner-table"><thead><tr><th>Client</th><th>Products</th><th class="right">Seats</th><th>Where they are</th><th class="right">Could go to AI</th><th class="right">Agents at work</th><th class="right">Open alerts</th><th>Health</th><th class="right">Monthly</th><th class="right">Extra usage</th><th>Next review</th></tr></thead><tbody>
         ${C.map((c) => `<tr data-wa="switch" data-ws="${c.id}" data-hash="#/home" tabindex="0" class="clickable" title="Open ${esc(c.name)}">
           <td><div class="person"><span class="avatar">${esc(c.initials)}</span><span><b>${esc(c.name)}</b><small>Open workspace</small></span></div></td>
           <td><span class="ptags">${prod(c)}</span></td>
@@ -2588,10 +2655,10 @@
           <td class="right num">${c.alerts || '<span class="muted">0</span>'}</td>
           <td>${health[c.health] || health.ok}</td>
           <td class="right num">${c.trial ? '<span class="muted">Free trial</span>' : `€${fmt(clientMRR(c))}`}</td>
-          <td class="right num">${c.cap ? `${fmt(c.credits)} <small class="muted">/ ${fmt(c.cap)} cap</small>` : '<span class="muted">none</span>'}</td>
-          <td class="muted">${c.trial ? `<span class="trial-acts">${esc(c.qbr)}<button class="btn btn-sm" data-act="toast" data-msg="Shield findings for ${esc(c.name)} opened as a PDF with your logo (demo)">Findings</button><button class="btn btn-sm btn-primary" data-act="toast" data-msg="${esc(c.name)} moved to Barry Shield at €${D.pricing.shield} a seat from today (demo)">Make paid</button></span>` : esc(c.qbr)}</td></tr>`).join("")}
+          <td class="right num">${c.trial ? '<span class="muted">—</span>' : extraCell(c)}</td>
+          <td class="muted">${c.trial ? `<span class="trial-acts">${esc(c.qbr)}<button class="btn btn-sm" data-act="toast" data-msg="Shield findings for ${esc(c.name)} opened as a PDF with your logo (demo)">Findings</button><button class="btn btn-sm btn-primary" data-act="toast" data-msg="${esc(c.name)} moved to Barry Shield at ${window.BARRY_PLANS ? window.BARRY_PLANS.money(window.BARRY_PLANS.shieldPrice(false)) : "€4.00"} a seat from today (demo)">Make paid</button></span>` : esc(c.qbr)}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="muted bl-note">Barry Shield never uses credits, and neither does collecting data. Credits pay for the work Barry's AI does: Blueprint and process updates, simulations, agents and questions from AI tools. Each client has its own cap, and usage is billed to that client.</p>
+      <p class="muted bl-note">Every client pays per seat with AI models included, priced in volume bands. Extra usage is the only part that follows usage, and each client's admins set its cap. Open a client and go to Partner pricing for their bill and your margin.</p>
 
       <div class="grid g-2" style="margin-top:24px;align-items:start">
         <section class="card">
@@ -2665,7 +2732,7 @@
   function route() {
     const parts = (location.hash.replace(/^#\/?/, "") || "home").split("/");
     if (ALIASES[parts[0]]) parts[0] = ALIASES[parts[0]];
-    if (isClient() && (parts[0] === "partner" || parts[0] === "billing" || parts[0] === "feed" || parts[0] === "rollout")) parts[0] = "home";
+    if (isClient() && (parts[0] === "partner" || parts[0] === "billing" || parts[0] === "feed")) parts[0] = "home";
     if (isClient() && parts[0] === "security" && parts[1] === "install") parts[1] = "overview";
     const W = window.BARRY_WS;
     // "All clients" (partner only) shows the pages that work across clients; everything else opens the portfolio.
@@ -2674,9 +2741,12 @@
     if (W && parts[0] === "home" && !W.has("m") && W.has("s")) { parts[0] = "security"; parts.length = 1; }
     const page = pages[parts[0]] ? parts[0] : "home";
     document.body.classList.toggle("on-home", page === "home");
+    if (page !== "home" && document.body.classList.contains("hm-chat")) hmDock();
     if (page !== "home") document.body.classList.remove("hm-chat", "hm-landing", "hm-leaving");
-    const need = W && { blueprint: "m", process: "m", teams: "m", rollout: "m", knowledge: "m", feed: "m", environments: "r", agents: "r", forecast: "r", security: "s" }[page];
-    if (need && !W.has(need)) {
+    // What each page needs: a product (m, r, s), then a service (app = Barry Plus, meetings). The first one missing wins.
+    const needs = W && { blueprint: ["m", "app"], process: ["m", "app"], teams: "m", rollout: "m", knowledge: ["m", "app"], feed: "m", environments: "r", agents: "r", forecast: "r", security: "s", tasks: "app", meetings: "meetings" }[page];
+    const need = needs && [].concat(needs).find((k) => !W.has(k));
+    if (need) {
       stopFeed(); stopCrew(); stopWaves(); closeConnect(); closeMenu(); renderSidebar();
       $("#main").innerHTML = W.notInPlan(page, need); setActiveNav("#/" + page);
       document.title = `${TITLES[page] || "Barry"} · Barry`; window.scrollTo(0, 0);
@@ -2753,6 +2823,19 @@
     };
     a.onfinish = land; setTimeout(land, 900); // the safety net: always land, even if the animation is held up
   }
+  /* Leaving Home with the chat open: the full-screen chat glides into the side panel and keeps going there. */
+  function hmDock() {
+    const p = $("#ember-panel"); if (!p || p.hidden || calm()) return;
+    const from = p.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      const to = p.getBoundingClientRect(); if (!to.width) return;
+      p.animate([
+        { position: "fixed", left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px", right: "auto", bottom: "auto", borderRadius: "0px", boxShadow: "none" },
+        { position: "fixed", left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", right: "auto", bottom: "auto", borderRadius: "20px" }
+      ], { duration: 560, easing: EASE });
+      const m = $("#main"); if (m) m.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 140, easing: EASE, fill: "backwards" });
+    });
+  }
   function hmChatClose() {
     const E = window.BARRY_EMBER, panel = $("#ember-panel");
     const done = () => { document.body.classList.remove("hm-chat", "hm-leaving"); if (E) E.close(); };
@@ -2782,7 +2865,10 @@
   });
   document.addEventListener("input", (ev) => { if (ev.target.id === "hm-in") { const t = ev.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; } });
   // Read-only view of the dashboard for the Ember chat bar (ember-chat.js).
-  window.BARRY_APP = { page: "home", state, isClient, liveAgents, secOpen, toast: (m) => toast(m), stepDone: (i) => !!state.done[i] };
+  window.BARRY_APP = { page: "home", state, isClient, liveAgents, secOpen, toast: (m) => toast(m), stepDone: (i) => !!state.done[i],
+    // For Ember: approve a step from chat, with the same rules as the Approve button.
+    steps: () => STEPS.map((s, i) => ({ label: s.label, approve: s.approve, state: stepState(i), built: !!state[s.gen], href: s.href })),
+    approveStep: (i) => { completeStep(i); return !!state.done[i]; } };
 
   /* ── Events (delegated) ─────────────────────────────── */
   document.addEventListener("click", (ev) => {

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Process Intelligence · Barry</title>
+<meta name="description" content="See how work really flows: the real paths, variants and decisions behind every workflow, measured from observed activity across every app.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=27">
+<link rel="stylesheet" href="site-v2.css?v=1">
+</head>
+<body data-page="process">
+<main id="main">
+
+<section class="page-hero">
+  <div class="glow s" style="width:520px;height:420px;left:-160px;top:60px"></div>
+  <div class="wrap rel">
+    <span class="crumb"><a href="index.html">Platform</a><span data-i="chevron"></span><span class="mod-dot" style="background:#4F86D0"></span>Process Intelligence</span>
+    <div class="page-hero-grid">
+      <h1 class="h-page rv">See how work really flows.</h1>
+      <div class="rv d1">
+        <p class="lead">Every app, step and handoff, connected into one context graph of work. The real paths, the variants, and the judgement calls nobody wrote down.</p>
+        <div class="hero-cta"><a class="btn btn-coral" href="demo.html">Map your processes <span data-i="arrow"></span></a><a class="btn btn-soft" href="dashboard.html">Open a sample</a></div>
+      </div>
+    </div>
+    <div class="signals rv" id="signals" aria-label="Work signals from many apps flowing into Barry"></div>
+    <div class="sig-legend">
+      <span><span data-i="fields"></span>Data attributes</span><span><span data-i="doc"></span>Window titles</span><span><span data-i="play"></span>Actions</span>
+      <span><span data-i="branch"></span>Decision patterns</span><span><span data-i="person"></span>Pseudonymised users</span><span><span data-i="spark"></span>Tacit knowledge</span>
+      <span><span data-i="clock"></span>SLAs</span><span><span data-i="shield"></span>Compliance</span>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2 class="h-sec">The real path, step by step.</h2>
+        <p class="lead">How often each step runs, how long it takes, and where people branch off. Super users and their shortcuts surface on their own.</p>
+        <ul class="ticks">
+          <li><span data-i="check"></span>Process maps with runs and minutes per step</li>
+          <li><span data-i="check"></span>Variants, exceptions and rework made visible</li>
+          <li><span data-i="check"></span>Steps between systems that event logs never see</li>
+        </ul>
+      </div>
+      <div class="card rv" style="padding:32px">
+        <span class="label">Service tickets · 30 days</span>
+        <div class="flow-mini" style="margin-top:16px">
+          <div class="fnode"><b>Ticket received</b><span>354 / wk</span></div><div class="fconn"></div>
+          <div class="fnode"><b>Classify and route</b><span>3.1 min</span></div><div class="fconn"></div>
+          <div class="fnode hl"><b>Update status in Zendesk</b><span>89% auto</span></div><div class="fconn"></div>
+          <div class="fbranch"><div class="fnode"><b>Refund</b><span>22%</span></div><div class="fnode"><b>Escalate</b><span>9%</span></div></div><div class="fconn"></div>
+          <div class="fnode"><b>Close and notify</b><span>17.6 min avg</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="split rev">
+      <div>
+        <h2 class="h-sec">From thousands of cases to one operating procedure.</h2>
+        <p class="lead">Observed cases become an Agent Operating Procedure: the decision logic, the exceptions and the best path, drawn from evidence instead of workshops.</p>
+        <p style="margin-top:24px"><a class="link c" href="agents.html">See how agents use it <span data-i="arrow"></span></a></p>
+      </div>
+<pre class="code rv"><span class="c"># AOP-114 · Updating service tickets</span>
+<span class="c"># distilled from 4,812 observed cases</span>
+<span class="k">when</span> ticket.status <span class="k">changes</span>:
+  update <span class="s">"zendesk"</span>, <span class="s">"salesforce"</span>
+  <span class="k">if</span> refund.amount <span class="p">&gt;</span> <span class="s">€500</span>:
+    <span class="k">hold for</span> human_approval
+  <span class="k">if</span> customer.tier <span class="p">==</span> <span class="s">"enterprise"</span>:
+    notify account_owner
+  <span class="k">sla</span>: <span class="s">4h</span>   <span class="k">fit</span>: <span class="s">89%</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec dark dark-round" id="nature">
+  <div class="wrap">
+    <span class="label">Nature of work</span>
+    <h2 class="h-sec" style="margin-top:16px;max-width:18ch">A job title says almost nothing about the work behind it.</h2>
+    <p class="reveal-copy" data-words>Barry splits every role into five kinds of work: execution, comprehension, creation, decision and communication. Each is measured from what people actually do. That is how the blueprint knows which work an agent can take, which it can speed up, and which still needs a person.</p>
+
+    <div class="tabs" role="tablist" aria-label="Nature of work views">
+      <button role="tab" id="t-now" aria-controls="p-now" aria-selected="true">Five kinds of work</button>
+      <button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="false" tabindex="-1">Recommendations</button>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="p-now" aria-labelledby="t-now">
+      <div class="now-grid">
+        <div class="iso" id="iso" aria-hidden="true"><div class="iso-stage" id="iso-stage"></div><div class="iso-labels" id="iso-labels"></div></div>
+        <div><ul class="now-list" id="now-list"></ul><p class="muted" style="margin-top:16px;font-size:13px">Demonstration data · 412 people · 30 days of observed work</p></div>
+      </div>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="p-rec" aria-labelledby="t-rec" hidden>
+      <div class="rec-grid">
+        <article class="rec card"><span class="tag" style="color:var(--coral-300)">Agentify</span><h4>Updating service tickets</h4><p>Rules-based updates across Zendesk and Salesforce. Six super users already follow one path.</p><div class="meta"><span>92.8 h / wk</span><span>89% fit</span></div></article>
+        <article class="rec card"><span class="tag" style="color:#EFC183">Augment</span><h4>Invoice reconciliation</h4><p>Agents match and pre-check; people approve mismatches above tolerance.</p><div class="meta"><span>61 h / wk</span><span>64% fit</span></div></article>
+        <article class="rec card"><span class="tag" style="color:var(--sage-300)">Keep human</span><h4>Tier-2 escalations</h4><p>Judgement-heavy and customer-facing. Barry prepares the case so it takes minutes.</p><div class="meta"><span>18 h / wk</span><span>Decision-led</span></div></article>
+      </div>
+    </div>
+
+    <div class="sankey-wrap">
+      <div class="sankey-head">
+        <div><span class="label">Automation fit</span><h3>Where each kind of work lands once the blueprint is applied.</h3></div>
+        <p>Share of observed hours by type of work, flowing into how much of it AI can take on. Hover or focus a flow for the detail.</p>
+      </div>
+      <div class="sankey-box rv">
+        <svg class="sankey" id="sankey" viewBox="0 0 1000 470" role="img" aria-labelledby="sankey-title"><title id="sankey-title">Share of observed hours by type of work flowing into automation fit categories</title></svg>
+        <div class="viz-tip" id="sankey-tip" role="status" aria-live="polite"></div>
+        <div class="sankey-foot"><div class="legend" id="sankey-legend"></div><button class="btn-line-dark" id="sankey-table-btn" type="button" aria-expanded="false" aria-controls="sankey-table">View as table</button></div>
+        <table class="sankey-table" id="sankey-table" hidden></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec-sm" style="padding-top:96px"><div class="wrap"><a class="next" href="rl-environments.html"><div><span class="label">Next</span><b>RL Environments</b></div><span class="arr"><span data-i="arrow"></span></span></a></div></section>
+<section class="sec" style="padding-top:24px" data-cta></section>
+</main>
+<script src="icons.js"></script>
+<script src="site.js?v=27"></script>
+</body>
+</html>

@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barry · Dashboard</title>
+<script>/* Appearance: set before the stylesheets load so the page never flashes the wrong theme. Settings › General changes it. */
+(function () { var t = "light"; try { t = localStorage.getItem("barry.theme") || "light"; } catch (e) {} document.documentElement.dataset.theme = /^(light|dark|auto)$/.test(t) ? t : "light"; })();</script>
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="tokens.css?v=1">
-  <link rel="stylesheet" href="styles.css?v=27">
+<link rel="stylesheet" href="tokens.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=28">
 <link rel="stylesheet" href="billing.css?v=6">
-<link rel="stylesheet" href="clinical.css?v=4">
-<link rel="stylesheet" href="workspace.css?v=40">
+<link rel="stylesheet" href="clinical.css?v=5">
+<link rel="stylesheet" href="workspace.css?v=79">
 </head>
 <body>
 <div class="app">
@@ -36,16 +38,17 @@
 
 <script src="icons.js?v=17"></script>
 <script src="data.js?v=30"></script>
-<script src="price-list.js?v=8"></script>
-<script src="onboarding.js?v=10"></script>
-<script src="workspace.js?v=11"></script>
-<script src="tasks.js?v=17"></script>
-<script src="billing.js?v=13"></script>
-<script src="plan.js?v=3"></script>
-<script src="blueprint.js?v=10"></script>
-<script src="app.js?v=51"></script>
+<script src="price-list.js?v=13"></script>
+<script src="onboarding.js?v=26"></script>
+<script src="workspace.js?v=19"></script>
+<script src="tasks.js?v=19"></script>
+<script src="billing.js?v=17"></script>
+<script src="plan.js?v=15"></script>
+<script src="home-setup.js?v=8"></script>
+<script src="blueprint.js?v=11"></script>
+<script src="app.js?v=65"></script>
 <script src="page-flow.js?v=3"></script>
 <script src="barry-orb.js?v=5"></script>
-<script src="ember-chat.js?v=10"></script>
+<script src="ember-chat.js?v=18"></script>
 </body>
 </html>

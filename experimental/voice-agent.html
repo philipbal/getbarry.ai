@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barry Voice Agent · Your people give your AI the context it can't see</title>
+<meta name="description" content="Barry Voice Agent talks with your employees to fill the gaps your AI can't see: interviews, document requests, context checks and quick questions. Answers go straight into your Knowledge Base, process maps and simulations.">
+<link rel="icon" href="assets/img/barry-monogram.png">
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=1">
+<link rel="stylesheet" href="home-v2.css?v=33">
+<style>
+  /* Hero: press the orb to hear Barry's voice (a recording of the Voice Agent's opening line). */
+  .vo-hear { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 auto 22px; }
+  .vo-play { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+  .vo-play .hero-orb { margin: 0; width: 112px; transition: transform .12s linear; transform: scale(var(--lvl, 1)); }
+  .vo-play-ic { position: absolute; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .9); color: #C2412F;
+    box-shadow: 0 8px 22px -8px rgba(34, 31, 29, .45); backdrop-filter: blur(6px); transition: transform .25s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
+  .vo-play-ic svg { display: block; } .vo-play-ic .i-play { margin-left: 3px; } .vo-play-ic .i-stop { display: none; }
+  .vo-play:hover .vo-play-ic { transform: scale(1.08); }
+  .vo-play:focus-visible { outline: 2px solid #E5503C; outline-offset: 6px; }
+  .vo-play.on .vo-play-ic { opacity: .0; transform: scale(.8); }
+  .vo-play.on:hover .vo-play-ic { opacity: 1; transform: none; }
+  .vo-play.on .i-play { display: none; } .vo-play.on .i-stop { display: block; }
+  .vo-play::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 1.5px solid rgba(229, 80, 60, .35); opacity: 0; transform: scale(.9); }
+  .vo-play.on::after { animation: voRing 1.6s ease-out infinite; }
+  @keyframes voRing { 0% { opacity: .7; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.25); } }
+  .vo-hear-l { font-size: 13.5px; color: var(--mute); }
+  .vo-said { max-width: 520px; margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .vo-play .hero-orb { transform: none; } .vo-play.on::after { animation: none; } }
+</style>
+</head>
+<body data-page="voice">
+
+<div class="bar">
+  <div class="wrap">Barry Voice Agent is an add-on to Barry Plus, from €150 a month. <a href="pricing.html">See pricing <span aria-hidden="true">→</span></a></div>
+</div>
+
+<main id="main">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div class="vo-hear fx">
+        <button type="button" class="vo-play" id="vo-play" aria-label="Play: hear how Barry opens a call" aria-pressed="false">
+          <span class="barry-orb hero-orb" data-orb data-orb-state="live" aria-hidden="true"></span>
+          <span class="vo-play-ic" aria-hidden="true"><svg class="i-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg><svg class="i-stop" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></span>
+        </button>
+        <span class="vo-hear-l" id="vo-hear-l">Hear Barry open a call</span>
+        <p class="vo-said" id="vo-said" aria-live="polite" hidden>&ldquo;Hi, I&rsquo;m Barry. I&rsquo;ll guide you through this task about handling exceptions in invoice reconciliation. It takes a few minutes, and you can read the task on the left while we talk. Ready to start?&rdquo;</p>
+        <audio id="vo-audio" src="assets/audio/barry-voice.m4a" preload="none"></audio>
+      </div>
+      <span class="eyebrow-pill fx"><i></i>Barry Voice Agent</span>
+      <h1 class="fx d1">Your people give your AI<br> the context it can&rsquo;t see</h1>
+      <p class="hero-sub fx d2">Barry sees how work runs. It can&rsquo;t see why. The Voice Agent asks the people who do the work, by voice or in chat, and puts every answer where your AI needs it.</p>
+      <div class="hero-cta fx d3">
+        <a class="pill pill-dark pill-lg" href="demo.html">Start a 30-day pilot</a>
+        <a class="pill pill-line pill-lg" href="dashboard.html#/tasks">See tasks in the dashboard</a>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="voice vo-stage fx d3" data-play>
+        <div class="vo-call" aria-label="A Barry Voice Agent call with Finance">
+          <div class="vo-top"><span class="barry-orb vo-orb" data-orb data-orb-state="thinking" aria-hidden="true"></span><div><b>Barry is talking with Finance</b><small>Interview · Invoice reconciliation · 12 min</small></div><span class="vo-live"><i></i>Live</span></div>
+          <div class="vo-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <ol class="vo-lines">
+            <li class="b"><b>Barry</b>You can read the task on the left while we talk. When an invoice is more than 2% off its order, what do you do?</li>
+            <li class="p"><b>Finance · EMP-C07</b>I check the order in SAP, then message the buyer in Slack.</li>
+            <li class="b"><b>Barry</b>Is there an amount where a manager has to sign off?</li>
+            <li class="p"><b>Finance · EMP-C07</b>Anything over €5,000 goes to the AP lead.</li>
+          </ol>
+          <div class="vo-out"><span>Added to the Knowledge Base</span><span>Process map updated</span><span>3 new simulation checks</span></div>
+        </div>
+        <div class="vo-why">
+          <span class="card-k">Why Barry called</span>
+          <h3>79 of 354 invoices took a detour last week.</h3>
+          <p>Barry Monitor saw people leave SAP for Slack at the &ldquo;Match to order&rdquo; step. It could see that it happens, not why. So it asked the people who do it.</p>
+          <ul class="vo-facts"><li><span>Who</span><b>Finance, 6 people</b></li><li><span>Tools confirmed</span><b>SAP, Slack, Excel</b></li><li><span>Time asked for</span><b>12 minutes</b></li><li><span>Answers</span><b>Shown by team, never by name</b></li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Photo -->
+  <section class="ph-band-sec">
+    <figure class="wrap ph-band fx">
+      <img src="assets/photos/voice-headset.webp" alt="A woman with a headset laughing on a call by a sunny window" width="1600" height="900" loading="lazy" decoding="async">
+      <figcaption><span>Barry Voice Agent</span>A ten-minute call gives your AI the context it can’t see.</figcaption>
+    </figure>
+  </section>
+
+
+  <!-- Four kinds -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Four ways Barry gets the context.</span> <br class="br"><span class="soft">Each one sent to the people who know, in the Barry app on their laptop.</span></h2>
+      <div class="vo-grid">
+        <article class="lcard c-ink fx" id="interviews"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="barry" aria-hidden="true"></span><span class="card-k">Interviews</span></span><h3>Talk a process through</h3><p>A 10 to 15 minute voice call. Barry guides it step by step: the usual path, the exceptions, the rules and who decides.</p>
+          <ul class="lmini"><li>Walk me through a normal run <em>5 min</em></li><li>What happens when it doesn&rsquo;t fit? <em>4 min</em></li><li>Who do you go to when you&rsquo;re stuck? <em>3 min</em></li></ul></article>
+        <article class="lcard c-paper fx d1" id="documents"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="amber" aria-hidden="true"></span><span class="card-k">Document requests</span></span><h3>Collect the files behind a step</h3><p>When Barry sees a template or checklist filled in again and again, it asks the people who use it to upload a copy.</p>
+          <ul class="lmini"><li>Zendesk macro list <em>seen 86 times</em></li><li>Invoice exceptions log <em>seen 57 times</em></li><li>Onboarding checklist <em>uploaded</em></li></ul></article>
+        <article class="lcard c-sage fx d2" id="checks"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="sage" aria-hidden="true"></span><span class="card-k">Context checks</span></span><h3>Confirm what Barry learned</h3><p>Barry plays back a process map, a rule or the tools a step uses. People confirm it, correct it, or add what&rsquo;s missing.</p>
+          <ul class="lmini"><li>Refunds over €250 need a lead <em>confirmed</em></li><li>Tools at this step: SAP, Excel <em>+ Outlook</em></li><li>Approvals happen in Slack <em>corrected</em></li></ul></article>
+        <article class="lcard c-indigo fx d3" id="questions"><span class="vo-kh"><span class="barry-orb" data-orb data-orb-tone="sky" aria-hidden="true"></span><span class="card-k">Questions</span></span><h3>A few quick answers</h3><p>Two or three questions when something happens that the data can&rsquo;t explain. Answered in a minute, by voice or by typing.</p>
+          <ul class="lmini"><li>Why do runs go to &ldquo;Check for duplicate&rdquo;? <em>79 runs</em></li><li>Is there a limit behind it? <em>answered</em></li><li>Monthly check-in on refunds <em>repeats</em></li></ul></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>How it works.</span> <br class="br"><span class="soft">From a gap in the data to an answer your AI can use.</span></h2>
+      <div class="learn">
+        <article class="lcard c-paper fx"><span class="card-k">1 · Barry spots a gap</span><h3>Or you ask in plain words</h3><p>Barry Monitor and Process Intelligence show where the data runs out. Admins can also write a task in plain language, and Barry sets it up.</p></article>
+        <article class="lcard c-paper fx d1"><span class="card-k">2 · The right people get a task</span><h3>A notification in the Barry app</h3><p>Barry picks the teams who do the work. They read the task on the left and talk it through with Barry, or answer in chat.</p></article>
+        <article class="lcard c-paper fx d2"><span class="card-k">3 · Answers go where they&rsquo;re needed</span><h3>Your AI gets smarter</h3><p>Transcripts, files and answers go to the Knowledge Base, update the process map, become simulation checks, and teach Barry Ember.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Built for the people answering -->
+  <section class="sec">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Built for the people answering.</span> <br class="br"><span class="soft">Short, clear and fair. Nobody is scored.</span></h2>
+      <div class="bento">
+        <div class="tile t-wide c-stone fx">
+          <div class="tile-h"><h3>Barry guides the call</h3><p>It says where you are, confirms the tools you use, and never asks the same thing twice.</p></div>
+          <div class="mock mock-capture">
+            <ul class="yes"><li>Reads the task out first</li><li>Confirms which apps you use</li><li>Asks follow-ups only when needed</li><li>Ends when the task is done</li></ul>
+            <ul class="no"><li>No scores or rankings</li><li>No recording of your screen</li><li>No surprise calls</li><li>No questions about other people</li></ul>
+          </div>
+        </div>
+        <div class="tile c-ink fx d1">
+          <div class="tile-h"><h3>Shown by team</h3><p>Answers are credited to a pseudonym. Names only with a logged approval from your data protection officer.</p></div>
+          <div class="badges"><span><b>Team</b>level only</span><span><b>DPO</b>approved reveals</span></div>
+        </div>
+        <div class="tile c-paper fx">
+          <div class="tile-h"><h3>People can say no</h3><p>&ldquo;Not for me&rdquo; sends a task back. Barry asks someone else.</p></div>
+          <div class="mock mock-choose">
+            <div class="opt on"><b>Talk it through</b><small>Voice call with Barry, about 12 minutes</small></div>
+            <div class="opt"><b>Answer in chat</b><small>Or say the task isn&rsquo;t for you</small></div>
+          </div>
+        </div>
+        <div class="tile t-half c-teal fx">
+          <div class="tile-h"><h3>Plain-language tasks</h3><p>Admins write what they need to find out. Barry drafts the questions, picks the people and sends it.</p></div>
+          <div class="chips"><span>Interview</span><span>Collect documents</span><span>Ask questions</span><span>Monthly check-in</span></div>
+        </div>
+        <div class="tile t-half c-moss fx d1">
+          <div class="tile-h"><h3>Every answer has a home</h3><p>Nothing sits in a call log. Each answer updates the place your AI reads from.</p></div>
+          <div class="chips"><span>Knowledge Base</span><span>Process maps</span><span>Simulation checks</span><span>Barry Ember</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="sec" id="pricing">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Pricing.</span> <br class="br"><span class="soft">An add-on to Barry Plus. Minute packs for the whole workspace.</span></h2>
+      <div class="vp fx" id="vp"></div>
+      <p class="vp-fine fx">Answering tasks in chat is part of the Plus seat, like every other chat. Prices in euros, excluding VAT. <a href="pricing.html">See every plan</a></p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec">
+    <div class="wrap faq-in">
+      <h2 class="h2 fx">Questions? Answers.</h2>
+      <div class="faq fx d1">
+        <details open><summary>What is Barry Voice Agent?</summary><p>An AI voice agent in the Barry app. It talks with your employees to collect the context your AI can&rsquo;t see in the data: how a process really runs, the rules behind it, and the documents people use.</p></details>
+        <details><summary>Who decides what Barry asks?</summary><p>Barry suggests tasks from what Barry Monitor saw, and admins choose which to send. Admins can also write their own task in plain language. Automatic tasks can be switched off.</p></details>
+        <details><summary>Is the call recorded?</summary><p>Barry keeps a transcript in the Knowledge Base, tagged by team, process and step. Transcripts are credited to a pseudonym, not a name.</p></details>
+        <details><summary>Does it work in other languages?</summary><p>Yes. People can talk to Barry in the language they work in, and the answers are stored in your company&rsquo;s language.</p></details>
+        <details><summary>How is it priced?</summary><p>It&rsquo;s an add-on to Barry Plus: a pack of minutes for the whole workspace each month. Minutes beyond the pack are paid from credits, so calls never stop mid-way. Nothing is unlimited.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="cta c-ink fx">
+        <h2>Ask the people who know.</h2>
+        <p>Start with one team. Your first interviews in the first week.</p>
+        <div class="hero-cta"><a class="pill pill-light pill-lg" href="demo.html">Start a 30-day pilot</a><a class="pill pill-ghost pill-lg" href="pricing.html">See pricing</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div><a class="logo" href="home-v2.html">Barry<i>.</i></a><p>Find the work AI can do. Prove it. Then run it.</p></div>
+    <nav aria-label="Footer"><b>Platform</b><a href="blueprint.html">Blueprint</a><a href="process-intelligence.html">Process Intelligence</a><a href="rl-environments.html">RL environments</a><a href="agents.html">Agents</a></nav>
+    <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="voice-agent.html">Barry Voice Agent</a><a href="meetings.html">Barry Meetings</a><a href="trust.html">Barry Shield</a><a href="pricing.html">Pricing</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="msp-partners.html">For MSPs</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
+  </div>
+  <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
+</footer>
+
+<script src="price-list.js?v=13"></script>
+<script>
+/* Voice Agent pricing: an add-on to Barry Core, as minute packs (price-list.js, window.BARRY_PLANS.voice). */
+(() => {
+  const P = window.BARRY_PLANS, el = document.getElementById("vp"); if (!P || !el) return;
+  const V = P.voice, m = P.money, n = (x) => Math.round(x).toLocaleString("en-US");
+  let calls = 300;
+  // The smallest pack that covers the calls, and what the rest costs from credits.
+  const sums = () => {
+    const mins = calls * 12, best = V.packs.map((x) => ({ x, cost: x.price + Math.max(0, mins - x.min) * V.over })).sort((a, b) => a.cost - b.cost)[0];
+    return `<div><span>Minutes a month</span><b>${n(mins)}</b><small>${n(calls)} calls of about 12 minutes</small></div>
+      <div><span>Best pack</span><b>${best.x.n}</b><small>${m(best.x.price, 0)} a month${mins > best.x.min ? ` + ${m((mins - best.x.min) * V.over, 0)} from credits` : ""} · ${m(best.cost / mins, 3)} a minute</small></div>`;
+  };
+  el.innerHTML = `
+    <div class="vp-cards">${V.packs.map((x) => `<article class="vp-card"><span class="barry-orb" data-orb data-orb-tone="${x.popular ? "barry" : "sea"}" aria-hidden="true"></span><b>${x.n}${x.popular ? " · Popular" : ""}</b><div class="vp-big">${m(x.price, 0)}<small> a month</small></div><p>${m(x.price / x.min, 2)} a minute, about ${n(x.min / 12)} calls. Then ${m(V.over)} a minute from credits.</p></article>`).join("")}</div>
+    <div class="vp-calc"><label><span>Calls a month</span><input type="number" min="10" step="10" value="${calls}" id="vp-seats" aria-label="Calls a month"></label><div class="vp-sums" id="vp-sums">${sums()}</div></div>`;
+  el.addEventListener("input", (e) => { if (e.target.id !== "vp-seats") return; calls = Math.max(10, +e.target.value || 10); document.getElementById("vp-sums").innerHTML = sums(); });
+})();
+</script>
+<script>
+/* Hero orb: play the recording of Barry's voice. The orb grows with the voice while it plays. */
+(() => {
+  const btn = document.getElementById("vo-play"), au = document.getElementById("vo-audio"), lab = document.getElementById("vo-hear-l"), said = document.getElementById("vo-said");
+  if (!btn || !au) return;
+  const orb = btn.querySelector(".hero-orb"); let ctx = null, an = null, raf = 0;
+  const stopAnim = () => { cancelAnimationFrame(raf); orb.style.setProperty("--lvl", 1); };
+  const anim = () => { if (!an) return; const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let sum = 0; for (let i = 0; i < a.length; i++) { const x = (a[i] - 128) / 128; sum += x * x; }
+    orb.style.setProperty("--lvl", (1 + Math.min(1, Math.sqrt(sum / a.length) * 4) * 0.12).toFixed(3)); raf = requestAnimationFrame(anim); };
+  const ui = (on) => { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on)); btn.setAttribute("aria-label", on ? "Stop" : "Play: hear how Barry opens a call"); lab.textContent = on ? "Barry, the Voice Agent" : "Hear Barry open a call"; orb.dataset.orbState = on ? "thinking" : "live"; };
+  btn.addEventListener("click", async () => {
+    if (!au.paused) { au.pause(); au.currentTime = 0; ui(false); stopAnim(); return; }
+    try {
+      if (!ctx && (window.AudioContext || window.webkitAudioContext) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512;
+        ctx.createMediaElementSource(au).connect(an); an.connect(ctx.destination);
+      }
+      if (ctx && ctx.state === "suspended") await ctx.resume();
+      await au.play(); ui(true); said.hidden = false; if (an) anim();
+    } catch (e) { ui(false); lab.textContent = "Couldn't play the audio here"; }
+  });
+  au.addEventListener("ended", () => { ui(false); stopAnim(); });
+})();
+</script>
+<script src="nav2.js?v=8"></script>
+<script src="barry-orb.js?v=5"></script>
+<script src="home-v2.js?v=1"></script>
+</body>
+</html>

@@ -99,7 +99,7 @@ enum Providers {
 
     /// The person's own key (pasted in Settings) always wins; Barry's shared key is only a fallback.
     static func key(_ provider: String) -> String? { Keychain.get(provider) ?? Keychain.get(sharedAccount(provider)) }
-    static let sharedCapable: Set<String> = ["openai", "anthropic"]
+    static let sharedCapable: Set<String> = ["openai", "anthropic", "elevenlabs"]
     static func sharedAccount(_ provider: String) -> String { "shared:\(provider)" }
     static func keySource(_ provider: String) -> String? {
         Keychain.get(provider) != nil ? "yours" : Keychain.get(sharedAccount(provider)) != nil ? "shared" : nil
@@ -964,6 +964,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var streams: [String: Task<Void, Never>] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MeetingRecorder.shared.onEvent = { [weak self] ev in
+            if let d = try? JSONSerialization.data(withJSONObject: ev), let s = String(data: d, encoding: .utf8) { self?.js("window.barry && barry._meet && barry._meet(\(s))") }
+            if ev["type"] as? String == "chunk", let lv = ev["level"] as? Double { DispatchQueue.main.async { RecordingPill.shared.model.level = lv } }
+        }
+        // The floating recording pill (RecordingPill.swift) uses the same controls as the menu bar.
+        let pill = RecordingPill.shared.model
+        pill.onStop = { [weak self] in self?.meetTrayStop() }
+        pill.onPause = { [weak self] in self?.meetTrayPause() }
+        pill.onOpen = { [weak self] in self?.meetTrayShow() }
+        // Calendar meetings and calls: Barry offers to record from the pill; it never starts on its own.
+        pill.onAccept = { [weak self] in
+            guard let self else { return }
+            let payload = self.pendingOffer ?? [:]
+            RecordingPill.shared.model.offer = nil; self.pendingOffer = nil
+            if let d = try? JSONSerialization.data(withJSONObject: payload), let s = String(data: d, encoding: .utf8) { self.js("window.barry && barry._meetTray && barry._meetTray('start', \(s))") }
+            self.updatePill()
+        }
+        pill.onDismiss = { [weak self] in RecordingPill.shared.model.offer = nil; self?.pendingOffer = nil; self?.updatePill() }
+        CallWatcher.shared.onOffer = { [weak self] kind, title, sub, payload in
+            guard let self, !MeetingRecorder.shared.recording else { return }
+            var p = payload; p["kind"] = kind
+            self.pendingOffer = p
+            RecordingPill.shared.model.offer = PillOffer(title: title, subtitle: sub)
+            self.updatePill()
+            let token = UUID(); self.offerToken = token
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+                guard let self, self.offerToken == token, RecordingPill.shared.model.offer != nil else { return }
+                RecordingPill.shared.model.offer = nil; self.pendingOffer = nil; self.updatePill()
+            }
+        }
+        CallWatcher.shared.onCallEnded = { [weak self] in
+            guard let self, (self.pendingOffer?["kind"] as? String) == "call" else { return }
+            RecordingPill.shared.model.offer = nil; self.pendingOffer = nil; self.updatePill()
+        }
+        if MonitorConfig.companyPlan.services.contains("meetings") { CallWatcher.shared.start() }
+        let nc = NotificationCenter.default
+        for n in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+            nc.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.updatePill() }
+        }
+        for n in [NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification] {
+            nc.addObserver(forName: n, object: nil, queue: .main) { [weak self] note in
+                guard let self, (note.object as? NSWindow) === self.window else { return }
+                DispatchQueue.main.async { self.updatePill() }
+            }
+        }
+        nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in RecordingPill.shared.layout() }
         Store.importSeedKeys()
         buildMenu()
 
@@ -983,7 +1029,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.minSize = NSSize(width: 980, height: 640)
-        window.backgroundColor = NSColor(red: 0.984, green: 0.980, blue: 0.973, alpha: 1)
+        // Matches the page's canvas in light and dark (Settings › General › Theme sets the app's appearance).
+        window.backgroundColor = NSColor(name: nil) { ap in
+            ap.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(red: 0.086, green: 0.078, blue: 0.075, alpha: 1) : NSColor(red: 0.984, green: 0.980, blue: 0.973, alpha: 1)
+        }
+        if let t = UserDefaults.standard.string(forKey: "barry.theme") { Self.setAppearance(t) }
         window.delegate = self
         window.setFrameAutosaveName("BarryMainWindow")
         if !window.setFrameUsingName("BarryMainWindow") { window.center() }
@@ -1024,7 +1074,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     // While the monitor is on, closing the window keeps Barry running in the menu bar.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !BarryMonitor.shared.isOn }
+    // A meeting that's recording keeps Barry running too, so it can be stopped from the menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !BarryMonitor.shared.isOn && !MeetingRecorder.shared.recording }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { showMainWindow() }
@@ -1049,8 +1100,91 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
 
+    // MARK: Meeting recording in the menu bar: a red mic and a running timer, with Pause and Stop.
+
+    var meetTimer: Timer?
+    var pendingOffer: [String: Any]?
+    var offerToken: UUID?
+    weak var meetHeadItem: NSMenuItem?
+
+    func meetingTrayChanged() {
+        let rec = MeetingRecorder.shared
+        if rec.recording {
+            if meetTimer == nil {
+                let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tickMeetingTray() }
+                RunLoop.main.add(t, forMode: .common)   // keeps ticking while the menu is open
+                meetTimer = t
+            }
+        } else {
+            meetTimer?.invalidate(); meetTimer = nil
+            statusItem?.button?.title = ""; statusItem?.button?.imagePosition = .imageOnly
+        }
+        refreshStatusItem()
+        updatePill()
+    }
+
+    /// The pill shows while a meeting records and Barry isn't in front: another app is active,
+    /// or Barry's window is minimised, hidden or closed.
+    func updatePill() {
+        let rec = MeetingRecorder.shared, pill = RecordingPill.shared
+        let away = !NSApp.isActive || NSApp.isHidden || window == nil || window.isMiniaturized || !window.isVisible
+        if pill.model.offer != nil && rec.recording { pill.model.offer = nil; pendingOffer = nil }
+        if pill.model.offer != nil { pill.show() }
+        else if rec.recording && away {
+            pill.model.seconds = rec.seconds; pill.model.paused = rec.isPaused
+            pill.show()
+        } else { pill.hide() }
+    }
+
+    static func clock(_ s: Double) -> String {
+        let t = Int(s), h = t / 3600, m = (t % 3600) / 60, sec = t % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    }
+
+    func tickMeetingTray() {
+        let rec = MeetingRecorder.shared
+        guard rec.recording, let button = statusItem?.button else { return }
+        let c = Self.clock(rec.seconds)
+        button.attributedTitle = NSAttributedString(string: " " + c, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium),
+        ])
+        button.imagePosition = .imageLeading
+        meetHeadItem?.title = rec.isPaused ? "Meeting paused at \(c)" : "Recording meeting · \(c)"
+        let pm = RecordingPill.shared.model
+        pm.seconds = rec.seconds
+        if pm.paused != rec.isPaused { pm.paused = rec.isPaused }
+    }
+
+    @objc func meetTrayStop() { js("window.barry && barry._meetTray && barry._meetTray('stop')") }
+    @objc func meetTrayPause() { js("window.barry && barry._meetTray && barry._meetTray('pause')") }
+    @objc func meetTrayShow() { showMainWindow(); js("window.barry && barry._meetTray && barry._meetTray('show')") }
+
     func refreshStatusItem() {
         guard let item = statusItem else { return }
+        let rec = MeetingRecorder.shared
+        if rec.recording {
+            let paused = rec.isPaused
+            let red = NSColor(red: 0.91, green: 0.255, blue: 0.184, alpha: 1)
+            if let img = NSImage(systemSymbolName: paused ? "pause.circle.fill" : "mic.circle.fill", accessibilityDescription: "Barry is recording a meeting") {
+                if !paused, let colored = img.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.white, red])) { colored.isTemplate = false; item.button?.image = colored }
+                else { img.isTemplate = true; item.button?.image = img }
+            }
+            item.button?.toolTip = paused ? "Barry: meeting paused" : "Barry is recording a meeting"
+            let menu = NSMenu()
+            let head = NSMenuItem(title: "Recording meeting", action: nil, keyEquivalent: ""); head.isEnabled = false
+            menu.addItem(head); meetHeadItem = head
+            let stop = NSMenuItem(title: "Stop recording", action: #selector(meetTrayStop), keyEquivalent: ""); stop.target = self
+            stop.image = NSImage(systemSymbolName: "stop.circle", accessibilityDescription: nil); menu.addItem(stop)
+            let pause = NSMenuItem(title: paused ? "Resume recording" : "Pause recording", action: #selector(meetTrayPause), keyEquivalent: ""); pause.target = self
+            pause.image = NSImage(systemSymbolName: paused ? "play.circle" : "pause.circle", accessibilityDescription: nil); menu.addItem(pause)
+            let show = NSMenuItem(title: "Show live transcript", action: #selector(meetTrayShow), keyEquivalent: ""); show.target = self; menu.addItem(show)
+            menu.addItem(.separator())
+            let mon = NSMenuItem(title: "Barry Monitor: \(BarryMonitor.shared.shortStatus)", action: nil, keyEquivalent: ""); mon.isEnabled = false; menu.addItem(mon)
+            let open = NSMenuItem(title: "Open Barry", action: #selector(showMainWindow), keyEquivalent: ""); open.target = self; menu.addItem(open)
+            item.menu = menu
+            tickMeetingTray()
+            return
+        }
         let m = BarryMonitor.shared
         let symbol: String, tint: NSColor?
         switch m.stateName {
@@ -1082,6 +1216,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Barry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
         item.menu = menu
+    }
+
+    static func setAppearance(_ t: String) {
+        NSApp.appearance = t == "dark" ? NSAppearance(named: .darkAqua) : t == "auto" ? nil : NSAppearance(named: .aqua)
     }
 
     @objc func showMainWindow() {
@@ -1181,7 +1319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "keysStatus":
             var out: [String: Any] = [:]
             var sources: [String: Any] = [:]
-            for prov in ["openai", "anthropic", "barry", "feed"] {
+            for prov in ["openai", "anthropic", "barry", "feed", "elevenlabs"] {
                 if let k = Providers.key(prov) { out[prov] = "…" + String(k.suffix(4)) } else { out[prov] = NSNull() }
                 sources[prov] = Providers.keySource(prov) ?? NSNull()
             }
@@ -1191,8 +1329,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "setKey":
             let prov = p["provider"] as? String ?? ""
             let key = (p["key"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard ["openai", "anthropic", "barry", "feed"].contains(prov) else { replyHandler(nil, "bad provider"); return }
+            guard ["openai", "anthropic", "barry", "feed", "elevenlabs"].contains(prov) else { replyHandler(nil, "bad provider"); return }
             replyHandler(Keychain.set(prov, key), nil)
+
+        // Barry Meetings (Meetings.swift): capture, live-transcript tokens, speaker transcription, clips.
+        case "meetingStart":
+            Task { @MainActor in let r = await MeetingRecorder.shared.start(id: p["id"] as? String ?? "", system: p["system"] as? Bool ?? true); meetingTrayChanged(); replyHandler(r, nil) }
+        case "meetingPause":
+            MeetingRecorder.shared.setPaused(p["paused"] as? Bool ?? true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.meetingTrayChanged() }   // after the recorder's queue applies it
+            replyHandler(true, nil)
+        case "meetingStop":
+            Task { @MainActor in let r = await MeetingRecorder.shared.stop(); meetingTrayChanged(); replyHandler(r, nil) }
+        case "setAppearance":
+            let t = p["theme"] as? String ?? "light"
+            UserDefaults.standard.set(t, forKey: "barry.theme"); Self.setAppearance(t); replyHandler(true, nil)
+        case "calendarStatus":
+            replyHandler(["status": BarryCalendar.shared.status, "calendarPrompt": CallWatcher.shared.calendarPrompt, "callPrompt": CallWatcher.shared.callPrompt], nil)
+        case "calendarAccess":
+            Task { @MainActor in _ = await BarryCalendar.shared.requestAccess(); replyHandler(BarryCalendar.shared.upcoming(), nil) }
+        case "calendarUpcoming":
+            replyHandler(BarryCalendar.shared.upcoming(), nil)
+        case "calendarOpenSettings":
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!); replyHandler(true, nil)
+        case "meetingPrefs":
+            if let v = p["calendarPrompt"] as? Bool { CallWatcher.shared.calendarPrompt = v }
+            if let v = p["callPrompt"] as? Bool { CallWatcher.shared.callPrompt = v }
+            replyHandler(["calendarPrompt": CallWatcher.shared.calendarPrompt, "callPrompt": CallWatcher.shared.callPrompt], nil)
+        case "meetingToken":
+            Task { replyHandler(await MeetingRecorder.token(), nil) }
+        case "meetingTranscribe":
+            Task { replyHandler(await MeetingRecorder.transcribe(id: p["id"] as? String ?? "", speakers: p["speakers"] as? Int, language: p["language"] as? String ?? ""), nil) }
+        case "meetingAudio":
+            replyHandler(MeetingRecorder.clip(id: p["id"] as? String ?? "", start: p["start"] as? Double ?? 0, end: p["end"] as? Double ?? 0), nil)
+        case "directorySearch":
+            Task { @MainActor in replyHandler(await BarryMonitor.shared.directory(p["q"] as? String ?? ""), nil) }
+        case "shareSend":
+            Task { @MainActor in replyHandler(await BarryMonitor.shared.shareSend(p["share"] as? [String: Any] ?? [:]), nil) }
+        case "shareInbox":
+            Task { @MainActor in replyHandler(await BarryMonitor.shared.shareInbox(), nil) }
+        case "meetingDelete":
+            MeetingRecorder.delete(id: p["id"] as? String ?? ""); replyHandler(true, nil)
 
         case "listModels", "testProvider":
             let prov = p["provider"] as? String ?? ""

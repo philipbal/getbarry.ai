@@ -5,7 +5,11 @@
    Answers are worked out from the dashboard's own data (window.BARRY, BARRY_WS, BARRY_APP), so every
    number matches the page. When the hosted Ember model is ready, set window.BARRY_EMBER_ENDPOINT to a
    URL that takes POST { question, workspace, page, history } and returns { answer: "markdown" }.
-   If that call fails, the local answer is used instead. */
+   If that call fails, the local answer is used instead.
+
+   Charts: ask for a graph or chart and Ember draws one with Chart.js (loaded from jsDelivr on first use), from
+   the workspace's own data only. Documents: ask for a document or spreadsheet (or a leadership summary) and
+   Ember adds a file card; it opens in a split view on the right, like the Barry Mac app's file pane. */
 (() => {
   const D = window.BARRY, W = window.BARRY_WS, A = window.BARRY_APP;
   if (!D || !A) return;
@@ -17,6 +21,28 @@
   const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const MODEL = "Barry Ember 1.1";
+  /* The models the Barry app's backend offers (apps/barry-desktop/web/data.js, FALLBACK_MODELS), with the
+   * same featured list as the app's picker: the newest of each family, then More models. The pick is saved in
+   * "barry.model.v1" and sent with every question to BARRY_EMBER_ENDPOINT. Whatever the model, it only ever
+   * gets pseudonyms, roles and teams (adminContext), never names. */
+  const MODELS = [
+    { p: "barry", id: "ember-1", n: "Barry Ember", f: 1, d: "Barry's own model" },
+    { p: "anthropic", id: "claude-opus-5-5", n: "Claude Opus 5.5", f: 1, e: 1, d: "Most capable" },
+    { p: "anthropic", id: "claude-fable-5-2", n: "Claude Fable 5.2", f: 1, e: 1 },
+    { p: "anthropic", id: "claude-sonnet-5-5", n: "Claude Sonnet 5.5", f: 1, e: 1, d: "Fast and capable" },
+    { p: "anthropic", id: "claude-haiku-5-5", n: "Claude Haiku 5.5", f: 1, d: "Fastest" },
+    { p: "openai", id: "gpt-6.2-sol", n: "GPT-6.2 Sol", f: 1, e: 1 },
+    { p: "openai", id: "gpt-5.4-mini", n: "GPT-5.4 mini", f: 1 },
+    { p: "openai", id: "gpt-6.2-astra", n: "GPT-6.2 Astra", e: 1 }, { p: "openai", id: "gpt-5.5", n: "GPT-5.5", e: 1 },
+    { p: "openai", id: "gpt-5.4", n: "GPT-5.4", e: 1 }, { p: "openai", id: "gpt-4.1", n: "GPT-4.1" },
+    { p: "openai", id: "gpt-4o", n: "GPT-4o" }, { p: "openai", id: "o3", n: "o3", e: 1 }
+  ];
+  const EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra"], ["max", "Max"]];
+  const MKEY = "barry.model.v1";
+  let mdl = (() => { try { return JSON.parse(localStorage.getItem(MKEY)) || null; } catch { return null; } })() || { p: "barry", id: "ember-1", effort: "medium" };
+  const curModel = () => MODELS.find((m) => m.p === mdl.p && m.id === mdl.id) || MODELS[0];
+  const effortName = () => (EFFORTS.find((e) => e[0] === mdl.effort) || EFFORTS[1])[1];
+  const modelLabel = () => { const m = curModel(); return m.e ? `${m.n} <em>${effortName()}</em>` : m.n; };
   const wsKey = () => (W ? W.current() : "acme");
   const isAll = () => !!(W && W.isAll() && !A.isClient());
   const has = (p) => !W || W.has(p);
@@ -29,7 +55,10 @@
     people: { sugs: [["spark", "Which team has the most work AI could take?"], ["alert", "Who has Monitor issues to fix?"], ["clock", "Where does the week go?"], ["download", "Export everyone as a table"]], src: [["people", "People data"], ["blueprint", "Teams"]], topic: "people" },
     teams: { sugs: [["clock", "Where does the week go?"], ["spark", "Which team has the most work AI could take?"], ["alert", "Who has Monitor issues to fix?"], ["doc", "Summary for leadership"]], src: [["people", "People data"], ["blueprint", "Teams"]], topic: "teams" },
     reports: { sugs: [["shield", "Shield risk by team"], ["coins", "Licence usage"], ["doc", "Summary for leadership"], ["lock", "Access review"]], src: [["doc", "Reports"], ["people", "People data"]], topic: "reports" },
-    settings: { sugs: [["lock", "Who has admin access?"], ["people", "Which invites are still pending?"], ["coins", "How many seats are unused?"], ["shield", "Review our security feed"]], src: [["lock", "Members and access"]], topic: "members and access" },
+    settings: { sugs: [["lock", "Who has admin access?"], ["people", "Which invites are still pending?"], ["download", "Who isn't deployed yet?"], ["doc", "Show the audit log"]], src: [["lock", "Members and access"], ["gear", "Settings"]], topic: "settings" },
+    plan: { sugs: [["coins", "What do we pay for our plan?"], ["spark", "Switch to annual billing"], ["people", "Who is at their limit?"], ["doc", "Build me a graph"]], src: [["coins", "Billing"]], topic: "billing" },
+    tasks: { sugs: [["spark", "Which tasks are waiting on people?"], ["arrow", "Run the first suggestion"], ["help", "What does Barry still need to know?"], ["doc", "Create a task"]], src: [["help", "Tasks"]], topic: "tasks" },
+    rollout: { sugs: [["download", "Who isn't deployed yet?"], ["alert", "Push the Monitor update"], ["clock", "Which Monitor versions are running?"], ["doc", "Remind everyone not deployed"]], src: [["download", "Barry Monitor"]], topic: "rollout" },
     partner: { sugs: [["flag", "Which client needs attention first?"], ["shield", "Open alerts across all clients"], ["coins", "Revenue by client"], ["doc", "Summary for leadership"]], src: [["branch", "All clients"], ["shield", "Shield alerts"]], topic: "clients" },
     home: { sugs: [["doc", "Summary for leadership"], ["shield", "Review our security feed"], ["clock", "Where does the week go?"], ["spark", "What can AI take first?"]], src: [["blueprint", "Workspace data"], ["shield", "Shield alerts"]], topic: "workspace" }
   };
@@ -37,6 +66,7 @@
     const p = A.page;
     if (isAll() || (p === "partner" && !A.isClient())) return CTX.partner;
     if (p === "security") return has("s") ? CTX.security : CTX.home;
+    if (p === "billing") return CTX.plan;
     if (CTX[p]) return CTX[p];
     if (/^(blueprint|process|knowledge|feed|environments|agents|forecast)$/.test(p)) return { ...CTX.teams, sugs: [["spark", "What can AI take first?"], ["clock", "Where does the week go?"], ["doc", "Summary for leadership"], ["alert", "Who has Monitor issues to fix?"]] };
     return has("m") ? CTX.home : CTX.security;
@@ -52,7 +82,7 @@
   const rules = () => D.security.rules.slice().sort((a, b) => a.ok - b.ok);
   const grade = () => { const avg = D.security.rules.reduce((a, r) => a + r.ok, 0) / D.security.rules.length; return [avg >= 90 ? "A" : avg >= 82 ? "B" : avg >= 72 ? "C" : avg >= 60 ? "D" : "E", Math.round(avg)]; };
   const teamReady = () => { const B = D.blueprint, raw = B.teams.reduce((a, t) => a + t[1] * t[2][0], 0) || 1; return B.teams.map((t) => [t[0], Math.round((t[1] * t[2][0] * B.ready) / raw), t[1]]); };
-  const clientMRR = (c) => c.seats * ((c.products.includes("m") ? D.pricing.monitor : 0) + (c.products.includes("s") ? D.pricing.shield : 0)) + (c.products.includes("r") ? (c.id === "acme" && A.liveAgents ? A.liveAgents() : c.agents) * D.pricing.agent : 0);
+  const clientMRR = (c) => (window.BARRY_BILLING ? Math.round(window.BARRY_BILLING.planNow(c).q.total) : 0); // seat plans, price-list.js
   const clientAlerts = (c) => (W && c.id === W.dataWs() && !isAll() ? openF().length : c.alerts);
   const ACTION = { scripts: "Ask the script's owner to stop it, then review it with IT", activity: "Talk to the person and move the work into an approved AI tool", access: "Remove the app's access in your Google or Microsoft admin centre" };
   const notIn = (p) => ({ src: "your plan", steps: ["Checked which products are switched on"], blocks: [{ p: `**Barry ${W ? W.PROD[p] : p} isn't in ${D.org.name}'s plan**, so there is no ${p === "s" ? "Shield" : p === "m" ? "Monitor" : "RL"} data to answer from.` }], follow: ["Summary for leadership", "Which invites are still pending?"] });
@@ -207,13 +237,349 @@
   ANS.fallback = (q) => {
     const s = ctxFor().sugs.map((x) => x[1]);
     return { src: "your workspace data", steps: ["Looked for the closest match in your data"],
-      blocks: [{ p: `I can answer questions about ${orgName()}'s ${[has("m") && "teams and hours", has("s") && "Shield alerts and AI tools", "people, access and reports"].filter(Boolean).join(", ")}. I didn't find a direct match${q ? ` for "${q}"` : ""}. Try one of these:` }, { ul: s }],
+      blocks: [{ p: `I can answer from everything in ${orgName()}'s dashboard (billing, tasks, Monitor, teams and hours, processes, knowledge, ${has("s") ? "Shield, " : ""}people, groups, settings and the audit log) and make changes after you confirm. I didn't find a direct match${q ? ` for "${q}"` : ""}. Try one of these, or ask "what can you do?":` }, { ul: s }],
       follow: s.slice(0, 3) };
   };
+
+  /* ── Charts (Chart.js) ─────────────────────────────── */
+  // Categorical colours in fixed order (dataviz palette, validated): one hue for a single series.
+  const PAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+  const CHART_SRC = "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+  let chartLib = null;
+  const loadChart = () => chartLib || (chartLib = new Promise((res, rej) => {
+    if (window.Chart) return res(window.Chart);
+    const sc = document.createElement("script"); sc.src = CHART_SRC; sc.async = true;
+    sc.onload = () => (window.Chart ? res(window.Chart) : rej()); sc.onerror = () => { chartLib = null; rej(); };
+    document.head.appendChild(sc);
+  }));
+  // A chart spec: { title, sub, labels, series: [{ n, v }], unit, stacked, horiz }. The same spec renders the
+  // canvas, its table and its CSV, and it is kept in the answer so charts come back after a reload.
+  function chartSpec(q) {
+    const t = q.toLowerCase(), B = D.blueprint;
+    if (!isAll() && has("s") && /alert|shield|risk|securit/.test(t)) {
+      const team = {}; openF().forEach((f) => { const d = (emp(f.emp) || {}).dept || "Other"; team[d] = (team[d] || 0) + 1; });
+      const e = Object.entries(team).sort((a, b) => b[1] - a[1]);
+      return { title: "Open Shield alerts by team", sub: `${plural(openF().length, "open alert")} at ${D.org.name}`, labels: e.map((x) => x[0]), series: [{ n: "Open alerts", v: e.map((x) => x[1]) }], unit: "", horiz: true };
+    }
+    if (!isAll() && has("s") && /tool|chatgpt|claude|copilot|session/.test(t)) {
+      const ts = D.security.tools.slice().sort((a, b) => b.sessions - a.sessions).slice(0, 10);
+      return { title: "AI tools by sessions a week", sub: `${plural(D.security.tools.length, "AI tool")} seen by Barry Shield`, labels: ts.map((x) => x.name), series: [{ n: "Sessions a week", v: ts.map((x) => x.sessions) }], unit: "", horiz: true };
+    }
+    if (!A.isClient() && (isAll() || /client|revenue|portfolio/.test(t))) {
+      const cs = D.clients.filter((c) => !c.trial).map((c) => [c.name, clientMRR(c)]).sort((a, b) => b[1] - a[1]);
+      return { title: "Monthly revenue by client", sub: `List price, ${D.partner.name}'s clients`, labels: cs.map((x) => x[0]), series: [{ n: "€ a month", v: cs.map((x) => x[1]) }], unit: "€", horiz: true };
+    }
+    if (!has("m")) return null;
+    if (/ai could|automat|potential|take first|ai take|could go/.test(t) && B.ready) {
+      const tr = teamReady().sort((a, b) => b[2] - a[2]);
+      return { title: "Hours observed and what AI could take, by team", sub: `${fmt(B.observed)} hours a week observed · ${fmt(B.ready)} could go to AI`, labels: tr.map((x) => x[0]),
+        series: [{ n: "Hours observed", v: tr.map((x) => x[2]) }, { n: "Could go to AI", v: tr.map((x) => x[1]) }], unit: "h", horiz: true };
+    }
+    const ts = B.teams.slice().sort((a, b) => b[1] - a[1]), kinds = B.kinds.slice(0, PAL.length);
+    return { title: "Where the week goes, by team", sub: `${fmt(B.observed)} hours of work observed last week, split by kind of work`, labels: ts.map((x) => x[0]),
+      series: kinds.map((k, i) => ({ n: k[1], v: ts.map((x) => Math.round((x[1] * (x[2][i] || 0)) / 100)) })), unit: "h", stacked: true, horiz: true };
+  }
+  const specTable = (C) => ({ name: C.title, cols: [{ k: "l", l: "" }, ...C.series.map((x, i) => ({ k: "s" + i, l: x.n, n: 1 }))],
+    rows: C.labels.map((l, r) => Object.assign({ l }, ...C.series.map((x, i) => ({ ["s" + i]: x.v[r] })))) });
+  const unitFmt = (u) => (v) => (u === "€" ? `€${fmt(v)}` : u ? `${fmt(v)} ${u}` : fmt(v));
+  // Chart colours follow the dashboard's Light / Dark / Auto setting; light keeps the original values.
+  const chartInk = () => {
+    const root = getComputedStyle(document.documentElement), v = (n) => root.getPropertyValue(n).trim();
+    return root.colorScheme === "dark"
+      ? { gap: v("--bg"), text: v("--ink-600"), tick: v("--ink-500"), grid: "rgba(244,241,237,.08)", tip: v("--paper-300") }
+      : { gap: "#fff", text: "#5C5650", tick: "#9A938A", grid: "rgba(34,31,29,.06)", tip: "#221F1D" };
+  };
+  function chartConfig(C) {
+    const many = C.series.length > 1, f = unitFmt(C.unit), font = getComputedStyle(document.body).fontFamily, K = chartInk();
+    return {
+      type: "bar",
+      data: { labels: C.labels, datasets: C.series.map((x, i) => ({ label: x.n, data: x.v, backgroundColor: PAL[i % PAL.length], borderColor: K.gap, borderWidth: C.stacked ? { right: 2, left: 0, top: 0, bottom: 0 } : 0,
+        borderRadius: C.stacked ? 0 : 4, borderSkipped: false, maxBarThickness: 22, categoryPercentage: many && !C.stacked ? 0.7 : 0.8, barPercentage: 0.9 })) },
+      options: {
+        indexAxis: C.horiz ? "y" : "x", responsive: true, maintainAspectRatio: false, animation: reduce ? false : { duration: 600 },
+        font: { family: font },
+        plugins: {
+          legend: { display: many, position: "bottom", labels: { boxWidth: 10, boxHeight: 10, padding: 14, font: { family: font, size: 12 }, color: K.text } },
+          tooltip: { backgroundColor: K.tip, padding: 10, cornerRadius: 8, titleFont: { family: font, weight: "600" }, bodyFont: { family: font }, callbacks: { label: (c) => ` ${c.dataset.label}: ${f(c.parsed[C.horiz ? "x" : "y"])}` } }
+        },
+        scales: {
+          [C.horiz ? "x" : "y"]: { stacked: !!C.stacked, beginAtZero: true, grid: { color: K.grid }, border: { display: false }, ticks: { color: K.tick, font: { family: font, size: 11 }, callback: (v) => f(v) } },
+          [C.horiz ? "y" : "x"]: { stacked: !!C.stacked, grid: { display: false }, border: { display: false }, ticks: { autoSkip: false, color: K.text, font: { family: font, size: 12 } } }
+        }
+      }
+    };
+  }
+  // Draw every chart that hasn't been drawn yet under root. If Chart.js can't load, show the table instead.
+  function hydrate(root) {
+    $$("canvas[data-chart]:not([data-done])", root).forEach((cv) => {
+      cv.dataset.done = "1";
+      let C; try { C = JSON.parse(cv.dataset.chart); } catch { return; }
+      loadChart().then((Chart) => { new Chart(cv, chartConfig(C)).$barry = C; })
+        .catch(() => { const box = cv.closest(".ep-chart-box"); if (box) box.outerHTML = `<p class="ep-fine">The chart library couldn't load, so here is the table.</p>${tableHTML(specTable(C), true)}`; });
+    });
+  }
+  // Redraw open charts in the new colours when the appearance changes (the setting, or the device in Auto).
+  const rethemeCharts = () => { if (!window.Chart) return; Object.values(window.Chart.instances || {}).forEach((ch) => {
+    if (!ch.$barry) return; const cfg = chartConfig(ch.$barry); ch.options = cfg.options; ch.data.datasets.forEach((d, i) => { d.borderColor = cfg.data.datasets[i].borderColor; }); ch.update("none"); }); };
+  window.addEventListener("barry:theme", rethemeCharts);
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rethemeCharts);
+  const chartHeight = (C) => Math.max(200, Math.min(460, (C.horiz ? C.labels.length * (C.series.length > 1 && !C.stacked ? 38 : 32) : 220) + (C.series.length > 1 ? 56 : 16)));
+
+  ANS.chart = (q) => {
+    const C = chartSpec(q);
+    if (!C) return ANS.fallback(q);
+    const trend = /trend|over time|line|month|weekly|history/.test(q.toLowerCase());
+    return { src: "your workspace data", steps: ["Picked the data that fits the question", `Grouped it into ${plural(C.labels.length, "bar")}`, "Drew the chart"],
+      blocks: [{ p: `${trend ? "There isn't weekly history in this workspace yet, so here is the latest week instead. " : ""}**${C.title}.** ${C.sub}.` }, { chart: C },
+        { note: "Hover a bar for exact numbers. Open it in split view to see it bigger, with the table." }],
+      follow: ["Turn this into a spreadsheet", "Write a leadership summary document", "What can AI take first?"] };
+  };
+
+  /* ── Documents ─────────────────────────────────────── */
+  // A file is a document (blocks, shown as a page) or a spreadsheet (a table, shown as a grid).
+  ANS.doc = (q) => {
+    const t = q.toLowerCase(), sheet = /sheet|excel|xlsx|spreadsheet|csv|table/.test(t);
+    if (sheet) {
+      const C = has("m") && !isAll() ? null : chartSpec(q);
+      const T = C ? specTable(C) : has("m") ? ANS.time().blocks.find((b) => b.table).table : ANS.table().blocks.find((b) => b.table).table;
+      const file = { kind: "sheet", name: `${T.name}.xlsx`, table: { name: T.name, cols: T.cols, rows: T.rows } };
+      return { src: "your workspace data", steps: ["Collected the rows", `Built a sheet with ${plural(T.rows.length, "row")}`],
+        blocks: [{ p: `Here is **${esc(T.name)}** as a spreadsheet. It opens on the right; download it as CSV for Excel or Google Sheets.` }, { file }],
+        follow: ["Build me a graph", "Write a leadership summary document"] };
+    }
+    const L = ANS.leader(), blocks = L.blocks.filter((b) => !b.table && !/ready to paste/.test(b.p || ""));
+    const name = `${isAll() ? D.partner.name : D.org.name} leadership summary.docx`;
+    const C = has("m") && !isAll() ? chartSpec("hours") : null;
+    const file = { kind: "doc", name, title: `${isAll() ? D.partner.name : D.org.name}: the week in Barry`, date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+      blocks: [...blocks, ...(C ? [{ h: "Where the week goes" }, { chart: C }] : [])] };
+    return { src: "your workspace data", steps: L.steps.concat(["Wrote the document"]),
+      blocks: [{ p: `I wrote **${esc(name.replace(/\.docx$/, ""))}**. It opens on the right. Edit the wording there, then download it for Word.` }, { file }],
+      follow: ["Turn this into a spreadsheet", "Build me a graph", "Review our security feed"] };
+  };
+
+  /* ── Every admin area: answers from Billing, Tasks, Rollout, groups, audit, knowledge, processes, agents, MCP, settings ── */
+  const BB = () => window.BARRY_BILLING, PL = () => window.BARRY_PLANS, TK = () => window.BARRY_TASKS, ADM = () => (W && W.admin) || null;
+  const eur = (n, dp = 0) => (PL() ? PL().money(n, dp) : `€${fmt(n)}`);
+  const ppl = (n) => (n < 10 ? "under 10 people" : `${fmt(n)} people`);
+  ANS.billing = () => {
+    if (isAll()) return ANS.clients();
+    const B = BB(), P = PL(); if (!B || !P) return ANS.fallback("billing");
+    const pl = B.planNow(), u = B.usage(), q = pl.q;
+    if (pl.k === "shield") return { src: "Billing", steps: ["Read the plan"], blocks: [{ p: `${D.org.name} is on **Barry Shield** for ${fmt(pl.seats)} seats: **${eur(q.total, 2)} a month**. There are no usage-based charges.` }, { cta: [["Open Billing", "#/plan"]] }], follow: ["Add Barry Monitor"] };
+    const rows = [{ i: `${pl.n} seats`, n: pl.seats - pl.max, e: q.std }, ...(pl.max ? [{ i: "Max seats", n: pl.max, e: q.mx }] : []), ...(P.vpack(pl.voice) ? [{ i: `Voice Agent · ${P.vpack(pl.voice).n}`, n: 1, e: q.vp }] : []), ...(pl.rlOn && q.pk ? [{ i: `RL and Agents · ${P.pkg(pl.pkg).n}`, n: 1, e: q.pk }] : []), ...(pl.shield ? [{ i: "Barry Shield", n: pl.seats, e: q.sh }] : []), { i: "Usage-based charges, forecast", n: 1, e: Math.round(u.forecast) }];
+    const margin = D.partner && D.partner.margin && !A.isClient();
+    return { src: "Billing", steps: ["Read the plan and seats", "Worked out this month's usage", "Checked the limits"],
+      blocks: [{ p: `${D.org.name} is on **${pl.n}${P.vpack(pl.voice) ? " + Voice Agent" : ""}${pl.rlOn ? " + RL and Agents" : ""}${pl.api ? " + API" : ""}${pl.shield ? " + Barry Shield" : ""}** for ${fmt(pl.seats)} seats${pl.max ? ` (${fmt(pl.max)} Max)` : ""}: **${eur(q.total, 2)} a month**${pl.yearly ? ", billed annually" : ""}, ${eur(q.perSeat, 2)} per seat on average. AI models are ${pl.byok ? "their own keys, with no usage limits" : "included, with fair-use limits"}.` },
+        { table: { name: `${D.org.name} plan and charges`, cols: [{ k: "i", l: "Item" }, { k: "n", l: "Quantity", n: 1 }, { k: "e", l: "€ a month", n: 1 }], rows } },
+        { h: "This month" },
+        { ul: [pl.byok ? "Extra usage isn't needed with their own keys." : pl.extra ? `Extra usage: ${eur(u.extraUsed)} of the ${eur(pl.cap)} cap.` : "Extra usage is off: people stop at their limit.",
+          P.vpack(pl.voice) ? `Voice Agent: ${fmt(u.minutes)} of ${fmt(u.freeMin)} minutes in the pack.` : "Voice Agent isn't added.",
+          ...(pl.rlOn ? [`Agent and simulation runs: ${fmt(u.runs)} of ${fmt(u.runsIncluded)}.`] : []),
+          `Credits: ${eur(B.credits().balance)} left of ${eur(B.credits().pool)} this month (${eur(B.credits().included)} included with ${pl.n}). Automatic top-up is ${B.credits().auto ? "on, below 20%" : "off"}.`,
+          ...(pl.byok ? [] : [`${fmt(u.atLimit)} ${u.atLimit === 1 ? "person is" : "people are"} at their limit.`]),
+          `Credits used are on pace for about ${eur(u.forecast)} this month, at each model's API price.`] },
+        ...(margin ? [{ note: `Partner view: you pay Barry ${eur(q.total * (1 - D.partner.margin), 2)} a month at your ${D.partner.tier} discount.` }] : []),
+        { cta: [["Open Billing", "#/plan"], ...(A.isClient() ? [] : [["Partner pricing", "#/billing"]])] }],
+      follow: [pl.yearly ? "Switch to monthly billing" : "Switch to annual billing", pl.extra ? "Set the extra usage cap to €2,500" : "Turn on extra usage", "Build me a graph"] };
+  };
+  const TKN = { call: "Calls with Barry", upload: "Document requests", question: "Questions", context: "Context checks" };
+  ANS.tasks = () => {
+    const T = TK(); if (!T || !T.list) return ANS.fallback("tasks");
+    const ts = T.list(), open = ts.filter((t) => t.status === "open"), done = ts.filter((t) => t.status !== "open"), sug = T.suggestions().slice(0, 3);
+    const kinds = Object.entries(TKN).map(([k, n]) => [n, open.filter((t) => t.kind === k).length]).filter((x) => x[1]);
+    return { src: "Tasks", steps: [`Read ${plural(ts.length, "task")}`, "Checked what Barry suggests next"],
+      blocks: [{ p: `**${plural(open.length, "open task")}** ${open.length === 1 ? "is" : "are"} waiting on people in the Barry app, and ${plural(done.length, "task")} ${done.length === 1 ? "is" : "are"} done. Automatic task collection is **${T.auto() ? "on" : "off"}**.` },
+        ...(kinds.length ? [{ bars: kinds.map(([n, c]) => [n, c, plural(c, "task")]) }] : []),
+        ...(open.length ? [{ table: { name: "Open tasks", cols: [{ k: "id", l: "Task" }, { k: "title", l: "What" }, { k: "team", l: "Team" }, { k: "to", l: "Sent to" }, { k: "due", l: "Due" }], rows: open.map((t) => ({ id: t.id, title: t.title, team: t.team, to: ppl(t.people || 0), due: t.due || "" })) } }] : []),
+        ...(sug.length ? [{ h: "Suggested next" }, { ol: sug.map((x) => `**${x.title}** · ${x.kind} · ${x.team}, ${ppl(x.people || 0)}`) }] : []),
+        { cta: [["Open Tasks", "#/tasks"]] }],
+      follow: [...(sug.length ? ["Run the first suggestion"] : []), T.auto() ? "Turn off automatic task collection" : "Turn on automatic task collection", "Create a task"] };
+  };
+  ANS.rollout = () => {
+    if (!has("m")) return notIn("m");
+    const R = window.BARRY_ROLLOUT, a = ADM(); if (!R || !a) return ANS.coverage();
+    const nd = R.notDeployed(), mr = a.monitorRows(), live = mr.rows.filter((r) => r.ver), vers = {};
+    live.forEach((r) => { vers[r.ver] = (vers[r.ver] || 0) + 1; });
+    const st = {}; nd.forEach((x) => { st[x.st[1]] = (st[x.st[1]] || 0) + 1; });
+    const upd = mr.rows.filter((r) => r.st === "update").length, paused = mr.rows.filter((r) => r.st === "paused").length;
+    return { src: "Barry Monitor", steps: ["Read laptops and versions", "Listed seats without Barry yet"],
+      blocks: [{ p: `Barry Monitor is live on **${fmt(D.org.seatsLive)} of ${fmt(D.org.seats)} laptops**. **${plural(nd.length, "seat")}** ${nd.length === 1 ? "isn't" : "aren't"} deployed yet${nd.length ? `: ${Object.entries(st).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ")}` : ""}. In the sample, ${live.filter((r) => r.latest).length} of ${live.length} run the latest version (v${mr.latest}); ${upd} need an update and ${paused} ${paused === 1 ? "is" : "are"} paused.` },
+        { bars: Object.entries(vers).sort((x, y) => (x[0] < y[0] ? 1 : -1)).map(([v, n]) => [`v${v}${v === mr.latest ? " (latest)" : ""}`, n, plural(n, "laptop")]) },
+        ...(nd.length ? [{ table: { name: "Not deployed yet", cols: [{ k: "id", l: "Pseudonym" }, { k: "team", l: "Team" }, { k: "laptop", l: "Laptop" }, { k: "st", l: "Status" }, { k: "do", l: "What to do" }], rows: nd.map((x) => ({ id: x.id, team: x.team, laptop: x.laptop, st: x.st[1], do: x.st[2] })) } }] : []),
+        { cta: [["Open Rollout", "#/rollout/pending"], ["Monitor settings", "#/settings/monitor"]] }],
+      follow: [...(upd ? ["Push the Monitor update"] : []), ...(nd.length ? ["Remind everyone not deployed"] : []), "Where does the week go?"] };
+  };
+  ANS.groups = () => {
+    const a = ADM(); if (!a || isAll()) return ANS.members("group");
+    const gs = a.groups(), rows = gs.map((g) => ({ g: g.name, k: g.dept ? "Department · Barry app" : g.source === "Custom" ? "Custom" : g.source, n: g.members.length }));
+    return { src: "People", steps: [`Read ${plural(gs.length, "group")}`], blocks: [{ p: `${D.org.name} has **${plural(gs.filter((g) => g.dept).length, "department group")}**, filled by the team each person picks in the Barry app, and ${plural(gs.filter((g) => !g.dept).length, "custom group")}.` },
+      { table: { name: "Groups", cols: [{ k: "g", l: "Group" }, { k: "k", l: "Kind" }, { k: "n", l: "Members", n: 1 }], rows } }, { cta: [["Open Groups", "#/settings/people/groups"]] }],
+      follow: ["Who has admin access?", "Which invites are still pending?"] };
+  };
+  ANS.audit = () => {
+    const a = ADM(); if (!a || isAll()) return ANS.fallback("audit");
+    const rows = a.auditRows().slice(0, 15).map((e) => ({ when: e[0], who: e[1], what: e[2], cat: e[3], sev: e[4] }));
+    return { src: "the audit log", steps: ["Read the latest audit events"], blocks: [{ p: `The last **${plural(rows.length, "event")}** in ${D.org.name}'s audit log. ${rows.filter((r) => r.sev !== "info").length} are warnings or critical.` },
+      { table: { name: "Audit log", cols: [{ k: "when", l: "When" }, { k: "who", l: "Who" }, { k: "what", l: "What" }, { k: "cat", l: "Category" }, { k: "sev", l: "Severity" }], rows } }, { cta: [["Open the audit log", "#/settings/audit"]] }],
+      follow: ["Who has admin access?", "Summary for leadership"] };
+  };
+  ANS.knowledge = () => {
+    const K = D.knowledge || [], kb = D.kb || {};
+    return { src: "the Knowledge Base", steps: [`Read ${plural(K.length, "knowledge area")}`, "Checked recent changes"],
+      blocks: [{ p: `The Knowledge Base is on **${kb.live || "v1"}**${kb.draft ? `, with ${kb.draft} in draft` : ""}, updated ${kb.updated || "recently"}. It holds ${K.map((k) => `${k.count} (${k.name.toLowerCase()})`).join(", ")}.` },
+        ...((kb.changes || []).length ? [{ h: "Recent changes" }, { ul: kb.changes.slice(0, 5).map((c) => `**${c[1]}:** ${c[2]} · ${c[4]}`) }] : []),
+        { cta: [["Open the Knowledge Base", "#/knowledge"]] }], follow: ["Which processes are mapped?", "What does Barry still need to know?"] };
+  };
+  ANS.processes = () => {
+    if (!has("m")) return notIn("m");
+    const ps = (D.processes || []).filter((p) => p.status === "analysed");
+    return { src: "Process Intelligence", steps: [`Read ${plural(ps.length, "mapped process", "mapped processes")}`],
+      blocks: [{ p: `**${plural(ps.length, "process", "processes")}** ${ps.length === 1 ? "is" : "are"} mapped from real work at ${D.org.name}.` },
+        { table: { name: "Mapped processes", cols: [{ k: "n", l: "Process" }, { k: "t", l: "Team" }, { k: "r", l: "Runs a week", n: 1 }, { k: "m", l: "Minutes each", n: 1 }, { k: "a", l: "AI could take %", n: 1 }], rows: ps.map((p) => ({ n: p.name, t: p.team, r: p.runs, m: p.avg, a: p.auto })) } },
+        { cta: [["Open Process Intelligence", "#/process"]] }], follow: ["What can AI take first?", "Build me a graph"] };
+  };
+  ANS.agents = () => {
+    if (!has("r")) return notIn("r");
+    const ag = D.agents || [], live = A.liveAgents ? A.liveAgents() : 0;
+    return { src: "RL and Agents", steps: [`Read ${plural(ag.length, "agent")}`, "Checked scores against the 0.85 pass mark"],
+      blocks: [{ p: `**${plural(live, "agent")}** at work and ${plural(ag.length, "agent")} built. ${ag.filter((a) => a.score >= 0.85).length} pass the 0.85 mark.` },
+        { table: { name: "Agents", cols: [{ k: "n", l: "Agent" }, { k: "s", l: "Status" }, { k: "sc", l: "Score", n: 1 }, { k: "r", l: "Practice runs", n: 1 }], rows: ag.map((a) => ({ n: a.name, s: a.status, sc: a.score, r: a.runs })) } },
+        { cta: [["Open Agents", "#/agents"], ["Simulation", "#/environments"]] }], follow: ["What can AI take first?", "Summary for leadership"] };
+  };
+  ANS.mcp = () => {
+    const m = D.mcp || {}, keys = (W && W.ws().keys) || [];
+    return { src: "MCP Server", steps: ["Read the MCP server and keys"], blocks: [{ p: `${D.org.name}'s MCP server is at \`${m.url || "—"}\`, with ${plural((m.tools || []).length, "tool")}: ${(m.tools || []).slice(0, 6).join(", ")}${(m.tools || []).length > 6 ? " and more" : ""}.${keys.length ? ` ${plural(keys.length, "key")} ${keys.length === 1 ? "is" : "are"} active.` : ""}` },
+      { cta: [["Open MCP Server", "#/settings/mcp"]] }], follow: ["Open the audit log", "Who has admin access?"] };
+  };
+  ANS.settings = () => {
+    const a = ADM(); if (!a || isAll()) return ANS.fallback("settings");
+    const L = a.link(), po = a.portal(), c = D.clients.find((x) => x.id === W.dataWs()) || {}, sso = W.ws().sso || {};
+    return { src: "Settings", steps: ["Read workspace settings"], blocks: [{ p: `Settings for **${D.org.name}**:` },
+      { ul: [`Invite link is **${L.on ? "on" : "off"}**; new members join as ${W.TIER[a.defaultTier()]}.`,
+        `Client portal is **${po.on ? "open" : "closed"}**${po.on ? `, showing ${a.SECTIONS.filter(([k]) => po.sections[k]).map((x) => x[1]).join(", ")}` : ""}.`,
+        `Sign-in: ${sso.on ? "SSO with Microsoft Entra ID" : po.sso || "email"}${sso.require ? ", required for everyone" : ""}.`,
+        ...(c.teams && c.teams.length ? [`Teams set up in onboarding: ${c.teams.join(", ")}.`] : []),
+        ...(c.invites && c.invites.length ? [`Invited in onboarding: ${c.invites.map((r) => r.email).join(", ")}.`] : [])] },
+      { cta: [["Open Settings", "#/settings/general"]] }],
+      follow: [L.on ? "Turn off the invite link" : "Turn on the invite link", "Who has admin access?", "Open the audit log"] };
+  };
+  ANS.help = () => ({ src: "what I can do", steps: ["Listed what Ember can read and change"], blocks: [
+    { p: `I can answer from everything in ${orgName()}'s dashboard, and make changes after you confirm them.` },
+    { h: "Ask about" }, { ul: ["Billing: Barry Core, add-ons, credits, extra usage, Voice minutes", "Tasks and suggestions", "Barry Monitor: who's live, versions, who isn't deployed", "Teams, hours and what AI can take", "Processes, the Knowledge Base and agents", "Shield alerts, AI tools and the policy grade", "People, groups, admins, invites and the audit log", "Settings and the MCP server"] },
+    { h: "Ask me to do" }, { ul: ["Open any page: \"open billing\", \"go to the audit log\"", "Plan and add-ons: \"switch to annual billing\", \"add the Voice Agent with 5,000 minutes\", \"turn on the API\", \"buy €500 of credits\"", "Seats and people: \"give EMP-A41 a Max seat\", \"invite ana@acme.example as admin\"", "Settings: \"turn off the invite link\", \"close the client portal\"", "Work: \"run the first suggestion\", \"push the Monitor update\"", "Charts and documents: \"build me a graph\", \"write a leadership summary document\""] },
+    { note: "Every change asks for your OK first and is written to the audit log. I can't reveal names (that needs your DPO) or delete anything." }],
+    follow: ["Open billing", "Who isn't deployed yet?", "Run the first suggestion"] });
+
+  /* ── Open any page ── */
+  const NAV = [
+    [/audit/, "#/settings/audit", "the audit log"], [/mcp/, "#/settings/mcp", "MCP Server"], [/access tier|tiers/, "#/settings/tiers", "access tiers"],
+    [/portal/, "#/settings/portal", "the client portal settings"], [/sso|sign-?in|security settings/, "#/settings/security", "security and sign-in"],
+    [/monitor settings|settings.*monitor|versions?/, "#/settings/monitor", "Barry Monitor settings"], [/invites?/, "#/settings/people/invites", "invites"],
+    [/groups?|departments?/, "#/settings/people/groups", "groups"], [/members?|people/, "#/settings/people/members", "members"],
+    [/general settings|workspace settings/, "#/settings/general", "general settings"], [/my account|your account|account/, "#/settings/account", "your account"],
+    [/partner pricing|margin/, "#/billing", "partner pricing", () => !A.isClient()], [/billing|plan|invoice/, "#/plan", "Billing"],
+    [/rollout|deploy|not installed/, "#/rollout/pending", "Rollout"], [/clients|portfolio/, "#/partner", "your clients", () => !A.isClient()],
+    [/reports?/, "#/reports", "Reports"], [/tasks?/, "#/tasks", "Tasks"], [/blueprint/, "#/blueprint", "the Blueprint"], [/process/, "#/process", "Process Intelligence"],
+    [/knowledge/, "#/knowledge", "the Knowledge Base"], [/simulation|environment/, "#/environments", "Simulation"], [/agents?/, "#/agents", "Agents"], [/forecast/, "#/forecast", "the Forecast"],
+    [/ai tools/, "#/security/tools", "AI tools"], [/policy/, "#/security/policy", "the AI policy"], [/alerts?|shield|security/, "#/security", "Barry Shield"],
+    [/settings/, "#/settings/general", "Settings"], [/home|dashboard/, "#/home", "Home"]
+  ];
+  function navFor(t) {
+    if (!/^(please )?(open|go to|goto|take me to|navigate to|bring up|jump to|show (me )?the .+ (page|settings|tab))\b/.test(t)) return null;
+    const rest = t.replace(/^(please )?(open|go to|goto|take me to|navigate to|bring up|jump to|show (me )?)\s*(the )?/, "");
+    return NAV.find(([re, , , ok]) => re.test(rest) && (!ok || ok())) || null;
+  }
+
+  /* ── Changes, each confirmed in the chat first ── */
+  const pending = {}; let aid = 0;
+  const TIERS_RE = /\b(owner|admin|analyst|manager|member)\b/;
+  const ordinal = (t) => { const m = t.match(/\b(first|top|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|6th)\b/) || t.match(/\bsuggestion (\d+)\b|#(\d+)/); if (!m) return null; const w = { first: 0, top: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3, fifth: 4, "5th": 4, sixth: 5, "6th": 5 }[m[1]]; return w != null ? w : +(m[1] || m[2]) - 1; };
+  const offWord = (t) => /\b(off|disable|stop|remove|close|hide|turn off|switch off|don'?t)\b/.test(t);
+  function actionFor(t, raw) {
+    const B = BB(), P = PL(), a = ADM();
+    const plan = (patch, label, done) => B && !isAll() ? { label, run: () => { B.setPlan(patch, done); return done; } } : null;
+    if (/reveal|show (real )?names|unmask|de-?anonymi/.test(t)) return { refuse: "I can't reveal names. That needs your data protection officer's approval and is logged, so use the Reveal names switch on the page; it asks for the DPO's OK." };
+    if (/\b(delete|remove|revoke)\b.*\b(member|person|user|people|guest|invite|workspace|report|key)\b/.test(t)) return { refuse: "I don't delete anything from chat. Open the page and do it there, where you can see exactly what goes.", cta: [["Open members", "#/settings/people/members"]] };
+    if (B && !isAll()) {
+      const pl = B.planNow();
+      const pk2 = /\b(barry plus|plus plan|to plus)\b/.test(t) ? "plus" : /\b(barry core|core plan|to core)\b/.test(t) ? "core" : null;
+      if (pk2 && /switch|change|move|upgrade|downgrade|put/.test(t)) return pl.k === pk2 ? { info: `${D.org.name} is already on ${P.plan(pk2).n}.` } : plan({ k: pk2 }, `Move ${D.org.name} to **${P.plan(pk2).n}** (${eur(P.bandPrice(pk2, 0, { annual: pl.yearly }), 2)} per seat, ${eur(P.includedCredits(pk2, pl.seats))} of credits a month).${pk2 === "core" ? " Core is headless analytics over MCP: the Barry app, AI models, Voice, RL and the model API switch off." : " Plus adds the Barry app, advanced monitoring and Barry Ember, with 5x the credits."}`, `Moved to ${P.plan(pk2).n}`);
+      if (/(auto|automatic)\w*[ -]?top[ -]?up/.test(t) && /on|off|enable|disable|turn|stop/.test(t)) { const on = !offWord(t) && !/\bstop\b/.test(t); return { label: `Turn **automatic top-up ${on ? "on" : "off"}**${on ? ": credits top up when the balance falls below 20%" : ""}.`, run: () => { const st = JSON.parse(localStorage.getItem("barry.billing.v1") || "{}"), c = B.client(), cr = B.credits(); st[c.id] = st[c.id] || {}; st[c.id].credits = Object.assign({ bought: cr.bought }, st[c.id].credits, { auto: on }); localStorage.setItem("barry.billing.v1", JSON.stringify(st)); return `Automatic top-up ${on ? "on" : "off"}`; } }; }
+      if (/\bvoice\b/.test(t) && /add|turn on|enable|remove|turn off|disable|drop|pack|minutes|change|switch/.test(t)) {
+        if (offWord(t) || /\b(remove|drop)\b/.test(t)) return !P.vpack(pl.voice) ? { info: "The Voice Agent isn't added." } : plan({ voice: "off" }, "Remove the **Voice Agent** add-on. Voice calls with Barry stop.", "Voice Agent removed");
+        const m = t.match(/(\d[\d,]*)\s*k?\s*min/), n = m ? parseInt(m[1].replace(/,/g, "")) * (/\dk/.test(t) ? 1000 : 1) : 0;
+        const pk = P.voice.packs.find((x) => x.min === n) || P.voice.packs.find((x) => x.popular);
+        return pl.voice === pk.k ? { info: `The Voice Agent pack is already ${pk.n}.` } : plan({ voice: pk.k }, `Set the **Voice Agent** to **${pk.n} a month** (${eur(pk.price)}), then ${eur(P.voice.over, 2)} a minute from credits.`, `Voice Agent: ${pk.n} a month`);
+      }
+      if (/\b(api|mcp)\b/.test(t) && /add|turn on|enable|remove|turn off|disable/.test(t) && !/limit/.test(t)) { const on = !offWord(t) && !/\bremove\b/.test(t); return pl.api === on ? { info: `The API and MCP add-on is already ${on ? "on" : "off"}.` } : plan({ api: on }, on ? "Add **API and MCP**: no fee, tokens are paid from credits at each model's API price." : "Remove **API and MCP**. API keys stop working.", on ? "API and MCP added" : "API and MCP removed"); }
+      const buy = t.match(/\b(buy|add|top up|purchase)\b[^\d€]*€?\s?([\d,]+)\s*(k)?\s*(of\s*)?credits?/); if (buy) { const v = Math.round(parseFloat(buy[2].replace(/,/g, "")) * (buy[3] ? 1000 : 1)); if (v > 0) return { label: `Buy **${eur(v)} of credits** for ${D.org.name}. They pay for usage at each model's API price.`, run: () => { const st = JSON.parse(localStorage.getItem("barry.billing.v1") || "{}"), c = B.client(), cr = B.credits(); st[c.id] = st[c.id] || {}; st[c.id].credits = Object.assign({}, st[c.id].credits, { bought: cr.bought + v }); localStorage.setItem("barry.billing.v1", JSON.stringify(st)); return `${eur(v)} of credits added`; } }; }
+      if (/annual|yearly/.test(t) && /bill|switch|move|pay/.test(t)) return pl.yearly ? { info: "Billing is already annual." } : plan({ yearly: true }, "Switch to **annual billing**: 20% off seats and Shield.", "Switched to annual billing");
+      if (/monthly/.test(t) && /bill|switch|move|pay/.test(t)) return !pl.yearly ? { info: "Billing is already monthly." } : plan({ yearly: false }, "Switch to **monthly billing**.", "Switched to monthly billing");
+      if (/own (model )?keys|byok|bring your own/.test(t)) return plan({ byok: !offWord(t), max: offWord(t) ? pl.max : 0 }, offWord(t) ? "Switch back to **AI models included**." : "Use **your own model keys**: a cheaper seat, no usage limits, and every seat becomes Standard.", offWord(t) ? "AI models included again" : "Now using your own model keys");
+      if (/\bshield\b/.test(t) && /add|turn on|enable|switch on|remove|turn off|disable|drop/.test(t)) { const on = !offWord(t) && !/\bdrop\b/.test(t); return pl.shield === on ? { info: `Barry Shield is already ${on ? "on" : "off"}.` } : plan({ shield: on }, `${on ? "Add" : "Remove"} **Barry Shield** for every seat (${eur(P.shieldPrice(pl.yearly), 2)} per seat a month).`, on ? "Barry Shield added" : "Barry Shield removed"); }
+      if (/\b(rl|agents package|rl and agents)\b/.test(t) && /add|turn on|enable|remove|turn off|disable|package|upgrade/.test(t)) { const on = !offWord(t), pk = /100\s?k|100,000|\bscale\b/.test(t) ? "scale" : /40\s?k|40,000|\bbusiness\b/.test(t) ? "business" : (pl.rlOn ? pl.pkg : "business"); return plan({ rl: on, pkg: pk }, on ? `Turn on **RL and Agents** with the ${P.pkg(pk).n} package (${P.pkg(pk).price ? eur(P.pkg(pk).price) + " a month" : "included"}).` : "Remove **RL and Agents**. Simulations and agents switch off.", on ? `RL and Agents on (${P.pkg(pk).n})` : "RL and Agents removed"); }
+      if (/extra usage/.test(t) && !/cap|limit to|up to/.test(t) && /turn|switch|enable|disable|allow|stop|on\b|off\b/.test(t)) { const on = !offWord(t); return plan({ extra: on }, on ? "Turn **extra usage on**: people keep working after their limit, billed by usage up to the cap." : "Turn **extra usage off**: people stop at their limit.", on ? "Extra usage on" : "Extra usage off"); }
+      const cap = t.match(/(?:cap|limit)[^\d€]*€?\s?([\d,.]+)\s*(k)?/); if (cap && /extra|usage|cap/.test(t)) { const v = Math.round(parseFloat(cap[1].replace(/,/g, "")) * (cap[2] ? 1000 : 1)); if (v > 0) return plan({ cap: v, extra: true }, `Set the **extra usage cap to ${eur(v)} a month**.`, `Extra usage cap set to ${eur(v)}`); }
+      const mx = t.match(/(?:set|change|make)?\s*max seats? (?:to )?(\d+)|(\d+) max seats/); if (mx) { const n = +(mx[1] || mx[2]); return plan({ max: n }, `Set **${n} Max seats** (5x the usage each).`, `${n} Max seats set`); }
+    }
+    if (a && !isAll()) {
+      const em = (raw.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[a-z]{2,}/gi) || []);
+      if (/\binvite\b/.test(t) && em.length) { const tier = (t.match(TIERS_RE) || [0, "member"])[1]; return { label: `Invite ${em.join(", ")} as **${W.TIER[tier]}**.`, run: () => { const sent = a.invite(em, tier); return sent.length ? `Invite sent to ${sent.join(", ")}` : "They're already in the workspace"; } }; }
+      const seat = t.match(/(?:give|make|set|move|change|put)\s+(.+?)\s+(?:to |on |a |an )*(max|standard) seat/) || t.match(/(max|standard) seat (?:for|to) (.+)/);
+      if (seat) { const who = seat[1] === "max" || seat[1] === "standard" ? seat[2] : seat[1], kind = seat[1] === "max" || seat[1] === "standard" ? seat[1] : seat[2], m = a.findMember(who); if (!m) return { info: `I couldn't find "${who}" in ${D.org.name}'s members. Use their email or pseudonym.` }; return { label: `Give **${m.emp || m.email}** a **${kind === "max" ? "Max" : "Standard"} seat**${kind === "max" ? " (5x the usage)" : ""}.`, run: () => { a.setSeat(m, kind); return `${m.emp || m.email} now has a ${kind === "max" ? "Max" : "Standard"} seat`; } }; }
+      const tierM = t.match(/make\s+(.+?)\s+(?:an?\s+)?(owner|admin|analyst|manager|member)\b/); if (tierM) { const m = a.findMember(tierM[1]); if (!m) return { info: `I couldn't find "${tierM[1]}" in ${D.org.name}'s members.` }; return { label: `Change **${m.email}** to **${W.TIER[tierM[2]]}**.`, run: () => { a.setTier(m, tierM[2]); return `${m.email} is now ${W.TIER[tierM[2]]}`; } }; }
+      if (/invite link/.test(t) && /on|off|enable|disable|turn|switch/.test(t)) { const on = !offWord(t); return { label: `Turn the **invite link ${on ? "on" : "off"}**.`, run: () => { a.setLink(on); return `Invite link ${on ? "on" : "off"}`; } }; }
+      const dt = t.match(/new members (?:join )?(?:as )?(owner|admin|analyst|manager|member)/); if (dt) return { label: `New members join as **${W.TIER[dt[1]]}**.`, run: () => { a.setDefaultTier(dt[1]); return `New members join as ${W.TIER[dt[1]]}`; } };
+      if (/portal/.test(t)) {
+        const sec = a.SECTIONS.find(([k, n]) => t.includes(k) || t.includes(n.toLowerCase().split(" ")[0]) && k !== "home");
+        if (sec && /show|hide|turn|add|remove/.test(t)) { const on = !offWord(t) && !/hide/.test(t); return { label: `${on ? "Show" : "Hide"} **${sec[1]}** in the client portal.`, run: () => { a.setPortalSection(sec[0], on); return `${sec[1]} ${on ? "shown" : "hidden"} in the portal`; } }; }
+        if (/open|close|on|off|enable|disable/.test(t)) { const on = !/close|off|disable/.test(t); return { label: `${on ? "Open" : "Close"} **${D.org.name}'s client portal**.${on ? "" : " Their people can't sign in while it's closed."}`, run: () => { a.setPortal(on); return `Client portal ${on ? "open" : "closed"}`; } }; }
+      }
+      if (/push|send|install/.test(t) && /update/.test(t) && /monitor|laptop|update/.test(t)) { const rows = a.monitorRows().rows.filter((r) => r.st === "update"); if (!rows.length) return { info: "Every laptop in the sample is on the latest Barry Monitor version." }; return { label: `Push the **Barry Monitor update** to ${plural(rows.length, "laptop")} (${rows.map((r) => r.id).join(", ")}).`, run: () => { a.audit(`Pushed the Barry Monitor update to ${plural(rows.length, "laptop")}`); return `Update sent to ${plural(rows.length, "laptop")}. It installs at the next restart`; } }; }
+      if (/remind/.test(t) && /deploy|install|not (yet )?(installed|deployed)|rollout|laptop/.test(t)) { const nd = window.BARRY_ROLLOUT ? window.BARRY_ROLLOUT.notDeployed() : []; return { label: `Send an install reminder to the **${plural(nd.length, "seat")}** not deployed yet.`, run: () => { a.audit(`Sent install reminders to ${plural(nd.length, "seat")}`); return `Reminders sent to ${plural(nd.length, "seat")}`; } }; }
+    }
+    const AP = window.BARRY_APP, ap = AP && AP.steps && t.match(/\bapprove\b.*?\b(blueprint|process|simulation|agents?|go-?live)/);
+    if (ap) {
+      const i = /blue/.test(ap[1]) ? 0 : /process/.test(ap[1]) ? 1 : /simul/.test(ap[1]) ? 2 : 3, st = AP.steps(), s = st[i];
+      if (s.state === "done") return { info: `${s.label} is already approved.` };
+      if (s.state === "locked") return { info: `${s.label} opens after ${st[i - 1].label} is approved.`, cta: [[`Open ${st[i - 1].label}`, st[i - 1].href]] };
+      if (!s.built) return { info: `${s.label} isn't built yet, so there's nothing to approve. Open it to build it first.`, cta: [[`Open ${s.label}`, s.href]] };
+      return { label: `**${s.approve}**${st[i + 1] ? `. This opens ${st[i + 1].label}` : ""}.`, run: () => (AP.approveStep(i) ? `${s.label} approved` : `${s.label} couldn't be approved`) };
+    }
+    const T = TK();
+    if (T && /task collection|automatic tasks|auto(matic)? collection/.test(t) && /on|off|enable|disable|turn|switch|stop|allow/.test(t)) { const on = !offWord(t); return { label: `Turn **automatic task collection ${on ? "on" : "off"}**. ${on ? "Barry sends a task when it needs context." : "Tasks are sent by hand only."}`, run: () => { T.setAuto(on); return `Automatic task collection ${on ? "on" : "off"}`; } }; }
+    if (T && /\b(run|send|start)\b/.test(t) && /suggest/.test(t)) { const sg = T.suggestions(), i = ordinal(t); const x = i != null ? sg[i] : sg.find((y) => y.title.toLowerCase().split(/\W+/).filter((w) => w.length > 4).some((w) => t.includes(w))); if (!x) return { info: "I couldn't tell which suggestion. Say \"run the first suggestion\", or open Tasks." }; return { label: `Run **${x.title}**: ${x.kind.toLowerCase()} for ${ppl(x.people || 0)} in ${x.team}, sent through the Barry app.`, run: () => { const r = T.runSuggestion(x.i); return r ? `${r.id} sent to ${r.to}` : "That suggestion has already been sent"; } }; }
+    return null;
+  }
+  function actionAnswer(act) {
+    if (act.refuse) return { src: "what I'm allowed to change", steps: ["Checked whether chat can make this change"], blocks: [{ p: act.refuse }, ...(act.cta ? [{ cta: act.cta }] : [])], follow: ["What can you do?"] };
+    if (act.info) return { src: "your workspace", steps: ["Checked the current setting"], blocks: [{ p: act.info }, ...(act.cta ? [{ cta: act.cta }] : [])], follow: ["What can you do?"] };
+    const id = `a${++aid}`; pending[id] = act;
+    return { src: "your workspace", steps: ["Worked out the change", "Checked who can make it"], blocks: [{ p: `I'll make this change: ${act.label}` }, { confirm: id }, { note: "It's written to the audit log as made via Barry Ember." }], follow: [] };
+  }
   function answer(q) {
-    const t = q.toLowerCase();
+    const t = q.toLowerCase().trim();
+    if (/^(help|what can you (do|change|answer)|what can i ask)/.test(t)) return ANS.help();
+    const act = actionFor(t, q); if (act) return actionAnswer(act);
+    const nav = navFor(t); if (nav) { setTimeout(() => { location.hash = nav[1]; }, 900); return { src: "the dashboard", steps: [`Found ${nav[2]}`], blocks: [{ p: `Opening **${nav[2]}**.` }], follow: ctxFor().sugs.slice(0, 2).map((x) => x[1]) }; }
+    if (/\b(graph|chart|plot|visuali[sz]e|diagram)/.test(t)) return ANS.chart(t);
+    if (/\b(document|docx|word doc|memo|spreadsheet|excel|xlsx|sheet)\b|write (me )?(a|an|the) /.test(t)) return ANS.doc(t);
     const def = W && W.REPORTS.find((r) => t.includes(r.name.toLowerCase()) && (!r.partner || !A.isClient()));
     if (def) return ANS.report(def);
+    const DATA = [
+      ["billing", /\b(billing|our plan|the plan|which plan|what plan|invoices?|bill|costs?|price|pricing|paying|pay for|extra usage|budget|max seats?|subscription|at their limit)\b|how much (do|does|are|will) (we|they|i|it) (pay|cost)|what (are|do) we pay/],
+      ["tasks", /\btasks?\b|suggest(ion|ed)|interview|document request|automatic (task )?collection|waiting on people/],
+      ["rollout", /deploy|rollout|not installed|isn'?t (deployed|installed)|aren'?t (deployed|installed)|versions?|who is live|who'?s live|monitoring now/],
+      ["groups", /\bgroups?\b|\bdepartments?\b/],
+      ["audit", /\baudit\b|\blog\b|who changed|recent changes to settings/],
+      ["knowledge", /knowledge|playbook|glossary|what does barry (still )?(need|know)/],
+      ["processes", /which processes|processes|process map|workflows?|mapped/],
+      ["agents", /\bagents?\b.*(status|score|live|built|at work)|which agents|simulation|environments?/],
+      ["mcp", /\bmcp\b|api key|connector|integration/],
+      ["settings", /settings|invite link|portal|sso|sign-?in|default tier|onboarding|set ?up/]
+    ];
+    const dh = DATA.find(([k, re]) => re.test(t) && (k !== "billing" || !/\b(seat|licen)s? (unused|free)/.test(t)));
+    if (dh) return ANS[dh[0]](t);
     const R = [
       ["clients", /client|portfolio|workspaces|across|msp|revenue|margin/, () => !A.isClient()],
       ["leader", /summary|leadership|board|exec|brief|overview|update for|tl;?dr/],
@@ -235,7 +601,24 @@
 
   /* ── Rendering ─────────────────────────────────────── */
   const tables = {}; let tid = 0;
+  const cellOf = (r, c) => esc(typeof r[c.k] === "number" ? r[c.k].toLocaleString("en-GB") : r[c.k]);
+  const tableHTML = (T, all) => `<div class="ep-table"><table><thead><tr>${T.cols.map((c) => `<th class="${c.n ? "r" : ""}">${esc(c.l)}</th>`).join("")}</tr></thead><tbody>${T.rows.map((r, i) => `<tr${!all && i >= 8 ? ' class="more" hidden' : ""}>${T.cols.map((c) => `<td class="${c.n ? "r" : ""}">${cellOf(r, c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const FT = { doc: ["DOC", "Word document"], sheet: ["XLS", "Spreadsheet"], chart: ["CHART", "Chart"] };
   function blockHTML(b) {
+    if (b.confirm) return `<div class="ep-confirm" data-a="${b.confirm}"><button class="btn btn-sm btn-primary" data-ep="act-do" data-a="${b.confirm}">${icon("check", 13)} Do it</button><button class="btn btn-sm" data-ep="act-no" data-a="${b.confirm}">Cancel</button></div>`;
+    if (b.chart) {
+      const C = b.chart, json = esc(JSON.stringify(C));
+      return `<div class="ep-chart"><div class="ep-chart-h"><b>${esc(C.title)}</b><small>${esc(C.sub)}</small></div>
+        <div class="ep-chart-box" style="height:${chartHeight(C)}px"><canvas data-chart="${json}" role="img" aria-label="${esc(C.title)}"></canvas></div>
+        <div class="ep-tacts"><button class="btn btn-sm" data-ep="open-chart" data-chart="${json}">${icon("arrow", 13)} Open in split view</button><button class="btn btn-sm" data-ep="csv-chart" data-chart="${json}">${icon("download", 13)} Export CSV</button></div></div>`;
+    }
+    if (b.file) {
+      const F = b.file, id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, c = chat();
+      (c.files = c.files || {})[id] = F; persist();
+      const meta = F.kind === "sheet" ? `${FT.sheet[1]} · ${plural(F.table.rows.length, "row")}` : `${FT.doc[1]} · ${F.date}`;
+      return `<div class="ep-file" data-ep="open-file" data-f="${id}" role="button" tabindex="0"><span class="ep-ft ${F.kind}">${FT[F.kind][0]}</span><span class="ep-file-t"><b>${esc(F.name)}</b><small>${esc(meta)}</small></span>
+        <button class="btn btn-sm" data-ep="dl-file" data-f="${id}">${icon("download", 13)} Download</button></div>`;
+    }
     if (b.p) return `<p>${md(b.p)}</p>`;
     if (b.h) return `<h4>${esc(b.h)}</h4>`;
     if (b.ul) return `<ul>${b.ul.map((x) => `<li>${md(x)}</li>`).join("")}</ul>`;
@@ -245,7 +628,7 @@
     if (b.cta) return `<div class="ep-cta">${b.cta.map(([l, h]) => (h.startsWith("ws:") ? `<button class="btn btn-sm" data-ep="ws" data-id="${esc(h.slice(3))}">${esc(l)} ${icon("arrow", 13)}</button>` : `<a class="btn btn-sm" href="${h}">${esc(l)} ${icon("arrow", 13)}</a>`)).join("")}</div>`;
     if (b.table) {
       const id = `t${++tid}`, T = b.table; tables[id] = T;
-      const acts = `<div class="ep-tacts"><button class="btn btn-sm" data-ep="csv" data-t="${id}">${icon("download", 13)} Export CSV</button>${W && !T.noSave ? `<button class="btn btn-sm" data-ep="save" data-t="${id}">${icon("doc", 13)} Save as report</button>` : ""}</div>`;
+      const acts = `<div class="ep-tacts"><button class="btn btn-sm" data-ep="sheet" data-t="${id}">${icon("arrow", 13)} Open as spreadsheet</button><button class="btn btn-sm" data-ep="csv" data-t="${id}">${icon("download", 13)} Export CSV</button>${W && !T.noSave ? `<button class="btn btn-sm" data-ep="save" data-t="${id}">${icon("doc", 13)} Save as report</button>` : ""}</div>`;
       if (T.hidden) return acts;
       const cell = (r, c) => esc(typeof r[c.k] === "number" ? r[c.k].toLocaleString("en-GB") : r[c.k]);
       return `<div class="ep-table"><table><thead><tr>${T.cols.map((c) => `<th class="${c.n ? "r" : ""}">${esc(c.l)}</th>`).join("")}</tr></thead><tbody>${T.rows.map((r, i) => `<tr${i >= 8 ? ' class="more" hidden' : ""}>${T.cols.map((c) => `<td class="${c.n ? "r" : ""}">${cell(r, c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -272,7 +655,7 @@
         <textarea id="ed-in" rows="1" aria-label="Ask ${MODEL}"></textarea>
         <div class="ed-row"><div class="ed-src" id="ed-src"></div><button class="ed-send" type="submit" aria-label="Send">${sendIco}</button></div>
       </form>
-      <div class="ed-foot">Powered by <b>${MODEL}</b> · <kbd>⌘J</kbd></div>
+      <div class="ed-foot" id="ed-foot">Powered by <b>${curModel().n}</b> · <kbd>⌘J</kbd></div>
     </div>
     <aside class="ember-panel" id="ember-panel" aria-label="${MODEL}" hidden>
       <header class="ep-head"><span class="ep-badge" aria-hidden="true"><span class="barry-orb" data-orb data-orb-state="live"></span></span><span class="ep-title" id="ep-title"></span>
@@ -282,12 +665,66 @@
       <div class="ep-body" id="ep-body" aria-live="polite"></div>
       <form class="ep-form" id="ep-form" autocomplete="off">
         <textarea id="ep-in" rows="1" placeholder="Ask a follow-up…" aria-label="Ask a follow-up"></textarea>
-        <div class="ed-row"><div class="ed-src" id="ep-src"></div><button class="ed-send" type="submit" aria-label="Send">${sendIco}</button></div>
+        <div class="ed-row"><div class="ed-src" id="ep-src"></div><button type="button" class="ep-model" data-ember-model aria-haspopup="menu" title="Change model"><span class="mdl-n">${modelLabel()}</span>${icon("down", 13)}</button><button class="ed-send" type="submit" aria-label="Send">${sendIco}</button></div>
       </form>
       <div class="ep-note" id="ep-note"></div>
     </aside>`);
   const dock = $("#ember-dock"), panel = $("#ember-panel"), edIn = $("#ed-in"), epIn = $("#ep-in"), body = $("#ep-body");
   document.body.classList.add("has-ember");
+  /* ── Split view: a document, spreadsheet or chart opens on the right of the chat ── */
+  document.body.insertAdjacentHTML("beforeend", `<section class="ember-doc" id="ember-doc" aria-label="Document" hidden>
+      <div class="edc-resize" data-edc-resize title="Drag to resize"></div>
+      <header class="edc-head"><span class="ep-ft" id="edc-ft"></span><div class="edc-t"><b id="edc-name"></b><small id="edc-meta"></small></div>
+        <div class="edc-seg" id="edc-seg"></div>
+        <button class="btn btn-sm" data-ep="edc-dl">${icon("download", 13)} Download</button>
+        <button class="ep-ic" data-ep="edc-close" title="Close" aria-label="Close document">${icon("x", 15)}</button></header>
+      <div class="edc-body" id="edc-body"></div>
+    </section>`);
+  const docEl = $("#ember-doc");
+  let openDoc = null; // { kind, name, ... , id? }
+  const colName = (i) => { let r = "", n = i + 1; while (n > 0) { const m = (n - 1) % 26; r = String.fromCharCode(65 + m) + r; n = Math.floor((n - 1) / 26); } return r; };
+  function sheetHTML(T) {
+    const rows = [T.cols.map((c) => c.l), ...T.rows.map((r) => T.cols.map((c) => r[c.k]))];
+    return `<div class="edc-sheet"><table><thead><tr><th class="rn"></th>${T.cols.map((_, i) => `<th>${colName(i)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((r, ri) => `<tr class="${ri ? "" : "hdr"}"><th class="rn">${ri + 1}</th>${r.map((v, ci) => `<td class="${ri && typeof v === "number" ? "num" : ""}">${esc(typeof v === "number" ? v.toLocaleString("en-GB") : v == null ? "" : v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  function renderDoc() {
+    const F = openDoc; if (!F) return;
+    $("#edc-ft").className = `ep-ft ${F.kind}`; $("#edc-ft").textContent = FT[F.kind][0];
+    $("#edc-name").textContent = F.name;
+    $("#edc-meta").textContent = F.kind === "sheet" ? `${FT.sheet[1]} · ${plural(F.table.rows.length, "row")} · ${plural(F.table.cols.length, "column")}` : F.kind === "chart" ? `${FT.chart[1]} · ${F.spec.sub}` : `${FT.doc[1]} · ${F.date}`;
+    $("#edc-seg").innerHTML = F.kind === "chart" ? `<div class="edc-tabs"><button class="${F.view !== "table" ? "on" : ""}" data-ep="edc-view" data-v="chart">Chart</button><button class="${F.view === "table" ? "on" : ""}" data-ep="edc-view" data-v="table">Table</button></div>` : "";
+    const b = $("#edc-body");
+    if (F.kind === "sheet") b.innerHTML = sheetHTML(F.table);
+    else if (F.kind === "chart") b.innerHTML = `<div class="edc-chart">${F.view === "table" ? tableHTML(specTable(F.spec), true) : `<div class="ep-chart-h"><b>${esc(F.spec.title)}</b><small>${esc(F.spec.sub)}</small></div><div class="ep-chart-box big"><canvas data-chart="${esc(JSON.stringify(F.spec))}" role="img" aria-label="${esc(F.spec.title)}"></canvas></div>${tableHTML(specTable(F.spec), true)}`}</div>`;
+    else b.innerHTML = `<div class="edc-page"><article class="edc-paper" contenteditable="true" spellcheck="true" aria-label="Document text"><h1>${esc(F.title)}</h1><p class="edc-date">${esc(F.date)} · ${esc(MODEL)}</p>${F.blocks.map((x) => x.chart ? `<div class="ep-chart-box" style="height:${chartHeight(x.chart)}px"><canvas data-chart="${esc(JSON.stringify(x.chart))}" role="img" aria-label="${esc(x.chart.title)}"></canvas></div>` : blockHTML(x)).join("")}</article></div>`;
+    hydrate(b); b.scrollTop = 0;
+    $$(".ep-file").forEach((c) => c.classList.toggle("open", !!F.id && c.dataset.f === F.id));
+  }
+  function showDoc(F) {
+    if (!F) return;
+    openDoc = F; docEl.hidden = false; document.body.classList.add("ember-split"); renderDoc();
+  }
+  function openFile(id) { const F = (chat().files || {})[id]; if (!F) { A.toast("Ask again to open this file. Files from an earlier chat aren't kept"); return; } showDoc(Object.assign({ id }, F)); }
+  function closeDoc() { openDoc = null; docEl.hidden = true; document.body.classList.remove("ember-split"); $$(".ep-file.open").forEach((c) => c.classList.remove("open")); }
+  function downloadDoc(F) {
+    const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    if (F.kind === "sheet") { download(F.table); return A.toast(`${F.table.name} downloaded as CSV`); }
+    if (F.kind === "chart") { download(specTable(F.spec)); return A.toast(`${F.spec.title} downloaded as CSV`); }
+    // A Word-readable file: the page as HTML (Word opens .doc files written this way). Edits made in the pane are kept.
+    const paper = $(".edc-paper"), html = paper ? paper.innerHTML.replace(/<canvas[^>]*><\/canvas>/g, "") : "";
+    save(new Blob([`<html><head><meta charset="utf-8"><title>${esc(F.title)}</title></head><body style="font-family:Calibri,Arial,sans-serif">${html}</body></html>`], { type: "application/msword" }), F.name.replace(/\.docx$/, ".doc"));
+    A.toast(`${F.name.replace(/\.docx$/, ".doc")} downloaded`);
+  }
+  // Drag the pane's left edge to resize it.
+  docEl.addEventListener("pointerdown", (ev) => {
+    if (!ev.target.closest("[data-edc-resize]")) return;
+    ev.preventDefault(); document.body.classList.add("edc-resizing");
+    const move = (e) => { const w = Math.max(380, Math.min(window.innerWidth * 0.7, window.innerWidth - e.clientX)); document.documentElement.style.setProperty("--edc-w", w + "px"); };
+    const up = () => { document.body.classList.remove("edc-resizing"); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  });
+
 
   const srcChips = () => ctxFor().src.map(([ic, l]) => { const on = srcOn[l] !== false; return `<button type="button" class="ed-chip${on ? " on" : ""}" data-ep="src" data-l="${esc(l)}" aria-pressed="${on}">${icon(ic, 13)}${esc(l)}</button>`; }).join("");
   function refreshContext() {
@@ -295,7 +732,7 @@
     $("#ed-sugs").innerHTML = c.sugs.map(([ic, q]) => `<button type="button" class="ed-sug" role="listitem" data-ember-ask="${esc(q)}">${icon(ic, 14)}${esc(q)}</button>`).join("");
     $("#ed-src").innerHTML = srcChips(); $("#ep-src").innerHTML = srcChips();
     edIn.placeholder = dock.classList.contains("open") ? `Ask about ${orgName()}'s ${c.topic}, or "${c.sugs[0][1].toLowerCase().replace(/\?$/, "")}"…` : c.sugs[0][1];
-    $("#ep-note").innerHTML = `Answers use ${esc(orgName())}'s data · Powered by <b>${MODEL}</b>`;
+    $("#ep-note").innerHTML = `Answers use ${esc(orgName())}'s data · ${esc(curModel().n)} · names stay hidden`;
     // A client can have Ember switched off in their portal settings.
     const off = A.isClient() && W && W.ws().portal && W.ws().portal.sections.ember === false;
     if (off && !panel.hidden) closePanel();
@@ -305,12 +742,12 @@
   function openDock() { if (dock.classList.contains("open")) return; dock.classList.add("open"); refreshContext(); }
   function closeDock() { if (edIn.value.trim()) return; dock.classList.remove("open"); refreshContext(); }
   function openPanel() { panel.hidden = false; document.body.classList.add("ember-open"); dock.hidden = true; dock.classList.remove("open"); renderTitle(); }
-  function closePanel() { panel.hidden = true; document.body.classList.remove("ember-open"); dock.hidden = false; refreshContext(); }
+  function closePanel() { closeDoc(); panel.hidden = true; document.body.classList.remove("ember-open"); dock.hidden = false; refreshContext(); }
   const renderTitle = () => { $("#ep-title").textContent = chat().title || "New chat"; };
   function renderHistory() {
     body.innerHTML = chat().turns.map((t) => `<div class="ep-q">${esc(t.q)}</div><div class="ep-a">${t.html}</div>`).join("")
       || `<div class="ep-empty"><span class="barry-orb" data-orb data-orb-state="live"></span><b>Ask anything about ${esc(orgName())}</b><span>Ember answers from the same data as your dashboard.</span></div>`;
-    body.scrollTop = body.scrollHeight;
+    hydrate(body); body.scrollTop = body.scrollHeight;
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
   // Follow new text only while you're at the bottom. Scroll up and it stops pulling you down;
@@ -322,17 +759,44 @@
   body.addEventListener("wheel", (e) => { if (e.deltaY < 0) follow = false; }, { passive: true });
   let busy = false;
 
+  // Everything the admin can see, as one snapshot for the hosted model. Pseudonyms, roles and teams only:
+  // no names or emails of employees or admins go out.
+  function adminContext() {
+    const safe = (f) => { try { return f(); } catch { return null; } };
+    const B = BB(), T = TK(), a = ADM(), R = window.BARRY_ROLLOUT;
+    return {
+      workspace: orgName(), view: A.isClient() ? "client" : "partner", page: A.page, products: W ? D.clients.filter((c) => c.id === W.dataWs()).map((c) => c.products)[0] : null,
+      billing: safe(() => { const pl = B.planNow(), u = B.usage(); return { plan: pl.n, seats: pl.seats, maxSeats: pl.max, monthlyEUR: pl.q.total, perSeatEUR: pl.q.perSeat, annual: pl.yearly, ownKeys: pl.byok, shield: pl.shield, rl: pl.rlOn ? pl.pkg : null, extraUsage: { on: pl.extra, capEUR: pl.cap, usedEUR: Math.round(u.extraUsed) }, voiceMinutes: { used: Math.round(u.minutes), included: u.freeMin === Infinity ? "unlimited" : u.freeMin }, simulationRuns: pl.rlOn ? { used: Math.round(u.runs), included: u.runsIncluded } : null, usageForecastEUR: Math.round(u.forecast) }; }),
+      monitor: safe(() => ({ live: D.org.seatsLive, seats: D.org.seats, notDeployed: R ? R.notDeployed().length : null, latestVersion: R ? R.latest : null, sample: a ? a.monitorRows().rows.map((r) => ({ id: r.id, team: r.team, status: r.stl, version: r.ver || null })) : null })),
+      blueprint: has("m") ? safe(() => ({ observedHours: D.blueprint.observed, aiCouldTakeHours: D.blueprint.ready, teams: D.blueprint.teams.map((x) => ({ team: x[0], hours: x[1] })) })) : null,
+      processes: has("m") ? safe(() => D.processes.filter((p) => p.status === "analysed").map((p) => ({ name: p.name, team: p.team, runsPerWeek: p.runs, minutes: p.avg, aiPercent: p.auto, people: p.people }))) : null,
+      security: has("s") ? safe(() => ({ openAlerts: openF().map((f) => ({ id: f.id, sev: f.sev, title: f.title, person: f.emp, team: (emp(f.emp) || {}).dept })), grade: grade()[0], tools: D.security.tools.map((x) => ({ name: x.name, status: x.status, users: x.users, sessions: x.sessions })) })) : null,
+      people: safe(() => W.insightRows().map((r) => ({ id: r.e.id, team: r.team, tier: r.tier, monitor: r.status, hours: r.hours, aiPercent: r.potential, alerts: r.alerts }))),
+      members: safe(() => { const ms = a.members(); return { total: ms.length, byTier: Object.fromEntries(Object.keys(W.TIER).map((k) => [k, ms.filter((m) => m.tier === k).length])), invitesPending: ms.filter((m) => m.status === "invited").length, maxSeats: ms.filter((m) => m.seat === "max").length }; }),
+      groups: safe(() => a.groups().map((g) => ({ name: g.name, department: !!g.dept, members: g.members.length }))),
+      tasks: safe(() => ({ automatic: T.auto(), open: T.list().filter((x) => x.status === "open").map((x) => ({ id: x.id, kind: x.kind, title: x.title, team: x.team, people: x.people })), done: T.list().filter((x) => x.status !== "open").length, suggestions: T.suggestions() })),
+      knowledge: safe(() => ({ version: D.kb.live, areas: D.knowledge.map((k) => ({ name: k.name, count: k.count, state: k.state })) })),
+      agents: has("r") ? safe(() => D.agents.map((x) => ({ name: x.name, status: x.status, score: x.score }))) : null,
+      settings: safe(() => ({ inviteLink: a.link().on, defaultTier: a.defaultTier(), portal: { open: a.portal().on, sections: a.portal().sections } })),
+      audit: safe(() => a.auditRows().slice(0, 10).map((e) => ({ when: e[0], what: e[2], category: e[3], severity: e[4] }))),
+      reports: W ? W.REPORTS.map((r) => r.name) : null
+    };
+  }
   async function remote(q) {
     const url = window.BARRY_EMBER_ENDPOINT; if (!url) return null;
     try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q, workspace: orgName(), page: A.page, history: chat().turns.slice(-6).map((t) => t.q) }) });
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q, model: { provider: curModel().p, id: curModel().id, effort: curModel().e ? mdl.effort : null }, workspace: orgName(), page: A.page, history: chat().turns.slice(-6).map((t) => t.q), context: adminContext() }) });
       if (!r.ok) return null; const j = await r.json(); if (!j || !j.answer) return null;
-      return { src: "your workspace data", steps: [`Asked ${MODEL}`], follow: [],
+      return { src: "your workspace data", steps: [`Asked ${curModel().n}`], follow: [],
         blocks: String(j.answer).split(/\n{2,}/).map((p) => (/^\s*[-*] /.test(p) ? { ul: p.split(/\n/).map((x) => x.replace(/^\s*[-*]\s*/, "")).filter(Boolean) } : { p })) };
     } catch { return null; }
   }
   async function ask(q) {
     q = String(q || "").trim(); if (!q || busy) return;
+    // "Create a task" and "build a report" start the step-by-step builders.
+    // Any wording works: "can you help me start a task", "set up a task for Finance", "make me a report on alerts".
+    if (/\b(start|create|make|build|set ?up|new|send( out)?|launch|draft|write|raise|add|kick off)\b[^.?!]{0,32}\btasks?\b/i.test(q) && !/\b(automatic|auto|collection|show|list|open tasks|chase|how many|status|suggest)/i.test(q)) { startTaskBuilder(q); return; }
+    if (/\b(create|make|build|set ?up|new|draft|write|design|start|put together)\b[^.?!]{0,32}\breports?\b/i.test(q) && !/\b(run|schedule|export|show|list|delete|remove)\b/i.test(q)) { startBuilder(q); return; }
     busy = true; openPanel();
     const c = chat();
     if (!c.turns.length) { c.title = q.length > 60 ? q.slice(0, 57) + "…" : q; renderTitle(); body.innerHTML = ""; }
@@ -352,8 +816,10 @@
         const plain = html.replace(/<\/li>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         for (let i = 0; i < plain.length; i += 5) { el.textContent = plain.slice(0, i); if (i % 40 === 0) stick(); await sleep(9); }
         el.innerHTML = html;
-      } else { out.insertAdjacentHTML("beforeend", `<div class="ep-blk fade">${html}</div>`); await sleep(110); }
+      } else { out.insertAdjacentHTML("beforeend", `<div class="ep-blk fade">${html}</div>`); hydrate(out); await sleep(110); }
       stick();
+      // A new document or spreadsheet opens beside the chat, like the Barry app.
+      if (b.file) { const card = $$(".ep-file", out).pop(); if (card) openFile(card.dataset.f); }
     }
     if (res.follow && res.follow.length) out.insertAdjacentHTML("beforeend", `<div class="ep-follow">${res.follow.map((f) => `<button class="ed-sug" data-ember-ask="${esc(f)}">${icon("arrow", 13)}${esc(f)}</button>`).join("")}</div>`);
     out.classList.remove("streaming"); stick();
@@ -404,12 +870,12 @@
     out.innerHTML = html; out.classList.remove("streaming"); out.classList.add("eb-turn"); stick();
     c.turns.push({ q: q || "", html }); c.turns = c.turns.slice(-20); persist();
   }
-  function startBuilder() {
+  // The builders carry on in the chat that's open, under the person's own words.
+  function startBuilder(q) {
     if (busy) return; T = null;
-    if (chat().turns.length) { all[wsKey()] = { title: "", turns: [] }; persist(); renderHistory(); }
     B = { step: "src" };
     const src = sources();
-    say("Build a custom report", `<p>Let's build a report for <b>${esc(orgName())}</b>. I'll ask three quick questions. <b>What should it show?</b></p>${chips("src", src.map((x) => [x.k, x.l, x.ic]))}<p class="ep-fine">Or type what you need, for example "alerts by severity".</p>`);
+    say(typeof q === "string" && q ? q : "Build a custom report", `<p>Let's build a report for <b>${esc(orgName())}</b>. I'll ask three quick questions. <b>What should it show?</b></p>${chips("src", src.map((x) => [x.k, x.l, x.ic]))}<p class="ep-fine">Or type what you need, for example "alerts by severity".</p>`);
   }
   const srcOf = () => sources().find((x) => x.k === B.src);
   function pick(kind, v, label) {
@@ -453,11 +919,10 @@
   const TB = () => window.BARRY_TASKS && window.BARRY_TASKS.builder;
   const TKINDS = [["collect", "Upload a document", "upload"], ["ask", "Answer a few questions", "help"], ["call", "Talk it through with Barry", "agent"], ["pulse", "A monthly check-in", "clock"]];
   const tsay = (q, html) => say(q, html, "Custom task");
-  function startTaskBuilder() {
+  function startTaskBuilder(q) {
     if (busy || !TB()) return;
-    if (chat().turns.length) { all[wsKey()] = { title: "", turns: [] }; persist(); renderHistory(); }
     B = null; T = { step: "kind" };
-    tsay("Build a custom task", `<p>Let's set up a task for <b>${esc(orgName())}</b>. Three quick questions. <b>What should people do?</b></p>${chips("tk-kind", TKINDS.filter((k) => k[0] !== "call" || !window.BARRY_FEATURE || window.BARRY_FEATURE("calls")))}<p class="ep-fine">Or type what you want to find out, for example "how Finance handles invoices with no PO number".</p>`);
+    tsay(typeof q === "string" && q ? q : "Build a custom task", `<p>Let's set up a task for <b>${esc(orgName())}</b>. Three quick questions. <b>What should people do?</b></p>${chips("tk-kind", TKINDS.filter((k) => k[0] !== "call" || !window.BARRY_FEATURE || window.BARRY_FEATURE("calls")))}<p class="ep-fine">Or type what you want to find out, for example "how Finance handles invoices with no PO number".</p>`);
   }
   function askWho(q) {
     T.step = "who";
@@ -554,7 +1019,7 @@
     const el = ev.target.closest("[data-ep]"); if (!el) return;
     const k = el.dataset.ep;
     if (k === "close") closePanel();
-    if (k === "new") { B = null; T = null; all[wsKey()] = { title: "", turns: [] }; persist(); renderTitle(); renderHistory(); epIn.focus(); }
+    if (k === "new") { closeDoc(); B = null; T = null; all[wsKey()] = { title: "", turns: [] }; persist(); renderTitle(); renderHistory(); epIn.focus(); }
     if (k === "rename") { const t = $("#ep-title"); t.contentEditable = "true"; t.focus(); document.getSelection().selectAllChildren(t); }
     if (k === "src") { const l = el.dataset.l, on = srcOn[l] === false; srcOn[l] = on; $$("[data-ep='src']").forEach((b) => { if (b.dataset.l === l) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }); }
     if (k === "more") { $$("tr.more", el.parentElement).forEach((r) => { r.hidden = false; }); el.remove(); }
@@ -564,13 +1029,34 @@
       else if (W) { location.hash = W.saveSnapshot(T.name, T.cols, T.rows); A.toast(`Saved "${T.name}" to Reports`); }
     }
     if (k === "ws" && W) W.switchTo(el.dataset.id, "#/home");
+    if (k === "open-file") { if (ev.target.closest("[data-ep='dl-file']")) return; openFile(el.dataset.f); }
+    if (k === "dl-file") { ev.stopPropagation(); const F = (chat().files || {})[el.dataset.f]; if (!F) return A.toast("Ask again to download this file"); if (!openDoc || openDoc.id !== el.dataset.f) openFile(el.dataset.f); downloadDoc(openDoc); }
+    if (k === "open-chart") { try { const C = JSON.parse(el.dataset.chart); showDoc({ kind: "chart", name: C.title, spec: C, view: "chart" }); } catch { /* bad spec */ } }
+    if (k === "csv-chart") { try { const C = JSON.parse(el.dataset.chart); download(specTable(C)); A.toast(`${C.title} exported`); } catch { /* bad spec */ } }
+    if (k === "sheet") { const T = tables[el.dataset.t]; if (!T) return A.toast("Ask again to open this table"); showDoc({ kind: "sheet", name: `${T.name}.xlsx`, table: T }); }
+    if (k === "act-do" || k === "act-no") {
+      const act = pending[el.dataset.a], box = el.closest(".ep-confirm"), ans = el.closest(".ep-a");
+      if (!act) { A.toast("Ask again to make this change. Changes from an earlier visit aren't kept"); return; }
+      delete pending[el.dataset.a];
+      let msg = "Cancelled. Nothing changed.";
+      if (k === "act-do") { try { msg = act.run() || "Done"; } catch (e) { msg = "That didn't work. Try it on the page instead."; } A.toast(msg); }
+      if (box) box.outerHTML = `<p class="ep-done ${k === "act-do" ? "ok" : ""}">${icon(k === "act-do" ? "check" : "x", 13)} ${esc(msg)}</p>`;
+      const all2 = $$(".ep-a", body), i = all2.indexOf(ans), c = chat(); if (ans && i >= 0 && c.turns[i]) { c.turns[i].html = ans.innerHTML; persist(); }
+      if (k === "act-do") setTimeout(() => window.dispatchEvent(new HashChangeEvent("hashchange")), 50); // redraw the page with the change
+      return;
+    }
+    if (k === "edc-close") closeDoc();
+    if (k === "edc-dl" && openDoc) downloadDoc(openDoc);
+    if (k === "edc-view" && openDoc) { openDoc.view = el.dataset.v; renderDoc(); }
   });
+  document.addEventListener("keydown", (ev) => { const card = ev.target.closest && ev.target.closest(".ep-file"); if (card && (ev.key === "Enter" || ev.key === " ") && ev.target === card) { ev.preventDefault(); openFile(card.dataset.f); } });
   $("#ep-title").addEventListener("blur", (ev) => { ev.target.contentEditable = "false"; chat().title = ev.target.textContent.trim().slice(0, 80) || chat().title; persist(); renderTitle(); });
   $("#ep-title").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.target.blur(); } });
   document.addEventListener("keydown", (ev) => {
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "j") { ev.preventDefault(); if (!panel.hidden) epIn.focus(); else { openDock(); edIn.focus(); } }
     if (ev.key === "Escape") {
       if (dock.classList.contains("open")) { edIn.value = ""; edIn.blur(); closeDock(); }
+      else if (openDoc && !docEl.contains(document.activeElement)) closeDoc();
       else if (!panel.hidden && panel.contains(document.activeElement)) closePanel();
     }
   });
@@ -578,5 +1064,49 @@
   renderTitle(); renderHistory(); refreshContext();
   // Start a new conversation, like the + button (Home's search box uses this). Does nothing mid-answer.
   function fresh() { if (busy) return false; B = null; T = null; all[wsKey()] = { title: "", turns: [] }; persist(); renderTitle(); renderHistory(); return true; }
-  window.BARRY_EMBER = { ask, open: openPanel, close: closePanel, build: startBuilder, buildTask: startTaskBuilder, fresh };
+  /* Model menu: opens from any [data-ember-model] button (the side panel, and the question box on Home). */
+  let menu = null, more = false;
+  const menuRows = (list) => list.map((m) => `<button type="button" class="mm-row${m.p === mdl.p && m.id === mdl.id ? " on" : ""}" role="menuitemradio" aria-checked="${m.p === mdl.p && m.id === mdl.id}" data-mm="${m.p}|${m.id}"><span class="mm-n">${esc(m.n)}${m.d ? `<small>${esc(m.d)}</small>` : ""}</span>${m.p === "barry" ? '<span class="mm-tag">Default</span>' : ""}${m.p === mdl.p && m.id === mdl.id ? icon("check", 14) : ""}</button>`).join("");
+  function menuHTML() {
+    const m = curModel();
+    return `<div class="mm-h">Model</div>${menuRows(MODELS.filter((x) => x.f))}
+      <button type="button" class="mm-row mm-more" data-mm="more" aria-expanded="${more}"><span class="mm-n">More models</span>${icon("down", 13)}</button>
+      ${more ? `<div class="mm-extra">${menuRows(MODELS.filter((x) => !x.f))}</div>` : ""}
+      ${m.e ? `<div class="mm-sep"></div><div class="mm-h">Effort</div><div class="mm-eff" role="radiogroup" aria-label="Effort">${EFFORTS.map(([k, l]) => `<button type="button" role="radio" aria-checked="${mdl.effort === k}" class="${mdl.effort === k ? "on" : ""}" data-mm-eff="${k}">${l}</button>`).join("")}</div>` : ""}
+      <p class="mm-fine">Every model gets pseudonyms, roles and teams only. ${window.BARRY_EMBER_ENDPOINT ? "" : "In this demo answers are worked out in the browser; with the backend connected, questions go to the model you pick."}</p>`;
+  }
+  function placeMenu(anchor) {
+    const r = anchor.getBoundingClientRect(), h = menu.offsetHeight, w = menu.offsetWidth;
+    const up = r.top - h - 8 > 8 && (r.bottom + h + 8 > innerHeight || r.top > innerHeight / 2);
+    menu.style.top = (up ? r.top - h - 8 : r.bottom + 8) + "px";
+    menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
+  }
+  function openMenu(anchor) {
+    if (!menu) { menu = document.createElement("div"); menu.className = "mm"; menu.setAttribute("role", "menu"); document.body.appendChild(menu); }
+    menu.innerHTML = menuHTML(); menu.hidden = false; menu._a = anchor; placeMenu(anchor);
+    $$("[data-ember-model]").forEach((b) => b.setAttribute("aria-expanded", String(b === anchor)));
+  }
+  const closeMenu = () => { if (menu) menu.hidden = true; $$("[data-ember-model]").forEach((b) => b.setAttribute("aria-expanded", "false")); };
+  function setModel(next, quiet) {
+    mdl = Object.assign({}, mdl, next); try { localStorage.setItem(MKEY, JSON.stringify(mdl)); } catch { /* private mode */ }
+    $$("[data-ember-model] .mdl-n").forEach((n) => { n.innerHTML = modelLabel(); });
+    const f = $("#ed-foot"); if (f) f.innerHTML = `Powered by <b>${esc(curModel().n)}</b> · <kbd>⌘J</kbd>`;
+    refreshContext();
+    if (!quiet) A.toast(`Ember now uses ${curModel().n}${curModel().e ? ` · ${effortName()} effort` : ""}`);
+  }
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-ember-model]");
+    if (btn) { ev.preventDefault(); ev.stopPropagation(); if (menu && !menu.hidden && menu._a === btn) closeMenu(); else openMenu(btn); return; }
+    if (!menu || menu.hidden) return;
+    if (!menu.contains(ev.target)) { closeMenu(); return; }
+    const row = ev.target.closest("[data-mm]"), eff = ev.target.closest("[data-mm-eff]");
+    if (row && row.dataset.mm === "more") { more = !more; menu.innerHTML = menuHTML(); placeMenu(menu._a); return; }
+    if (row) { const [p, id] = row.dataset.mm.split("|"); setModel({ p, id }); menu.innerHTML = menuHTML(); placeMenu(menu._a); if (!MODELS.find((m) => m.p === p && m.id === id).e) closeMenu(); return; }
+    if (eff) { setModel({ effort: eff.dataset.mmEff }); menu.innerHTML = menuHTML(); placeMenu(menu._a); }
+  }, true);
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menu && !menu.hidden) { ev.stopImmediatePropagation(); closeMenu(); } }, true);
+  window.addEventListener("resize", closeMenu); window.addEventListener("hashchange", closeMenu);
+  $$("[data-ember-model] .mdl-n").forEach((n) => { n.innerHTML = modelLabel(); }); // Home may have drawn before Ember loaded
+
+  window.BARRY_EMBER = { ask, open: openPanel, close: closePanel, build: startBuilder, buildTask: startTaskBuilder, fresh, modelLabel, model: () => ({ provider: curModel().p, id: curModel().id, name: curModel().n, effort: curModel().e ? mdl.effort : null }) };
 })();
