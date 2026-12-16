@@ -1556,7 +1556,7 @@ Write in the language the person uses.` }],
   // bills you directly.
   const hasService = k => { const s = ui.monitor && Array.isArray(ui.monitor.services) ? ui.monitor.services : null; return !s || s.includes(k); };
   const SPK_TONES = ["#5B5BD6", "#E8745C", "#4E8A6C", "#C08A2E", "#8A5CC0", "#2F7A9A", "#B4352A", "#6B7A5E"];
-  const MEET_STEPS = [["speakers", "Separating speakers"], ["voices", "Recognising voices"], ["report", "Writing the report"]];
+  const MEET_STEPS = [["transcribe", "Transcribing the recording"], ["voices", "Recognising voices"], ["report", "Writing the summary"]];
   ui.rec = null;
   const meetingById = id => String(id || "").startsWith("sh-") ? sharedMeeting(String(id).slice(3)) : (S.meetings || []).find(m => m.id === id);
   const fmtDur = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${String(x).padStart(2, "0")}s` : `${x}s`; };
@@ -1628,17 +1628,19 @@ Write in the language the person uses.` }],
   function meetEmptyHTML() {
     const src = (((ui.keys || {}).sources) || {}).elevenlabs;
     return `<div class="mt-empty"><div class="orb mt-orb" data-orb="listening" aria-hidden="true"></div><h2>Record any meeting or call</h2>
-      <p>Barry writes the transcript as people talk, then the report: decisions, action items and who said what.</p>
+      <p>Barry records the meeting. When you stop, it transcribes the recording with speakers and writes a short summary and the action items.</p>
       <button class="mt-recpill big" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" aria-hidden="true"></span><span>Start recording</span></button>
       <p class="mt-consent">${icon("info")}Let everyone know the meeting is being transcribed.</p>
       ${src ? "" : `<div class="mt-key">${icon("key")}<span>Add an ElevenLabs API key to transcribe meetings.</span><button class="btn sm" data-action="open-settings-tab" data-tab="models">Add key</button></div>`}</div>`;
   }
   function meetLivePaneHTML() {
     const r = ui.rec;
-    return `<div class="mt-pane-h"><span class="mt-pane-live"><i class="live-dot rec"></i>${r.paused ? "Paused" : "Recording"} · ${r.system ? "microphone and computer audio" : "microphone"}</span><span class="grow"></span><button class="btn primary" data-action="meet-stop">${icon("check")}Stop and write the report</button></div>
-      <div class="mt-detail mt-livepane"><div class="mt-live-top"><div class="orb mt-orb sm" id="mt-orb" data-orb="listening" aria-hidden="true"></div><div><div class="mt-clock" id="mt-clock">${clock(r.seconds)}</div><div class="mt-state">${r.status === "starting" ? "Starting…" : "Live transcript"}</div></div></div>
+    return `<div class="mt-pane-h"><span class="mt-pane-live"><i class="live-dot rec"></i>${r.paused ? "Paused" : "Recording"} · ${r.system ? "microphone and computer audio" : "microphone"}</span><span class="grow"></span><button class="btn primary" data-action="meet-stop">${icon("check")}Stop and transcribe</button></div>
+      <div class="mt-detail mt-recpane"><div class="orb mt-orb" id="mt-orb" data-orb="listening" aria-hidden="true"></div>
+        <div class="mt-clock" id="mt-clock">${clock(r.seconds)}</div>
+        <div class="mt-state">${r.status === "starting" ? "Starting…" : r.paused ? "Paused" : "Recording"}</div>
         ${r.note ? `<p class="mt-note">${icon("info")}${esc(r.note)}</p>` : ""}
-        <div class="mt-live" id="mt-live">${meetLiveHTML()}</div></div>`;
+        <p class="mt-rec-hint">When you stop, Barry transcribes the whole recording with speakers, then writes a short summary.</p></div>`;
   }
   function mtTrackPanel(track) { const w = track.clientWidth || 1; return Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / w))); }
   function mtLabelSync(track) { const p = track.children[mtTrackPanel(track)], l = $("#mt-cal-label"); if (p && l && l.textContent !== p.dataset.label) l.textContent = p.dataset.label; }
@@ -1713,14 +1715,6 @@ Write in the language the person uses.` }],
         ${(S.voices || []).length ? `<details class="mt-voices"><summary>Voices Barry knows · ${S.voices.length}</summary><div class="mt-vlist">${S.voices.map(v => `<span class="mt-v"><i>${esc(v.name.charAt(0).toUpperCase())}</i>${esc(v.name)}<button class="icon-btn sm" data-action="voice-forget" data-id="${v.id}" title="Forget this voice">${icon("x")}</button></span>`).join("")}</div></details>` : ""}</aside>
         <section class="mt-main" id="mt-main">${right}</section></div>`;
   }
-  function meetLiveHTML() {
-    const r = ui.rec; if (!r) return "";
-    if (r.liveOff && !r.lines.length) return `<p class="mt-live-off">${esc(r.liveOff)} The recording continues, and the full transcript is written when you stop.</p>`;
-    return `${r.lines.slice(-40).map(l => `<p><time>${clock(l.t)}</time>${esc(l.text)}</p>`).join("")}${r.partial ? `<p class="partial"><time>${clock(r.seconds)}</time>${esc(r.partial)}</p>` : r.lines.length ? "" : `<p class="mt-live-off">Listening…</p>`}`;
-  }
-  function meetRefreshLive() {
-    const box = $("#mt-live"); if (box) { const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.innerHTML = meetLiveHTML(); if (near) box.scrollTop = box.scrollHeight; }
-  }
   function viewMeeting() {
     const mt = meetingById(ui.meetingId);
     if (!mt) return meetEmptyHTML();
@@ -1740,18 +1734,19 @@ Write in the language the person uses.` }],
     if (mt.warn) body += `<p class="mt-note">${icon("info")}${esc(mt.warn)}</p>`;
     if (mt.empty && mt.status !== "failed") body += `<div class="mt-emptyrec">${icon("mic")}<b>Nothing was said in this recording</b><span>Barry didn't hear any speech, so there's no report. Check the microphone in System Settings › Sound, or delete it.</span><button class="btn sm" data-action="meet-delete" data-id="${mt.id}">${icon("trash")}Delete recording</button></div>`;
     if (rp) body += `
-      <section class="mt-sec"><h3>Overview</h3><p class="mt-over">${withNames(mt, rp.overview)}</p></section>
+      <section class="mt-sec mt-sumsec"><h3>Summary</h3><p class="mt-over">${withNames(mt, rp.overview)}</p></section>
+      ${(rp.tasks || []).length ? `<section class="mt-sec"><h3>Action items <small>${rp.tasks.filter((_, i) => done[i]).length} of ${rp.tasks.length} done</small>${mt.shared ? "" : `<span class="grow"></span><button class="lnk-btn" data-action="meet-followup" data-id="${mt.id}">${icon("mail")}Follow-up email</button>${trackerConn() ? `<button class="lnk-btn" data-action="meet-tracker" data-id="${mt.id}">${icon("share")}Create in ${esc(trackerConn().name)}</button>` : ""}`}</h3><ul class="wd-list mt-tasks">${rp.tasks.map((t, i) => `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${mt.id}" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button><div><span class="wd-t">${withNames(mt, t.text)}</span>${t.owner || t.due ? `<small>${[t.owner && plainNames(mt, t.owner), t.due && `Due ${t.due}`].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${t.priority ? `<span class="wd-pr ${/high/i.test(t.priority) ? "high" : /low/i.test(t.priority) ? "low" : "med"}">${esc(t.priority)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}`;
+    else if (mt.status === "processing") body += `<div class="tr-live"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${esc((MEET_STEPS.find(s => s[0] === mt.step) || ["", "Working"])[1])}…</b><p>The transcript and summary appear here in a moment. You can leave this page.</p></div>`;
+    const segs = (mt.segments || []).length ? mt.segments : (mt.live || []).map(l => ({ sp: null, start: l.t, end: l.t + 5, text: l.text }));
+    if (segs.length) body += `<section class="mt-sec"><details class="mt-trans" open><summary><h3>Transcript</h3><small>${segs.length} parts${mt.segments ? "" : " · live transcript"}</small></summary>
+      <div class="mt-lines">${segs.map(s => `<div class="mt-line" ${s.sp ? `style="--c:${spTone(mt, s.sp)}"` : ""}><button class="mt-ts" data-action="meet-play" data-id="${mt.id}" data-s="${s.start}" data-e="${Math.max(s.end, s.start + 4)}" title="Play">${icon("play")}${clock(s.start)}</button><div>${s.sp ? `<b>${esc(spName(mt, s.sp))}</b>` : ""}<p>${esc(s.text)}</p></div></div>`).join("")}</div></details></section>`;
+    if (rp) body += `
+      ${(rp.decisions || []).length ? `<section class="mt-sec"><h3>Decisions</h3><ul class="mt-dec">${rp.decisions.map(d => `<li>${icon("check")}<span>${withNames(mt, d)}</span></li>`).join("")}</ul></section>` : ""}
+      ${(rp.bySpeaker || []).length ? `<section class="mt-sec"><h3>Who said what</h3><div class="mt-who-grid">${rp.bySpeaker.map(b => { const n = parseInt(String(b.speaker).replace(/\D/g, ""), 10), sp = sps[n - 1]; if (!sp) return ""; return `<div class="mt-person" style="--c:${spTone(mt, sp)}"><div class="mt-person-h"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i><b>${esc(spName(mt, sp))}</b><em>${Math.round(100 * ((mt.speakers[sp] || {}).seconds || 0) / total)}% of the talking</em></div>${b.summary ? `<p>${withNames(mt, b.summary)}</p>` : ""}${(b.points || []).length ? `<ul>${b.points.map(p => `<li>${withNames(mt, p)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</div></section>` : ""}
       <section class="mt-sec mt-tags"><h3>Tags <small>Barry uses these as context when you ask about your work</small></h3><div class="mt-taglist">
         ${meetProcs(mt).map(n => `<span class="mt-tag proc" title="Mapped to this process">${icon("process")}<button class="lnk" data-action="proc-ctx" data-name="${esc(n)}">${esc(n)}</button>${mt.shared ? "" : `<button class="x" data-action="proc-unmap-meeting" data-id="${mt.id}" data-name="${esc(n)}" title="Unmap">${icon("x")}</button>`}</span>`).join("")}
         ${meetTags(mt).map((t, i) => `<span class="mt-tag">${icon("tag")}${esc(t)}${mt.shared ? "" : `<button class="x" data-action="meet-tag-rm" data-id="${mt.id}" data-i="${i}" title="Remove tag">${icon("x")}</button>`}</span>`).join("")}
-        ${mt.shared ? "" : `<button class="mt-tag add" data-action="meet-tag-add" data-id="${mt.id}">${icon("plus")}Add tag</button><button class="mt-tag add" data-action="proc-pick" data-kind="meeting" data-id="${mt.id}">${icon("process")}Map to a process</button>`}</div></section>
-      ${(rp.decisions || []).length ? `<section class="mt-sec"><h3>Decisions</h3><ul class="mt-dec">${rp.decisions.map(d => `<li>${icon("check")}<span>${withNames(mt, d)}</span></li>`).join("")}</ul></section>` : ""}
-      ${(rp.tasks || []).length ? `<section class="mt-sec"><h3>Action items <small>${rp.tasks.filter((_, i) => done[i]).length} of ${rp.tasks.length} done</small>${mt.shared ? "" : `<span class="grow"></span><button class="lnk-btn" data-action="meet-followup" data-id="${mt.id}">${icon("mail")}Follow-up email</button>${trackerConn() ? `<button class="lnk-btn" data-action="meet-tracker" data-id="${mt.id}">${icon("share")}Create in ${esc(trackerConn().name)}</button>` : ""}`}</h3><ul class="wd-list mt-tasks">${rp.tasks.map((t, i) => `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${mt.id}" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button><div><span class="wd-t">${withNames(mt, t.text)}</span>${t.owner || t.due ? `<small>${[t.owner && plainNames(mt, t.owner), t.due && `Due ${t.due}`].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${t.priority ? `<span class="wd-pr ${/high/i.test(t.priority) ? "high" : /low/i.test(t.priority) ? "low" : "med"}">${esc(t.priority)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}
-      ${(rp.bySpeaker || []).length ? `<section class="mt-sec"><h3>Who said what</h3><div class="mt-who-grid">${rp.bySpeaker.map(b => { const n = parseInt(String(b.speaker).replace(/\D/g, ""), 10), sp = sps[n - 1]; if (!sp) return ""; return `<div class="mt-person" style="--c:${spTone(mt, sp)}"><div class="mt-person-h"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i><b>${esc(spName(mt, sp))}</b><em>${Math.round(100 * ((mt.speakers[sp] || {}).seconds || 0) / total)}% of the talking</em></div>${b.summary ? `<p>${withNames(mt, b.summary)}</p>` : ""}${(b.points || []).length ? `<ul>${b.points.map(p => `<li>${withNames(mt, p)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</div></section>` : ""}`;
-    else if (mt.status === "processing") body += `<div class="tr-live"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${esc((MEET_STEPS.find(s => s[0] === mt.step) || ["", "Working"])[1])}…</b><p>The transcript and report appear here in a moment. You can leave this page.</p></div>`;
-    const segs = (mt.segments || []).length ? mt.segments : (mt.live || []).map(l => ({ sp: null, start: l.t, end: l.t + 5, text: l.text }));
-    if (segs.length) body += `<section class="mt-sec"><details class="mt-trans" ${rp ? "" : "open"}><summary><h3>Transcript</h3><small>${segs.length} parts${mt.segments ? "" : " · live transcript"}</small></summary>
-      <div class="mt-lines">${segs.map(s => `<div class="mt-line" ${s.sp ? `style="--c:${spTone(mt, s.sp)}"` : ""}><button class="mt-ts" data-action="meet-play" data-id="${mt.id}" data-s="${s.start}" data-e="${Math.max(s.end, s.start + 4)}" title="Play">${icon("play")}${clock(s.start)}</button><div>${s.sp ? `<b>${esc(spName(mt, s.sp))}</b>` : ""}<p>${esc(s.text)}</p></div></div>`).join("")}</div></details></section>`;
+        ${mt.shared ? "" : `<button class="mt-tag add" data-action="meet-tag-add" data-id="${mt.id}">${icon("plus")}Add tag</button><button class="mt-tag add" data-action="proc-pick" data-kind="meeting" data-id="${mt.id}">${icon("process")}Map to a process</button>`}</div></section>`;
     const banner = mt.shared ? `<p class="mt-shared">${icon("share")}Shared with you by <b>${esc(mt.shared.from)}</b>${mt.shared.message ? `: “${esc(mt.shared.message)}”` : ""}. Ask Barry about it any time.</p>`
       : (mt.sharedWith || []).length ? `<p class="mt-shared mine">${icon("users")}Shared with ${mt.sharedWith.map(w => esc(w.name)).join(", ")}${mt.sharedWith.some(w => w.status === "queued") ? " · some are queued until your company's Barry server supports sharing" : ""}</p>` : "";
     return top + `<div class="mt-detail"><h1 class="mt-title">${esc(mt.title || "Meeting")}</h1>${banner}${meta}${steps}${body}</div>`;
@@ -1865,45 +1860,21 @@ Write in the language the person uses.` }],
     if (ui.rec) return;
     const ev = opts.event || null;
     const id = "mt-" + uid(), system = opts.system != null ? !!opts.system : ev && ev.link ? true : (S.meetSource || "call") === "call";
-    ui.rec = { id, seconds: 0, level: 0, lines: [], partial: "", paused: false, status: "starting", note: "", system, retries: 0 };
+    ui.rec = { id, seconds: 0, level: 0, paused: false, status: "starting", note: "", system };
     renderMain();
     let r; try { r = await bridge.call("meetingStart", { id, system }); } catch (e) { r = { ok: false, message: String(e) }; }
     if (!ui.rec || ui.rec.id !== id) return;
     if (!r || !r.ok) { ui.rec = null; renderMain(); toast((r && r.message) || "Couldn't start transcribing"); return; }
     Object.assign(ui.rec, { status: "live", note: r.note || "", system: !!r.system });
     S.meetings = S.meetings || [];
-    S.meetings.unshift({ id, title: ev ? ev.title : `Meeting ${new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`, startedAt: nowISO(), status: "recording", source: r.system ? "call" : "mic", live: [], autoTitle: !ev,
+    S.meetings.unshift({ id, title: ev ? ev.title : `Meeting ${new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`, startedAt: nowISO(), status: "recording", source: r.system ? "call" : "mic", autoTitle: !ev,
       attendees: ev ? (ev.attendees || []).map(a => ({ name: a.name, email: a.email || "", me: !!a.me })) : undefined, eventId: ev ? ev.id : undefined });
-    ui.mtLive = true; ui.view = "meetings"; save(); renderMain(); renderSide(); meetConnect();
-  }
-  async function meetConnect() {
-    const rec = ui.rec; if (!rec || rec.stopping) return;
-    let t; try { t = await bridge.call("meetingToken", {}); } catch { t = null; }
-    if (ui.rec !== rec || rec.stopping) return;
-    if (!t || !t.ok) { rec.liveOff = (t && t.message) || "The live transcript isn't available."; rec.preview = t && t.code === "preview"; if (rec.preview) meetPreviewLive(rec); meetRefreshLive(); return; }
-    const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad${S.meetLang && S.meetLang !== "auto" ? `&language_code=${encodeURIComponent(S.meetLang)}` : ""}&token=${encodeURIComponent(t.token)}`);
-    rec.ws = ws;
-    ws.onopen = () => { rec.wsOpen = true; rec.liveOff = ""; };
-    ws.onmessage = e => {
-      let d; try { d = JSON.parse(e.data); } catch { return; }
-      if (d.message_type === "partial_transcript") rec.partial = d.text || "";
-      else if (d.message_type === "committed_transcript") { if ((d.text || "").trim()) { rec.lines.push({ t: Math.max(0, rec.seconds - 3), text: d.text.trim() }); const mt = meetingById(rec.id); if (mt) { mt.live = rec.lines.slice(); save(); } } rec.partial = ""; }
-      else if (/error|exceeded|rate_limited|unaccepted_terms/.test(d.message_type || "")) { rec.liveOff = d.message_type === "quota_exceeded" ? "ElevenLabs says the transcription quota is used up." : d.message_type === "auth_error" ? "ElevenLabs didn't accept the key." : `Live transcript paused (${d.message_type}).`; }
-      meetRefreshLive();
-    };
-    ws.onclose = () => { rec.wsOpen = false; if (ui.rec === rec && !rec.stopping && rec.retries++ < 20) setTimeout(meetConnect, 1200); };
-  }
-  // Browser preview only: there's no microphone or ElevenLabs here, so the live transcript is simulated.
-  function meetPreviewLive(rec) {
-    const lines = ["Okay, let's start with the partner portal for the MSPs.", "So basically all the mapping would be done via MCP to the model.", "This is exactly what VITG wants, by the way.", "We need the MVP by January thirtieth.", "I'll send Tim the partner agreement before the fifteenth."];
-    let i = 0; rec.liveOff = ""; const tick = () => { if (ui.rec !== rec || rec.stopping) return; if (rec.paused) return setTimeout(tick, 800); const l = lines[i % lines.length]; rec.partial = l.slice(0, Math.ceil(l.length / 2)); meetRefreshLive(); setTimeout(() => { if (ui.rec !== rec) return; rec.partial = ""; rec.lines.push({ t: rec.seconds, text: l }); const mt = meetingById(rec.id); if (mt) mt.live = rec.lines.slice(); meetRefreshLive(); i++; setTimeout(tick, 1600); }, 900); };
-    setTimeout(tick, 600);
+    ui.mtLive = true; ui.view = "meetings"; save(); renderMain(); renderSide();
   }
   function meetEvent(ev) {
     const rec = ui.rec; if (!rec) return;
     if (ev.type === "chunk") {
       rec.seconds = ev.seconds; rec.level = ev.level;
-      if (rec.ws && rec.wsOpen && !rec.paused && ev.pcm) { try { rec.ws.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: ev.pcm, commit: false, sample_rate: 16000 })); } catch {} }
       const c = $("#mt-clock"); if (c) c.textContent = clock(rec.seconds);
       const rc = $("#mt-rec-clock"); if (rc) rc.textContent = clock(rec.seconds);
       const lv = $$("#mt-lvl i"); lv.forEach((b, i) => { const v = rec.paused ? 0.12 : Math.max(0.15, Math.min(1, rec.level * (1.4 + 0.35 * Math.sin(Date.now() / 120 + i * 1.7)))); b.style.transform = `scaleY(${v})`; });
@@ -1917,11 +1888,10 @@ Write in the language the person uses.` }],
   }
   async function meetStop() {
     const rec = ui.rec; if (!rec || rec.stopping) return; rec.stopping = true;
-    if (rec.ws && rec.wsOpen) { try { rec.ws.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: 16000 })); } catch {} setTimeout(() => { try { rec.ws.close(); } catch {} }, 900); }
     let r; try { r = await bridge.call("meetingStop", {}); } catch (e) { r = { ok: false, message: String(e) }; }
     const mt = meetingById(rec.id); ui.rec = null;
     if (!mt) { renderMain(); return; }
-    mt.durationSec = (r && r.seconds) || rec.seconds; mt.live = rec.lines.slice(); mt.status = "processing"; mt.step = "speakers";
+    mt.durationSec = (r && r.seconds) || rec.seconds; mt.status = "processing"; mt.step = "transcribe";
     meetUsageAdd(mt.durationSec); save();
     ui.view = "meeting"; ui.meetingId = mt.id; ui.mtLive = false; render();
     meetProcess(mt.id);
@@ -1932,13 +1902,13 @@ Write in the language the person uses.` }],
     const mt = meetingById(id); if (!mt) return;
     const step = s => { mt.status = "processing"; mt.step = s; save(); if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); };
     try {
-      step("speakers");
+      step("transcribe");
       let r; try { r = await bridge.call("meetingTranscribe", { id, language: S.meetLang && S.meetLang !== "auto" ? S.meetLang : "" }); } catch (e) { r = { ok: false, message: String(e) }; }
       if (r && r.ok && r.result && r.result.language_code) mt.lang = langCode(r.result.language_code); else if (S.meetLang && S.meetLang !== "auto") mt.lang = S.meetLang;
       if (r && r.ok && r.seconds && !mt.durationSec) mt.durationSec = Math.round(r.seconds);   // recovered after Barry closed mid-recording
       if (r && r.ok && r.result) meetSegments(mt, r.result);
       else if ((mt.live || []).length) { mt.warn = `Speakers couldn't be separated (${(r && r.message) || "ElevenLabs didn't answer"}). The report uses the live transcript.`; mt.segments = null; mt.speakers = {}; }
-      else throw new Error((r && r.message) || "There's no transcript for this meeting.");
+      else throw new Error((r && r.message) || "ElevenLabs couldn't transcribe the recording. The audio is kept, so you can try again.");
       step("voices");
       await meetMatchVoices(mt);
       step("report");
@@ -1976,7 +1946,7 @@ Write in the language the person uses.` }],
     const out = await askOnce({ model: judgeModel(), system: "[task: meeting-report] You write clear, accurate meeting reports for busy people. Reply with JSON only.",
       user: `Transcript of a meeting${mt.segments ? " with speakers labelled S1, S2…" : " (no speaker labels)"}:\n\n${text}\n\nWrite the report. Refer to people only as S1, S2… (the app shows their names). Don't invent anything that wasn't said.\n${(() => { const want = mt.reportLangOverride || S.reportLang || "same"; return want === "same" ? `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in the language the meeting was mostly held in${mt.lang ? ` (detected: ${langName(mt.lang)})` : ""}. If people switched languages, still use the main one.` : `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in ${langName(want)}, whatever language was spoken. Keep people's names and product names as said.`; })()}
 The title must describe the subject and never mention S1, S2 or other speaker labels.${(mt.attendees || []).length && mt.segments ? `\nPeople invited: ${mt.attendees.map(a => JSON.stringify(a.name)).join(", ")}. Only where the transcript makes it clear (someone introduces themselves or is addressed by name), map speaker labels to these exact names in "speakerNames", e.g. {"S1":"Dana Kovač"}; otherwise leave it empty.` : ""}${procs.length ? `\nThe person's known work processes: ${procs.map(x => JSON.stringify(x)).join(", ")}. In "processes" list the ones (exact names) this meeting is clearly about, or none.` : ""}
-Return ONLY {"title":"short specific title, max 8 words","overview":"3-5 sentences: what it was about and what came out of it","decisions":["…"],"tasks":[{"text":"the action","owner":"S1 or a name if said","due":"as said, or empty","priority":"high|medium|low"}],"bySpeaker":[{"speaker":"S1","summary":"one sentence on their view","points":["2-4 key things they said"],"style":"how they speak, a few words"}],"topics":["3-6 short topics"],"tags":["4-8 short tags for finding this later: projects, clients, products, teams, systems and the kind of work"],"processes":[],"speakerNames":{}}` });
+Return ONLY {"title":"short specific title, max 8 words","overview":"a short summary: 2-3 plain sentences on what it was about and what came out of it","decisions":["…"],"tasks":[{"text":"the action","owner":"S1 or a name if said","due":"as said, or empty","priority":"high|medium|low"}],"bySpeaker":[{"speaker":"S1","summary":"one sentence on their view","points":["2-4 key things they said"],"style":"how they speak, a few words"}],"topics":["3-6 short topics"],"tags":["4-8 short tags for finding this later: projects, clients, products, teams, systems and the kind of work"],"processes":[],"speakerNames":{}}` });
     const rp = jsonIn(out);
     mt.report = { overview: String(rp.overview || ""), decisions: (rp.decisions || []).map(String), tasks: (rp.tasks || []).map(t => typeof t === "string" ? { text: t } : t), bySpeaker: rp.bySpeaker || [], topics: (rp.topics || []).map(String).slice(0, 6) };
     if (rp.title && mt.autoTitle) mt.title = String(rp.title).replace(/\bS\d+\b/g, "").replace(/\s{2,}/g, " ").replace(/\s+(from|with|by)\s*$/i, "").trim().slice(0, 90) || mt.title;
@@ -1996,7 +1966,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"3-5 sentenc
     const rp = mt.report || {}, n = t => plainNames(mt, t);
     return [`# ${mt.title}`, `${new Date(mt.startedAt).toLocaleString()} · ${fmtDur(mt.durationSec)}${spOrder(mt).length ? ` · ${spOrder(mt).map(sp => spName(mt, sp)).join(", ")}` : ""}`,
       meetTags(mt).length ? `Tags: ${meetTags(mt).join(", ")}` : "", meetProcs(mt).length ? `Processes: ${meetProcs(mt).join(", ")}` : "",
-      rp.overview ? `## Overview\n${n(rp.overview)}` : "", (rp.decisions || []).length ? `## Decisions\n${rp.decisions.map(d => `- ${n(d)}`).join("\n")}` : "",
+      rp.overview ? `## Summary\n${n(rp.overview)}` : "", (rp.decisions || []).length ? `## Decisions\n${rp.decisions.map(d => `- ${n(d)}`).join("\n")}` : "",
       (rp.tasks || []).length ? `## Action items\n${rp.tasks.map(t => `- ${n(t.text)}${t.owner ? ` (${n(t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""}`).join("\n")}` : "",
       (rp.bySpeaker || []).length ? `## Who said what\n${rp.bySpeaker.map(b => `### ${n(b.speaker)}\n${n(b.summary || "")}\n${(b.points || []).map(p => `- ${n(p)}`).join("\n")}`).join("\n\n")}` : "",
       `## Transcript\n${((mt.segments || []).length ? mt.segments.map(s => `[${clock(s.start)}] ${spName(mt, s.sp)}: ${s.text}`) : (mt.live || []).map(l => `[${clock(l.t)}] ${l.text}`)).join("\n")}`].filter(Boolean).join("\n\n");
@@ -3086,7 +3056,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"3-5 sentenc
       { label: "New project", hint: "A folder for related chats", ic: "folder", keys: "new project folder", run: () => projectEditor(null) },
       { label: "Your week in review", hint: "Meetings, decisions and what's still open", ic: "calendar", keys: "week review summary monday meetings actions", run: () => { closeModal(); weekReview(); } },
       { label: "Build an agent with AI", hint: "Describe it, Barry builds it", ic: "sparkles", keys: "build agent create ai", run: () => { closeModal(); openBuildWithAI(); } },
-      ...(hasService("meetings") ? [{ label: "Start transcribing a meeting", hint: "Live transcript, then a report", ic: "mic", keys: "meeting record transcribe call notes", run: () => { closeModal(); go("meetings"); setTimeout(meetStart, 60); } },
+      ...(hasService("meetings") ? [{ label: "Start transcribing a meeting", hint: "Transcript and summary when you stop", ic: "mic", keys: "meeting record transcribe call notes", run: () => { closeModal(); go("meetings"); setTimeout(meetStart, 60); } },
         { label: "Meetings", hint: `${(S.meetings || []).length} saved`, ic: "mic", keys: "meetings notes transcripts", run: () => { closeModal(); go("meetings"); } }] : []),
       { label: "Tasks", hint: tasksOpen().length ? `${tasksOpen().length} waiting for you` : "Nothing waiting", ic: "tasks", keys: "tasks todo", run: () => { closeModal(); go("tasks"); } },
       { label: "Agents", hint: "Your agents and the company bank", ic: "agents", keys: "agents bank", run: () => { closeModal(); go("agents"); } },

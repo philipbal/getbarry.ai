@@ -187,7 +187,8 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         handle?.write(pcm)
         samples += n
         let level = min(1, sqrt(sum / Float(n)) * 4)
-        if !final { onEvent?(["type": "chunk", "pcm": pcm.base64EncodedString(), "level": level, "seconds": Double(samples) / Self.rate]) }
+        // Only the level and the time go to the app: the audio is transcribed from the file after the meeting.
+        if !final { onEvent?(["type": "chunk", "level": level, "seconds": Double(samples) / Self.rate]) }
     }
 
     // MARK: files

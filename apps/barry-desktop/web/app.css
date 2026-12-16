@@ -2324,3 +2324,11 @@ td .wg-pill { margin-left: 0; }
   :root[data-theme="auto"] .cs-stage { background: radial-gradient(circle at 50% 45%, #2A1B17, var(--bg) 70%); }
   :root[data-theme="auto"] img[src*="anthropic"], :root[data-theme="auto"] img[src*="openai"], :root[data-theme="auto"] img[src*="github"], :root[data-theme="auto"] img[src*="notion"], :root[data-theme="auto"] img[src*="cursor"], :root[data-theme="auto"] img[src*="vercel"] { filter: invert(1) hue-rotate(180deg); }
 }
+
+/* Recording without a live transcript: orb, timer and what happens next */
+.mt-recpane { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; min-height: 62vh; }
+.mt-recpane .mt-orb { width: 170px; height: 170px; margin-bottom: 6px; }
+.mt-recpane .mt-clock { font-size: 44px; }
+.mt-recpane .mt-state { margin-top: -8px; }
+.mt-rec-hint { margin: 10px 0 0; max-width: 42ch; color: var(--ink-500); font-size: 13.5px; line-height: 1.5; }
+.mt-sumsec .mt-over { font-size: 15.5px; line-height: 1.6; }
