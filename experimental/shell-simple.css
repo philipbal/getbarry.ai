@@ -1,0 +1,175 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Barry dashboard · simple shell
+   A calmer layout for the dashboard only (dashboard.html loads it last; the website keeps tokens.css as is).
+   The logic, borrowed from project tools like Linear:
+   · neutral greys and one accent; colour marks state, not decoration
+   · the sidebar sits on the app background; the page is one inset sheet with a thin border
+   · a short header row with the breadcrumb; no mono capitals, no eyebrows above titles
+   · small, even type (13–14px), 30px rows, flat cards, pill tabs, grey header bands in lists
+   Remove the <link> in dashboard.html to go back to the previous look.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── Neutral palette (light) ── */
+:root {
+  --paper-000: #FFFFFF; --paper-050: #FCFCFC; --paper-100: #F9F9FA; --paper-150: #F4F4F5;
+  --paper-200: #EFEFF0; --paper-300: #E7E7E9; --paper-400: #D7D7DB; --paper-500: #BEBEC4;
+  --ink-400: #9C9DA4; --ink-500: #7B7C83; --ink-600: #5F6067; --ink-700: #43444A; --ink-800: #2E2F34; --ink-900: #1F2023;
+  --line: #E4E4E7; --line-soft: #EDEDEF; --line-strong: #D7D7DB;
+  --sh-bg: #FFFFFF;          /* app background: the sidebar sits on it */
+  --sh-sheet: #FFFFFF;       /* the inset page sheet */
+  --sh-hover: rgba(15, 16, 20, .045);
+  --sh-active: rgba(15, 16, 20, .075);
+  --sh-gap: 8px;             /* space around the sheet */
+  --sh-radius: 10px;
+  --r-lg: 10px; --card-radius: 10px;
+  --shadow-1: none;
+  --sidebar: 236px;
+}
+/* ── Neutral palette (dark) ── */
+:root[data-theme="dark"] {
+  --paper-000: #1B1C1F; --paper-050: #18191C; --paper-100: #17181A; --paper-150: #202125;
+  --paper-200: #25262A; --paper-300: #2D2E33; --paper-400: #3D3E44; --paper-500: #55565D;
+  --ink-400: #6F7077; --ink-500: #8E8F96; --ink-600: #ADAEB4; --ink-700: #C8C9CE; --ink-800: #DFE0E3; --ink-900: #F1F1F3;
+  --line: #2A2B30; --line-soft: #232428; --line-strong: #3D3E44;
+  --sh-bg: #0F1012; --sh-sheet: #161719;
+  --sh-hover: rgba(255, 255, 255, .045); --sh-active: rgba(255, 255, 255, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --paper-000: #1B1C1F; --paper-050: #18191C; --paper-100: #17181A; --paper-150: #202125;
+    --paper-200: #25262A; --paper-300: #2D2E33; --paper-400: #3D3E44; --paper-500: #55565D;
+    --ink-400: #6F7077; --ink-500: #8E8F96; --ink-600: #ADAEB4; --ink-700: #C8C9CE; --ink-800: #DFE0E3; --ink-900: #F1F1F3;
+    --line: #2A2B30; --line-soft: #232428; --line-strong: #3D3E44;
+    --sh-bg: #0F1012; --sh-sheet: #161719;
+    --sh-hover: rgba(255, 255, 255, .045); --sh-active: rgba(255, 255, 255, .08);
+  }
+}
+
+body { font-size: 14px; background: var(--sh-bg); font-variant-numeric: tabular-nums; }
+
+/* ── Labels: sentence case, no mono capitals ── */
+.eyebrow { font: 500 12.5px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--ink-500); }
+.demo-tag { font: 500 12px var(--font-sans); letter-spacing: 0; text-transform: none; border-style: solid; border-color: var(--line);
+  color: var(--ink-500); padding: 3px 9px; }
+
+/* ── Shell: sidebar on the background, the page as one inset sheet ── */
+@media (min-width: 901px) {
+  .sidebar { background: transparent; border-right: 0; padding: 10px 8px 10px 10px; z-index: 24; }
+  /* Only the working area scrolls. The window is locked, so the sidebar never moves or bounces, and the
+     sheet has its own scrollbar inside its rounded frame. (Phones keep normal page scrolling: see below.) */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .app { height: 100vh; min-height: 0; }
+  .sidebar { height: 100vh; overflow-y: auto; overscroll-behavior: contain; }
+  .main { background: var(--sh-sheet); margin: var(--sh-gap) var(--sh-gap) var(--sh-gap) 0; height: calc(100vh - 2 * var(--sh-gap)); min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; border-radius: var(--sh-radius); scrollbar-gutter: stable; }
+  /* The sheet's thin outline, drawn above its content so the rounded corners stay crisp */
+  .app::after { content: ""; position: fixed; z-index: 23; pointer-events: none;
+    top: var(--sh-gap); right: var(--sh-gap); bottom: var(--sh-gap); left: var(--sidebar);
+    border: 1px solid var(--line); border-radius: var(--sh-radius); }
+  body.ember-open .app::after { right: calc(452px + var(--sh-gap)); }
+  .topbar { top: 0; }
+
+  /* Knowledge base: the page fills the sheet, the folder tree stays put, and only the folder contents scroll */
+  .main:has(> .page.kb2) { overflow: hidden; display: flex; flex-direction: column; }
+  body .page.kb2 { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .page.kb2 .kb2-wrap { flex: 1; min-height: 0; align-items: stretch; }
+  .page.kb2 .kt { position: static; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; }
+  .page.kb2 .kb2-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 150px 0; }
+}
+
+/* ── Sidebar ── */
+.org { padding: 6px 8px; gap: 9px; border-radius: 7px; }
+.org:hover { background: var(--sh-hover); }
+.org-mark { width: 24px; height: 24px; border-radius: 6px; font-size: 11px; }
+.org-name { font-size: 14px; }
+.org-sub { font-size: 12px; }
+.nav { margin-top: 12px; gap: 1px; }
+.nav a { height: 30px; padding: 0 8px; gap: 9px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--ink-700); }
+.nav a > svg { width: 16px; height: 16px; color: var(--ink-500); }
+.nav a:hover { background: var(--sh-hover); color: var(--ink-900); }
+.nav a.active { background: var(--sh-active); box-shadow: none; color: var(--ink-900); }
+.nav a.active > svg { color: var(--ink-800); }
+.nav .count, .nav .count.alert { font: 500 12px var(--font-sans); color: var(--ink-500); background: none; min-width: 0; padding: 0; height: auto; }
+.nav .nav-lock svg { width: 12px; height: 12px; }
+.nav-grp { margin-top: 14px; display: flex; flex-direction: column; gap: 1px; }
+.nav-grp > summary { list-style: none; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; margin-bottom: 1px; width: max-content;
+  border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--ink-500); cursor: pointer; user-select: none; }
+.nav-grp > summary::-webkit-details-marker { display: none; }
+.nav-grp > summary:hover { background: var(--sh-hover); color: var(--ink-700); }
+.nav-grp > summary svg { width: 12px; height: 12px; transition: transform .15s var(--ease); }
+.nav-grp:not([open]) > summary svg { transform: rotate(-90deg); }
+.nav-prod { margin: 14px 8px 4px; }
+.nav-client { margin: 14px 8px 2px; font-size: 13px; font-weight: 500; color: var(--ink-500); }
+.sidebar-foot { gap: 6px; }
+.view-seg { background: var(--sh-active); border-radius: 8px; padding: 2px; }
+.view-seg button { font-size: 12.5px; padding: 4px 9px; border-radius: 6px; }
+.view-seg button.on { box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.acct-btn { font-size: 13.5px; padding: 6px 8px; border-radius: 7px; }
+.acct-btn:hover { background: var(--sh-hover); }
+
+/* ── Header row ── */
+.topbar { height: 46px; padding: 0 20px; background: var(--sh-sheet); backdrop-filter: none; -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--line-soft); border-radius: var(--sh-radius) var(--sh-radius) 0 0; }
+.crumbs { font-size: 14px; gap: 6px; }
+.crumbs .sep { color: var(--ink-400); }
+
+/* ── Buttons: smaller, quieter ── */
+.btn { height: 32px; padding: 0 12px; font-size: 13.5px; gap: 6px; }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 13px; }
+.btn svg { width: 15px; height: 15px; }
+.btn-ghost:hover { background: var(--sh-hover); }
+
+/* ── Page: a title and one grey line of summary, nothing above it ── */
+.page { padding: 28px 36px 72px; max-width: 1240px; }
+.page-head { margin-bottom: 24px; }
+.page-head .eyebrow { display: none; }
+.page-head h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -.012em; }
+.page-head p { margin-top: 6px; font-size: 14.5px; color: var(--ink-500); }
+.section { margin-top: 32px; }
+.section-head h2 { font-size: 16px; letter-spacing: 0; }
+.section-head p { font-size: 13.5px; }
+
+/* ── Cards: flat, thin border ── */
+.card { border-radius: 10px; box-shadow: none; }
+.card h3 { font-size: 15px; }
+.grid { gap: 12px; }
+.kpi { padding: 14px 16px; }
+.kpi .v { font-size: 22px; margin-top: 6px; letter-spacing: -.01em; }
+.kpi .v small { font-size: 13px; }
+.kpi .d { font-size: 12.5px; }
+
+/* ── Lists: grey header band, quiet rows ── */
+.table { font-size: 13.5px; }
+.table th { font: 500 12.5px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--ink-500);
+  padding: 9px 14px; background: var(--sh-sheet); border-bottom: 1px solid var(--line); }
+.table td { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
+.table tbody tr:hover { background: var(--paper-100); }
+.table tbody tr.clickable:hover { background: var(--paper-150); }
+.ep-table th { font: 500 12px var(--font-sans); letter-spacing: 0; text-transform: none; background: var(--paper-000); }
+
+/* ── Tabs become pill chips, like a view switcher ── */
+.tabs { gap: 6px; border-bottom: 0; margin: 16px 0 20px; }
+.tabs button { height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper-000);
+  font-size: 13.5px; color: var(--ink-600); }
+.tabs button:hover { background: var(--paper-150); color: var(--ink-900); }
+.tabs button.on { background: var(--sh-active); border-color: transparent; color: var(--ink-900); }
+.tabs button.on::after { display: none; }
+.tabs .c { font: 500 12px var(--font-sans); }
+.bpx-tabs { gap: 6px; border-bottom: 0; margin: 10px 0 20px; }
+.bpx-tabs button { height: 28px; padding: 0 12px; margin: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--paper-000);
+  font-size: 13.5px; font-weight: 500; color: var(--ink-600); }
+.bpx-tabs button:hover { background: var(--paper-150); color: var(--ink-900); }
+.bpx-tabs button.on { background: var(--sh-active); border-color: transparent; color: var(--ink-900); }
+
+
+/* ── Step bar: a row of quiet chips ── */
+.stepbar { border-radius: 10px; padding: 6px 8px; margin-bottom: 20px; box-shadow: none; }
+.stepbar a { font-size: 13.5px; border-radius: 6px; }
+.stepbar .sb.here a { background: var(--sh-active); }
+
+@media (max-width: 900px) {
+  .sidebar { background: var(--sh-bg); }
+  .main { background: var(--sh-sheet); }
+  .topbar { border-radius: 0; }
+  .page { padding: 20px 16px 56px; }
+}

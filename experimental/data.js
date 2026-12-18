@@ -463,19 +463,47 @@ window.BARRY = {
     }
   }
   ,
-  /* Blueprint report: current state, recommendations by AI posture, roadmap and return */
+  /* Blueprint: the Work ledger for Acme. Observed work, vital signs, work profile, hand-over ladder, value and track record */
   blueprint: {
     observed: 12360, ready: 4200, hourCost: 48, weeks: 46, baselineDay: "day 1 · 16 Nov",
+    /* What Barry Monitor itself returns, in the shape of the Barry MCP org metrics (get_org_metrics, get_data_quality).
+       Rates are calibrated from a real 30-day Monitor pilot (organisation-level means of its six working days with
+       metrics, Dec 2026), anonymised and applied to Acme's demo headcount. No names, titles or per-person data. */
+    monitor: {
+      algorithm: "deterministic-local-v1",
+      quality: { employees: 412, active: 408, coverage: 99.1, freshness: "fresh", daysWithData: 14, daysExpected: 18, gap: "4 working days with no metrics yet" },
+      avg: { repetition: 3.5, concentration: 52.6, automation: 58.6, focus: 25.4, switches: 24.9 },
+      // daily trend: [day, repetition %, tool concentration %, automation score, focus block min, switches/h]
+      trend: [["Thu", 3.72, 46.0, 67.5, 28.4, 23.2], ["Fri", 3.57, 50.5, 67.0, 27.6, 23.5], ["Mon", 2.68, 66.9, 29.6, 12.4, 20.6], ["Tue", 5.33, 55.0, 47.4, 25.6, 20.3], ["Wed", 3.48, 50.7, 70.2, 25.3, 28.1], ["Thu", 2.43, 46.6, 70.0, 33.2, 34.0]],
+      // activity classification, share of classified time
+      mix: [["Productivity apps", 76.0], ["Communication", 9.0], ["Browser", 8.4], ["Documents", 4.1], ["Spreadsheets", 2.9]],
+      // what the classifier still counts as work tools but isn't: the shell and file dialogs
+      noise: [["File Explorer", 19.5], ["File dialogs", 15.5]]
+    },
+    /* The company model the 50-expert panel converged on (research/blueprint-panel-50/SUMMARY.md).
+       [key, layer, what it holds, source M = Monitor · C = connector · M+C, status live|partial|missing, headline metric, value, named by (of 50)] */
+    company: [
+      ["org", "Teams and roles", "Teams of 10 or more, roles and what each role costs an hour. A role is not a person, and an AI agent is a different kind of actor.", "M+C", "live", "Teams of 10+ observed", "6 of 6", 42],
+      ["process", "Processes and activities", "What people do, step by step: variants, hand-offs and waiting.", "M+C", "partial", "Hours traced to a mapped process", "32%", 36],
+      ["outcome", "Outcomes and quality", "What the work produces: first-time-right, cycle time, service levels.", "C", "partial", "Rework in mapped processes", "10%", 34],
+      ["cost", "Cost and value", "Hours times the rate for each role, plus tools. Capacity value is not cash.", "M+C", "partial", "Cost per ticket update", "€4.74", 29],
+      ["systems", "Systems and apps", "Which apps carry the work, for how long, and how often people switch between them.", "M", "live", "Apps carrying 95% of hours", "21 of 67", 25],
+      ["objective", "Objectives and targets", "What the company is trying to achieve, with an owner and a target for each.", "C", "partial", "Objectives with an owner", "11 of 14", 22],
+      ["governance", "Rules and decision rights", "Who may decide what, approval limits, and the policy AI must follow.", "M+C", "partial", "Approval rules in force", "12", 21],
+      ["unit", "Units of work", "The ticket, invoice, order or lead each process moves. Joins desktop time to a result.", "C", "live", "Cases joined to a system record", "84%", 20],
+      ["demand", "Customers and demand", "How much work arrives, when, and what was promised.", "C", "missing", "Volume against promise", "Not connected", 16],
+      ["evidence", "Evidence and confidence", "How sure Barry is of each figure: coverage, baseline and gaps.", "M", "live", "Laptops reporting", "99%", 13]
+    ],
     /* Business intelligence for the Blueprint. Every figure ties back to 12,360 observed h/wk on 412 laptops,
        €48 an hour fully loaded and 46 working weeks. Team-level only: cells under 10 people are never shown. */
     bi: {
       // [team, people, h/wk, bands [<30, 30–40, >40 h], switches/h, focus %, meeting h/person/wk, after-hours %, AI-ready h/wk, rework %, conformance %, knowledge %, attrition % (12 mo), weekly AI users %]
-      teams: [["Customer Service", 128, 3890, [38, 66, 24], 13.1, 18, 2.1, 6, 1598, 17, 58, 62, 24, 72],
-        ["Finance", 64, 2210, [12, 39, 13], 10.1, 38, 4.4, 11, 862, 9, 71, 71, 9, 61],
-        ["Sales", 82, 2240, [23, 45, 14], 12.4, 24, 5.6, 12, 605, 12, 49, 44, 18, 70],
-        ["Operations", 58, 1940, [12, 37, 9], 11.0, 33, 4.0, 8, 718, 15, 66, 58, 12, 50],
-        ["HR", 36, 1060, [7, 26, 3], 9.6, 35, 6.0, 7, 233, 8, 61, 49, 8, 50],
-        ["Engineering", 44, 1020, [8, 26, 10], 8.7, 52, 4.8, 14, 184, 11, 55, 63, 11, 82]],
+      teams: [["Customer Service", 128, 3890, [38, 66, 24], 28.6, 18, 2.1, 6, 1598, 17, 58, 62, 24, 72],
+        ["Finance", 64, 2210, [12, 39, 13], 22.0, 38, 4.4, 11, 862, 9, 71, 71, 9, 61],
+        ["Sales", 82, 2240, [23, 45, 14], 27.0, 24, 5.6, 12, 605, 12, 49, 44, 18, 70],
+        ["Operations", 58, 1940, [12, 37, 9], 24.0, 33, 4.0, 8, 718, 15, 66, 58, 12, 50],
+        ["HR", 36, 1060, [7, 26, 3], 20.9, 35, 6.0, 7, 233, 8, 61, 49, 8, 50],
+        ["Engineering", 44, 1020, [8, 26, 10], 19.0, 52, 4.8, 14, 184, 11, 55, 63, 11, 82]],
       // [app, h/wk, category, paid seats, active in 30 days, € per seat a month]. Hours add up to 12,360.
       apps: [["Outlook", 1900, "Email & messaging", 430, 418, 36], ["Slack", 740, "Email & messaging", 430, 301, 13.5], ["Teams chat", 310, "Email & messaging"],
         ["Teams meetings", 1110, "Meetings"], ["Zoom", 560, "Meetings", 120, 46, 19],
@@ -488,7 +516,7 @@ window.BARRY = {
       appsInUse: 67, appsFor95: 21,
       overlaps: [["Slack", "Teams chat", "two chat tools; 41% of people use both every week"], ["Zoom", "Teams meetings", "two meeting tools; Zoom seats are 38% used"], ["HubSpot", "Salesforce", "two CRMs; Sales re-keys leads from HubSpot"], ["Notion", "Google Drive", "two places for documents; Notion seats are 35% used"]],
       // process id: [volume a week, process h/wk, cycle time, flow efficiency %, rework %, hand-offs per case, exception %, € per unit, unit]
-      flow: { "ticket-updates": [18330, 1810, "26 h", 13, 9, 1.3, 8, 4.74, "ticket"], refunds: [1650, 341, "31 h", 18, 6, 2.4, 19, 9.92, "refund"],
+      flow: { "ticket-updates": [18330, 1810, "26 h", 13, 9, 1.3, 8, 4.74, "ticket update"], refunds: [1650, 341, "31 h", 18, 6, 2.4, 19, 9.92, "refund"],
         escalation: [1100, 180, "3.4 days", 6, 14, 3.1, 31, 7.85, "escalation"], invoices: [1200, 245, "9.6 days", 15, 4, 2.2, 18, 9.80, "invoice"],
         "time-entry": [4100, 212, "1.2 days", 41, 11, 1.0, 6, 2.48, "time entry"], vendors: [12, 42, "6.5 days", 8, 10, 3.6, 27, 168, "new vendor"],
         leads: [2600, 233, "3.2 h to first reply", 26, 13, 1.4, 12, 4.30, "lead"], pipeline: [3900, 338, "2.1 days behind", 35, 7, 1.1, 9, 4.16, "update"],
@@ -499,36 +527,78 @@ window.BARRY = {
       ai: { technical: 7045, ready: 4200, realistic: 829, liveSuccess: 0.82, rampY1: 0.24, adoptionUsers: 272, adoptionPct: 66 },
       cost: { turnover: [1300000, 5300000], attrition: 16 },
       ret: { investmentY1: 540000, redeploy: [["Escalations and complex cases", 45], ["Backlog", 25], ["Training and coaching", 10], ["Not yet assigned", 20]] },
-      coverage: { classified: 89, caseJoin: 84, events: "2.4M", connectors: [["HR system", "Workday", true], ["Ticketing", "Zendesk", true], ["ERP", "SAP S/4HANA", true], ["CRM", "Salesforce", true], ["Sign-in", "Okta", true], ["Calendar", "Microsoft 365", false], ["Finance and licences", "not connected", false]] }
+      coverage: { classified: 89, caseJoin: 84, events: "2.4M", connectors: [["HR system", "Workday", true], ["Ticketing", "Zendesk", true], ["ERP", "SAP S/4HANA", true], ["CRM", "Salesforce", true], ["Sign-in", "Okta", true], ["Calendar", "Microsoft 365", false], ["Finance", "Revenue and payroll totals", true], ["Licences and spend", "not connected", false]] }
     },
-    kinds: [["exec", "Execution", "#26245A", "Rule-based work along a known path"], ["comp", "Comprehension", "#524FC0", "Reading, checking and interpreting"],
-      ["crea", "Creation", "#8F8DE2", "Drafting and building new output"], ["deci", "Decision", "#D4D3F5", "Judgement calls with risk and trade-offs"],
-      ["comm", "Communication", "#A79D92", "Coordinating and aligning people"]],
-    teams: [["Customer Service", 3890, [38, 24, 14, 9, 15]], ["Finance", 2210, [44, 22, 6, 16, 12]], ["Sales", 2240, [22, 18, 20, 12, 28]],
-      ["Operations", 1940, [41, 21, 5, 17, 16]], ["HR", 1060, [26, 16, 12, 18, 28]], ["Engineering", 1020, [30, 26, 30, 6, 8]]],
+    /* Work ledger (research/framework-panel-50/FRAMEWORK-v1.0.md): Barry's own way of evaluating a company.
+       Team mix by how rule-bound the work is (dimension 2 of the work profile), share of each team's observed hours. */
+    rules: [["rule", "Written rule", "#26245A", "a rule anyone can follow, written down"], ["known", "Known exceptions", "#524FC0", "a rule with exceptions people know"],
+      ["judge", "Judgement", "#8F8DE2", "weighing context and trade-offs"], ["novel", "Novel", "#D4D3F5", "no precedent; worked out each time"]],
+    teams: [["Customer Service", 3890, [38, 34, 18, 10]], ["Finance", 2210, [46, 30, 18, 6]], ["Sales", 2240, [24, 36, 28, 12]],
+      ["Operations", 1940, [42, 32, 20, 6]], ["HR", 1060, [28, 34, 28, 10]], ["Engineering", 1020, [22, 30, 26, 22]]],
     hidden: [["61%", "of work happens outside the system of record", "Outlook, Excel and Slack carry most of it"],
       ["38%", "of senior agents' time goes to tier-1 tickets", "The quickest win: AI takes tier 1, they keep escalations"],
       ["41", "exception paths observed, 12 never documented", "Mostly in refunds and order exceptions"],
       ["6", "processes use Excel as a workaround", "Copying between SAP and a spreadsheet"]],
-    apps: [["Outlook", 2480], ["Zendesk", 1960], ["Salesforce", 1520], ["Excel", 1310], ["SAP", 1180], ["Slack", 940], ["Workday", 310]],
-    /* [activity, process id, kind, hours/wk, end state for cautious / balanced / bold] */
+    /* Each task profiled on six dimensions, with a hand-over rung per stage.
+       p: [how repeatable, how rule-bound, how checkable, what's at stake, who else it needs, where the know-how lives], each level 0–3
+       st: target rung for [gather, make sense, decide, act] · at: rung live today (headline) · status: proven | proof | notyet | remove
+       grade: evidence grade A–D · doer: who builds or does it · legal: EU AI Act tier · input: input form · gate: what the next rung still needs */
     activities: [
-      ["Update ticket status", "ticket-updates", "exec", 42, ["signoff", "agent", "agent"]],
-      ["Draft customer replies", "ticket-updates", "crea", 31, ["assist", "signoff", "agent"]],
-      ["Classify and route tickets", "ticket-updates", "comp", 18, ["rules", "agent", "agent"]],
-      ["Approve time entries", "time-entry", "exec", 24, ["rules", "agent", "agent"]],
-      ["Re-key timesheets into SAP", "time-entry", "exec", 6, ["remove", "remove", "remove"]],
-      ["Match invoices to purchase orders", "invoices", "exec", 29, ["rules", "rules", "agent"]],
-      ["Chase missing invoice data", "invoices", "comm", 11, ["signoff", "agent", "agent"]],
-      ["Approve refunds under €250", "refunds", "deci", 14, ["signoff", "signoff", "agent"]],
-      ["Approve refunds above €250", "refunds", "deci", 6, ["human", "assist", "signoff"]],
-      ["Enrich new leads", "leads", "comp", 26, ["signoff", "agent", "agent"]],
-      ["Update pipeline stages", "pipeline", "exec", 15, ["assist", "signoff", "agent"]],
-      ["Escalate complex cases", "escalation", "deci", 12, ["human", "assist", "assist"]],
-      ["Build quotes", "quotes", "crea", 14, ["assist", "assist", "signoff"]],
-      ["Check vendor bank details", "vendors", "deci", 4, ["human", "human", "assist"]],
-      ["Coordinate new-hire setup", "onboarding", "comm", 13, ["human", "assist", "signoff"]],
-      ["Copy order data between SAP and Excel", "order-exceptions", "exec", 9, ["rules", "remove", "remove"]]
+      { n: "Update ticket status", proc: "ticket-updates", h: 42, p: [0, 0, 0, 0, 0, 0], st: [3, 3, 3, 3], at: 3, status: "proven", grade: "A", doer: "Agent", legal: "minimal", input: "structured", gate: "Rung 4 needs a time-to-stop drill and 6 weeks at rung 3 within tolerance (week 4 now)" },
+      { n: "Draft customer replies", proc: "ticket-updates", h: 31, p: [1, 1, 1, 1, 0, 1], st: [3, 3, 2, 2], at: 2, status: "proven", grade: "A", doer: "Agent", legal: "transparency", input: "documents and messages", gate: "Rung 3 needs a planted-error check: reviewers send 97% of drafts unchanged" },
+      { n: "Classify and route tickets", proc: "ticket-updates", h: 18, p: [0, 1, 0, 0, 1, 0], st: [3, 3, 3, 3], at: 2, status: "proof", grade: "A", doer: "Agent", legal: "minimal", input: "documents and messages", gate: "Shadow week 2 of 4 for rung 3 · override rate 4% against a 5% tolerance" },
+      { n: "Approve time entries", proc: "time-entry", h: 24, p: [0, 0, 0, 0, 2, 0], st: [4, 4, 4, 4], at: 3, status: "proof", grade: "A", doer: "Rule", legal: "minimal", input: "structured", gate: "Rung 4: time-to-stop drill passed · week 5 of 6 at rung 3 within tolerance" },
+      { n: "Re-key timesheets into SAP", proc: "time-entry", h: 6, p: [0, 0, 0, 0, 0, 0], st: [0, 0, 0, 0], at: 0, status: "remove", grade: "A", doer: "Removed", legal: "minimal", input: "structured", gate: "Removed 2 Dec: Workday now posts to SAP directly" },
+      { n: "Match invoices to purchase orders", proc: "invoices", h: 29, p: [0, 0, 0, 1, 1, 0], st: [3, 3, 3, 3], at: 3, status: "proven", grade: "A", doer: "Rule", legal: "minimal", input: "structured", gate: "Rung 4 needs stakes 'undo in minutes': variances above 2% go to a person" },
+      { n: "Chase missing invoice data", proc: "invoices", h: 11, p: [1, 1, 2, 0, 3, 1], st: [2, 2, 2, 2], at: 1, status: "proof", grade: "A", doer: "Agent", legal: "minimal", input: "documents and messages", gate: "Simulation passed on 312 cases · owner on record still missing" },
+      { n: "Approve refunds under €250", proc: "refunds", h: 14, p: [0, 0, 1, 1, 0, 0], st: [3, 3, 3, 3], at: 2, status: "proof", grade: "A", doer: "Agent", legal: "minimal", input: "structured", gate: "Shadow week 3 of 4 · agreement 92% against the team's own 90%" },
+      { n: "Approve refunds above €250", proc: "refunds", h: 6, p: [1, 2, 2, 2, 2, 1], st: [2, 2, 1, 1], at: 1, status: "proven", grade: "A", doer: "Agent", legal: "minimal", input: "structured", gate: "Held at rung 1: judgement on money that is hard to get back" },
+      { n: "Enrich new leads", proc: "leads", h: 26, p: [0, 1, 1, 0, 0, 1], st: [3, 3, 3, 3], at: 1, status: "proof", grade: "B", doer: "Agent", legal: "minimal", input: "mixed", gate: "Rung 2 needs a Simulation pass: 186 of 200 cases run" },
+      { n: "Update pipeline stages", proc: "pipeline", h: 15, p: [1, 1, 2, 1, 1, 2], st: [2, 2, 2, 2], at: 1, status: "proof", grade: "B", doer: "Agent", legal: "minimal", input: "structured", gate: "Rules live across systems and are unwritten: playbook in review with Sales" },
+      { n: "Escalate complex cases", proc: "escalation", h: 12, p: [2, 2, 2, 2, 3, 3], st: [1, 1, 0, 0], at: 1, status: "proof", grade: "C", doer: "Agent", legal: "minimal", input: "conversation", gate: "Know-how is in people: agent gathers context only until the escalation playbook is written and signed" },
+      { n: "Build quotes", proc: "quotes", h: 14, p: [2, 2, 2, 1, 2, 2], st: [2, 2, 1, 1], at: 0, status: "proof", grade: "C", doer: "Agent", legal: "minimal", input: "mixed", gate: "Rung 1 needs data use agreed with Sales · scheduled for 18 Dec" },
+      { n: "Check vendor bank details", proc: "vendors", h: 4, p: [1, 1, 2, 3, 2, 1], st: [1, 0, 0, 0], at: 0, status: "notyet", grade: "B", doer: "Person", legal: "minimal", input: "documents and messages", gate: "Irreversible and a key control: a person decides; an agent may gather once a compensating control is tested" },
+      { n: "Coordinate new-hire setup", proc: "onboarding", h: 13, p: [1, 1, 1, 1, 3, 2], st: [2, 2, 1, 2], at: 0, status: "proof", grade: "D", doer: "Agent", legal: "minimal", input: "documents and messages", gate: "Grade D: 14 runs a week, not yet joined to Workday · no verdict above rung 1" },
+      { n: "Shortlist job applicants", proc: "onboarding", h: 8, p: [1, 2, 2, 2, 1, 2], st: [1, 0, 0, 0], at: 0, status: "notyet", grade: "D", doer: "Person", legal: "high-risk", input: "documents and messages", gate: "EU AI Act Annex III: held until human oversight (Art. 14) and deployer duties (Art. 26) are in place" },
+      { n: "Resolve order exceptions", proc: "order-exceptions", h: 20, p: [2, 1, 2, 1, 3, 2], st: [2, 2, 1, 1], at: 0, status: "notyet", grade: "B", doer: "Agent", legal: "minimal", input: "mixed", gate: "Remove failure demand first: 44% of exceptions come from two suppliers' bad data" },
+      { n: "Copy order data between SAP and Excel", proc: "order-exceptions", h: 9, p: [0, 0, 0, 0, 0, 0], st: [0, 0, 0, 0], at: 0, status: "remove", grade: "B", doer: "Removed", legal: "minimal", input: "structured", gate: "Redesign signed off 11 Dec: the SAP exception report replaces the spreadsheet" }
+    ],
+    /* Label agreement: the team labels a sample, Barry publishes kappa. [team, sampled episodes, kappa] */
+    labels: [["Customer Service", 50, 0.78], ["Finance", 44, 0.82], ["Sales", 40, 0.64], ["Operations", 38, 0.69], ["HR", 30, 0.57], ["Engineering", 32, 0.61]],
+    /* The constraint (theory of constraints): where throughput is decided */
+    constraint: { proc: "escalation", name: "Tier-2 escalations", perWeek: 1100, wip: 740, util: 94, flowEff: 6, waitDays: 3.4, sla: 71, slaTarget: "2 working days", handoffs: 3.1 },
+    /* Capacity, h/wk: paid hours, practical capacity at 80%, and freed hours by status */
+    capacity: { paid: 16480, practicalPct: 80, atConstraint: 0, removed: 15 },
+    /* The ten steps of the company scan, with where Acme stands */
+    scan: [["Ground rules", "done", "DPIA signed 2 Nov · works agreement signed 9 Nov"], ["Frame", "done", "14 objectives, 11 with an owner · first guess at the constraint: tier-2 escalations"],
+      ["Observe", "done", "18 days · 408 of 412 laptops · 12% of work estimated off the laptop"], ["Map", "active", "12 processes · 84% of cases joined to a system record"],
+      ["Measure flow and cost", "done", "Baseline locked 16 Nov · constraint confirmed at 94% utilisation"], ["Profile the work", "active", "18 tasks profiled · label agreement 0.71, provisional"],
+      ["Remove or redesign", "active", "2 steps removed, 15 h/wk · failure demand found in order exceptions"], ["Decide who does it", "active", "18 tasks with a target rung · 12 owners on record"],
+      ["Prove it", "active", "4 proven · 10 in proof · 1,390 shadow runs"], ["Bank and hold", "active", "Benefits register: 5 items · month 2 of 12"]],
+    /* Benefits register: one row per opportunity. Capacity fate in h/wk: [absorbed, redeployed, hiring avoided, not realised].
+       Planned cash is after a 40% reference-class haircut; realised cash needs the ledger, which is not connected. */
+    benefits: [
+      { n: "Ticket status updates at rung 3", proc: "ticket-updates", owner: "Head of Customer Service", path: "Hiring avoided", mech: "2 open tier-1 roles not backfilled", cash: 62000, h: 32, fate: [9, 14, 4, 5] },
+      { n: "Time-entry approvals at rung 3", proc: "time-entry", owner: "Finance operations lead", path: "Overtime cut", mech: "Month-end overtime in payroll", cash: 18000, h: 21, fate: [19, 0, 0, 2] },
+      { n: "Invoice matching by rules", proc: "invoices", owner: "Accounts payable manager", path: "Contractor cut", mech: "Temporary AP contractor ends in March", cash: 41000, h: 22, fate: [4, 8, 0, 10] },
+      { n: "Timesheet re-keying removed", proc: "time-entry", owner: "Finance operations lead", path: "Capacity only", mech: "Hours moved to month-end close", cash: 0, h: 6, fate: [0, 6, 0, 0] },
+      { n: "Draft replies at rung 2, hours to escalations", proc: "ticket-updates", owner: "Head of Customer Service", path: "Redeploy", mech: "Senior agents move to tier-2 escalations, the constraint", cash: 0, h: 14, fate: [0, 6, 0, 8] }
+    ],
+    /* Revenue per employee: the measure the business is run on. Rolling 12 months from the finance system (revenue and headcount totals only). */
+    revenue: { last12: 61800000, fte: 412, base: ["FY2025", 145000], trend: [["Q4 25", 145000], ["Q1 26", 146200], ["Q2 26", 147900], ["Q3 26", 149100], ["Now", 150000]], target: 160000 },
+    /* Observed hours by what the work does for the customer (value role from the Work ledger), h/wk */
+    valueRole: [["Serves customers", 4700, "work a customer sees or pays for"], ["Runs the business", 5070, "back-office work the company needs"], ["Required control", 1110, "checks and approvals the rules demand"], ["Failure demand and waste", 1480, "work that exists because something went wrong earlier"]],
+    reinstated: 21, // new-task hours agents created (reviews, exceptions), h/wk
+    /* Change in the headline unit cost since day 1, split so only efficiency is credited to a change */
+    bridge: { metric: "Cost per resolved ticket", from: 6.6, to: 6.1, volume: -0.08, mix: 0.03, efficiency: -0.45 },
+    /* Track record: each verdict logged as a dated forecast before proof, then scored. p = stated probability, hit = 1 or 0 */
+    track: [
+      { v: "Time-entry approvals reach 94% first-time-right at rung 3", by: "1 Dec", p: 0.85, hit: 1, got: "94%" },
+      { v: "Ticket status updates: override rate under 5% in shadow", by: "28 Nov", p: 0.8, hit: 1, got: "3.1%" },
+      { v: "Refunds under €250: live within 3 pts of the simulation", by: "8 Dec", p: 0.75, hit: 1, got: "88% vs 85%" },
+      { v: "Draft replies: reviewers edit fewer than 20% of drafts", by: "10 Dec", p: 0.65, hit: 1, got: "14%" },
+      { v: "Invoice matching gives 30 h/wk back by mid-December", by: "15 Dec", p: 0.7, hit: 0, got: "22 h, 12 h realised" },
+      { v: "Lead enrichment passes the Simulation at grade B", by: "10 Dec", p: 0.6, hit: 0, got: "186 of 200 cases run" }
     ]
   }
   ,

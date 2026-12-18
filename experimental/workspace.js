@@ -46,7 +46,14 @@
     Advisory: [["Excel", "Teams", "Outlook"], ["Forecast models", "Client reports"], ["Consultant"]],
     Broking: [["Outlook", "Salesforce", "Excel"], ["Quote comparison", "Renewals"], ["Broker", "Account handler"]],
     Claims: [["Outlook", "Excel", "DocuSign"], ["Claim intake", "Loss reports"], ["Claims handler"]],
-    Compliance: [["Excel", "Outlook", "Microsoft 365"], ["Policy checks", "Complaint logs"], ["Compliance officer"]]
+    Compliance: [["Excel", "Outlook", "Microsoft 365"], ["Policy checks", "Complaint logs"], ["Compliance officer"]],
+    // Teams offered in onboarding
+    Leadership: [["Outlook", "Teams", "Excel"], ["Board packs", "Planning reviews"], ["Director", "Chief of staff"]],
+    IT: [["Jira", "Teams", "Outlook"], ["Access requests", "Device setup"], ["IT support", "Systems admin"]],
+    Data: [["Excel", "Jira", "Teams"], ["Data requests", "Dashboard updates"], ["Data analyst", "Data engineer"]],
+    Marketing: [["HubSpot", "Outlook", "Teams"], ["Campaign reporting", "Content approvals"], ["Marketing manager", "Content lead"]],
+    HR: [["Outlook", "Excel", "Teams"], ["Leave requests", "New-hire setup"], ["HR adviser", "People partner"]],
+    Legal: [["Outlook", "DocuSign", "Microsoft 365"], ["Contract review", "NDA requests"], ["Legal counsel", "Paralegal"]]
   };
   const CLIENT = {
     acme: { domain: "acme.example", leads: [["Elena Brooks", "COO", "owner"], ["Jamie Rivera", "IT admin", "admin"], ["Hannah Vos", "Data protection officer", "analyst"]] },
@@ -75,6 +82,159 @@
   const leadsOf = (id) => (CLIENT[id] || {}).leads || [["Workspace owner", "Owner", "owner"]];
   const initialsOf = (name) => name.replace(/^Dr\.\s*/, "").split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
+  /* Blueprint for a client workspace with Barry Monitor: the same Work ledger shape as Acme's in data.js,
+     generated from the client's teams, seats and workflows. Groups under 10 people are merged, so no figure
+     ever covers fewer than 10 people. Without Barry RL nothing can be proven in a Simulation, and it says so. */
+  const UNIT = { "Case review": "case", "Court filings": "filing", "Client updates": "client update", "Contract review": "contract", "Due diligence": "diligence item",
+    "Order exceptions": "order exception", Scheduling: "schedule change", "Supplier follow-up": "supplier follow-up", "Invoice reconciliation": "invoice", "Month-end close": "close task",
+    Billing: "invoice", "Updating service tickets": "ticket", "Delivery queries": "delivery query", "Route planning": "route", "Carrier booking": "carrier booking",
+    "Quote preparation": "quote", "Lead enrichment": "lead", "Patient letters": "patient letter", "Treatment notes": "treatment note", "Appointment booking": "appointment",
+    Reminders: "reminder", "Insurance claims": "insurance claim", "Patient billing": "patient bill", "Design reviews": "design review", Calculations: "calculation",
+    "Change requests": "change request", "CAD revisions": "CAD revision", "Drawing checks": "drawing check", "Progress reports": "progress report", "Resource planning": "resource plan",
+    "Audit sampling": "audit sample", "Working papers": "working paper", "Tax returns": "tax return", "Client queries": "client query", "Forecast models": "forecast model",
+    "Client reports": "client report", "Quote comparison": "quote comparison", Renewals: "renewal", "Claim intake": "claim", "Loss reports": "loss report",
+    "Policy checks": "policy check", "Complaint logs": "complaint", "Board packs": "board pack", "Planning reviews": "planning review", "Access requests": "access request",
+    "Device setup": "device setup", "Data requests": "data request", "Dashboard updates": "dashboard update", "Campaign reporting": "campaign report", "Content approvals": "content approval",
+    "Leave requests": "leave request", "New-hire setup": "new-hire setup", "NDA requests": "NDA request" };
+  const plural = (u) => (/[^aeiou]y$/.test(u) ? `${u.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(u) ? `${u}es` : `${u}s`);
+  const APPCAT = { Outlook: "Email & messaging", Gmail: "Email & messaging", Teams: "Meetings", Zoom: "Meetings", "Microsoft 365": "Productivity & documents", Excel: "Productivity & documents",
+    DocuSign: "Core business systems", SAP: "Core business systems", Zendesk: "Core business systems", Salesforce: "CRM & sales", HubSpot: "CRM & sales", LinkedIn: "CRM & sales",
+    Jira: "Engineering", GitHub: "Engineering", ChatGPT: "AI tools", Claude: "AI tools" };
+  const PRICE = { Outlook: 36, Zendesk: 115, SAP: 150, Salesforce: 165, HubSpot: 90, DocuSign: 40, Jira: 8, GitHub: 19, ChatGPT: 55, Claude: 28 };
+  const TPL = [
+    (u) => ({ n: `Log and route ${plural(u)}`, p: [0, 1, 0, 0, 1, 0], st: [3, 3, 3, 3], input: "structured", doer: "Rule" }),
+    (u) => ({ n: `Check ${u} details against the record`, p: [0, 1, 1, 1, 0, 1], st: [3, 3, 2, 2], input: "mixed", doer: "Agent" }),
+    (u) => ({ n: `Draft replies on ${plural(u)}`, p: [1, 1, 1, 1, 0, 1], st: [3, 3, 2, 2], input: "documents and messages", doer: "Agent", legal: "transparency" }),
+    (u) => ({ n: `Decide on unusual ${plural(u)}`, p: [2, 2, 2, 2, 3, 3], st: [1, 1, 0, 0], input: "conversation", doer: "Agent" })];
+
+  function blueprintFor(c, teams, observed, r) {
+    const R = (a, b) => a + r() * (b - a), I = (a, b) => Math.round(R(a, b)), r2 = (v) => Math.round(v * 100) / 100;
+    const hasR = c.products.includes("r"), seats = c.seats, live = Math.round(seats * 0.95);
+    // Groups of 10 or more: merge the smallest teams until every group reaches 10 people.
+    const tot = teams.reduce((a, t) => a + t[1], 0) || 1;
+    let groups = teams.map((t) => ({ n: t[0], depts: [t[0]], ppl: Math.max(1, Math.round((live * t[1]) / tot)), h: t[1], mix: t[2] })).sort((a, b) => a.ppl - b.ppl);
+    while (groups.length > 1 && groups[0].ppl < 10) {
+      const [a, b] = groups.splice(0, 2), m = a.mix.map((v, i) => Math.round((v * a.h + b.mix[i] * b.h) / (a.h + b.h)));
+      m[0] += 100 - m.reduce((x, y) => x + y, 0);
+      groups.push({ n: `${a.n} and ${b.n}`, depts: [...a.depts, ...b.depts], ppl: a.ppl + b.ppl, h: a.h + b.h, mix: m });
+      groups.sort((x, y) => x.ppl - y.ppl);
+    }
+    const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+    groups.forEach((g) => { g.n = groups.length === 1 && teams.length > 1 ? "All teams" : list(g.depts); });
+    groups.sort((a, b) => b.h - a.h);
+
+    // Processes: up to two workflows per department, each with a unit of work.
+    const procs = [], flow = {};
+    groups.forEach((g) => g.depts.forEach((d) => (LIB[d] || LIB.Operations)[1].slice(0, 2).forEach((wf) => { if (!procs.some((p) => p.n === wf)) procs.push({ id: `p-${slug(wf)}`, n: wf, team: g.n, dept: d, unit: UNIT[wf] || "case" }); })));
+    procs.forEach((p) => {
+      const g = groups.find((x) => x.n === p.team), each = g.h / procs.filter((q) => q.team === g.n).length, h = Math.max(4, Math.round(each * R(0.22, 0.34))), mins = R(5, 38), vol = Math.max(6, Math.round((h * 60) / mins));
+      p.days = R(0.8, 5.5); p.h = h; p.vol = vol; p.cpu = r2((h * 48) / vol);
+      flow[p.id] = [vol, h, `${p.days.toFixed(1)} days`, I(6, 36), I(4, 17), +R(1, 3.4).toFixed(1), I(6, 38), p.cpu, p.unit];
+    });
+    const mapped = procs.reduce((a, p) => a + p.h, 0), pc = Math.round((mapped / observed) * 100);
+    const main = [...procs].sort((a, b) => b.h - a.h)[0];
+    const K = [...procs].sort((a, b) => flow[b.id][6] * b.h - flow[a.id][6] * a.h)[0];
+    const failure = [...procs].filter((p) => p !== K).sort((a, b) => flow[b.id][6] - flow[a.id][6])[0] || K;
+
+    // Teams: [team, people, h/wk, bands [<30, 30–40, >40 h], switches/h, focus %, meeting h, after-hours %, AI-ready h, rework %, conformance %, knowledge %, attrition %, weekly AI users %]
+    const biTeams = groups.map((g) => { const over = Math.round(g.ppl * R(0.08, 0.22)), under = Math.round(g.ppl * R(0.1, 0.28));
+      return [g.n, g.ppl, g.h, [under, g.ppl - under - over, over], +R(19, 30).toFixed(1), I(18, 50), +R(2, 6).toFixed(1), I(5, 14), Math.round(g.h * R(0.22, 0.4)), I(6, 17), I(50, 72), I(44, 72), I(8, 22), I(45, 82)]; });
+
+    // Apps: each department's own apps, plus meetings, browser, mail and AI tools. Hours add up to the observed total.
+    const appH = {}, add = (a, h) => { appH[a] = (appH[a] || 0) + h; };
+    groups.forEach((g) => g.depts.forEach((d) => { const dh = g.h / g.depts.length; (LIB[d] || LIB.Operations)[0].forEach((a, i) => add(a, dh * [0.24, 0.16, 0.1][i])); add("Teams", dh * 0.1); add("Web research", dh * 0.08); add("Excel", dh * 0.06); add("Other", dh * 0.08); }));
+    add("ChatGPT", observed * 0.02); add("Claude", observed * 0.01);
+    add("Outlook", Math.max(0, observed - Object.values(appH).reduce((a, b) => a + b, 0)));
+    let apps = Object.entries(appH).map(([a, h]) => [a, Math.round(h)]).sort((a, b) => b[1] - a[1]);
+    apps[0][1] += observed - apps.reduce((a, x) => a + x[1], 0);
+    apps = apps.map(([a, h]) => { const cat = APPCAT[a] || "Browser & other"; if (!PRICE[a]) return [a, h, cat];
+      const s = a === "Outlook" ? seats : Math.max(3, Math.round(seats * R(0.25, 0.6))); return [a, h, cat, s, Math.round(s * R(0.45, 0.96)), PRICE[a]]; });
+
+    const tw = (k) => biTeams.reduce((a, t) => a + t[k] * t[2], 0) / biTeams.reduce((a, t) => a + t[2], 0);
+    const rwAll = Math.round(procs.reduce((a, p) => a + flow[p.id][4] * p.vol, 0) / procs.reduce((a, p) => a + p.vol, 0));
+    const join = I(64, 86), gradeOf = (base) => (base === "A" || base === "C" ? base : join >= 70 ? "B" : "C");
+
+    // Tasks: two per process, a judgement task in the constraint, and one step removed before anything is automated.
+    const acts = [];
+    procs.forEach((p, i) => [TPL[i % 3], TPL[(i + 1) % 3], ...(p === K ? [TPL[3]] : [])].forEach((t, j) => {
+      const a = { ...t(p.unit), proc: p.id, h: Math.max(2, Math.round(p.h * R(0.12, 0.22))), legal: t(p.unit).legal || "minimal" }, judge = a.st[2] === 0, head = Math.min(a.st[2], a.st[3]);
+      if (judge) Object.assign(a, { status: hasR ? "proof" : "notyet", at: 1, grade: "C", gate: "Know-how lives in people: an agent gathers context only until the playbook is written and signed" });
+      else if (!hasR) Object.assign(a, { status: "notyet", at: 1, grade: gradeOf("B"), gate: "Rung 2 needs a Simulation pass. Add Barry RL to prove it before anything acts." });
+      else if (i < 2 && j === 0) Object.assign(a, { status: "proven", at: head, grade: "A", gate: head >= 3 ? "Target reached · rung 4 would need a time-to-stop drill and 6 weeks at rung 3" : "Target reached · reviewed each quarter" });
+      else Object.assign(a, { status: "proof", at: Math.max(1, head - 1), grade: gradeOf("B"), gate: head >= 3 ? `Simulation passed on ${I(210, 420)} cases · shadow week ${I(1, 3)} of 4` : `Simulation: ${I(120, 199)} of 200 cases run` });
+      acts.push(a);
+    }));
+    const rm = { n: `Re-key ${main.unit} data into a spreadsheet`, proc: main.id, h: I(4, 9), p: [0, 0, 0, 0, 0, 0], st: [0, 0, 0, 0], at: 0, status: "remove", grade: gradeOf("B"), doer: "Removed", legal: "minimal", input: "structured", gate: "Redesign signed off: the system report replaces the spreadsheet" };
+    acts.push(rm);
+
+    // Benefits register and track record.
+    const headOf = (p) => `Head of ${p.dept}`;
+    const PATH = [["Hiring avoided", "1 open role not backfilled", 31000], ["Overtime cut", "Month-end overtime in payroll", I(8, 20) * 1000], ["Contractor cut", "Temporary contractor ends next quarter", I(20, 45) * 1000], ["Redeploy", `Hours move to ${K.n.toLowerCase()}, the constraint`, 0]];
+    const benefits = acts.filter((a) => a.status === "proven" || (a.status === "proof" && a.at >= 2)).slice(0, 3).map((a, i) => { const p = procs.find((q) => q.id === a.proc), [path, mech, cash] = PATH[i % PATH.length], h = Math.max(3, Math.round(a.h * 0.6));
+      const red = Math.round(h * R(0.2, 0.45)), hire = path === "Hiring avoided" ? Math.round(h * 0.15) : 0, abs = Math.round(h * R(0.15, 0.35)); return { n: `${a.n} at rung ${a.at}`, proc: a.proc, owner: headOf(p), path, mech, cash, h, fate: [abs, red, hire, Math.max(0, h - abs - red - hire)] }; });
+    benefits.push({ n: `${rm.n.replace(/^Re-key/, "Re-keying")} removed`, proc: rm.proc, owner: headOf(main), path: "Capacity only", mech: `Hours moved to ${K.n.toLowerCase()}`, cash: 0, h: rm.h, fate: [0, rm.h, 0, 0] });
+    const plan = benefits.reduce((a, b) => a + b.h, 0);
+    const track = hasR
+      ? acts.filter((a) => a.status !== "remove" && a.status !== "notyet").slice(0, 4).map((a, i) => ({ v: i % 2 ? `${a.n}: override rate under 5% in shadow` : `${a.n} reaches ${I(90, 95)}% first-time-right`, by: ["28 Nov", "2 Dec", "8 Dec", "12 Dec"][i], p: [0.8, 0.7, 0.65, 0.6][i], hit: i === 2 ? 0 : 1, got: i === 2 ? "not yet, week 3 of 4" : i % 2 ? `${R(2, 4.6).toFixed(1)}%` : `${I(90, 95)}%` }))
+      : [{ v: `Removing the re-keying step gives ${rm.h} h/wk back`, by: "9 Dec", p: 0.8, hit: 1, got: `${rm.h} h/wk` }, { v: `Hours traced to a mapped process reach ${pc + 8}%`, by: "15 Dec", p: 0.6, hit: 0, got: `${pc}%` }];
+
+    const unitB = r2(main.cpu * R(1.06, 1.12)), d = main.cpu - unitB, vol = r2(d * 0.15), mix = r2(Math.abs(d) * 0.06);
+    const kap = groups.map((g) => [g.n, I(30, 50), +R(0.56, 0.86).toFixed(2)]);
+    const proven = acts.filter((a) => a.status === "proven").length, inProof = acts.filter((a) => a.status === "proof").length;
+    const mo = { repetition: +R(3, 4.2).toFixed(1), concentration: +R(48, 58).toFixed(1), automation: +R(52, 64).toFixed(1), focus: +R(21, 29).toFixed(1), switches: +tw(4).toFixed(1) };
+    const mixA = [R(70, 80), R(7, 11), R(7, 10), R(3, 5), R(2, 4)], ms = mixA.reduce((a, b) => a + b, 0);
+    const conn = (re, sys) => (apps.some((a) => re.test(a[0])) ? [sys, true] : ["not connected", false]);
+    const alignV = I(58, 76);
+
+    return {
+      bi: { teams: biTeams, apps, appsInUse: I(28, 58), appsFor95: I(9, 17), overlaps: [["ChatGPT", "Claude", `two AI chat tools; ${I(25, 45)}% of people use both every week`]],
+        flow, procs: procs.map((p) => ({ id: p.id, name: p.n, team: p.team })), processCoverage: pc,
+        ai: { technical: Math.round(observed * R(0.5, 0.6)), ready: c.hours, realistic: Math.round(c.hours * R(0.18, 0.24)), liveSuccess: 0.8, rampY1: 0.24, adoptionUsers: Math.round(live * 0.62), adoptionPct: 62 },
+        cost: { turnover: [Math.round(seats * R(2500, 3500)), Math.round(seats * R(10000, 13000))], attrition: Math.round(tw(12)) },
+        ret: { investmentY1: Math.round(seats * 1250), redeploy: [["Backlog and slower work", 40], ["Client and customer work", 25], ["Training and coaching", 10], ["Not yet assigned", 25]] },
+        coverage: { classified: I(84, 93), caseJoin: join, events: `${((seats * 5800) / 1e6).toFixed(1)}M`,
+          connectors: [["HR system", "Personio", true], ["Ticketing", ...conn(/Zendesk/, "Zendesk")], ["ERP", ...conn(/SAP/, "SAP")], ["CRM", ...conn(/Salesforce|HubSpot/, (apps.find((a) => /Salesforce|HubSpot/.test(a[0])) || [""])[0])], ["Sign-in", "Microsoft Entra ID", true], ["Calendar", "Microsoft 365", false], ["Finance and licences", "not connected", false]] } },
+      ruleTeams: groups.map((g) => [g.n, g.h, g.mix]),
+      hidden: [[`${I(52, 64)}%`, "of work happens outside the system of record", "Outlook, Excel and Teams carry most of it"], [`${I(14, 30)}`, `exception paths observed, ${I(4, 9)} never documented`, `Mostly in ${failure.n.toLowerCase()}`], [`${I(2, 5)}`, "processes use a spreadsheet as a workaround", "Copying between a system and Excel"]],
+      monitor: { algorithm: "deterministic-local-v1", quality: { employees: seats, active: live, coverage: +((live / seats) * 100).toFixed(1), freshness: "fresh", daysWithData: 14, daysExpected: 18, gap: "4 working days with no metrics yet" },
+        avg: mo, trend: ["Thu", "Fri", "Mon", "Tue", "Wed", "Thu"].map((dname) => [dname, +(mo.repetition * R(0.7, 1.4)).toFixed(2), +(mo.concentration * R(0.88, 1.2)).toFixed(1), +(mo.automation * R(0.55, 1.2)).toFixed(1), +(mo.focus * R(0.5, 1.3)).toFixed(1), +(mo.switches * R(0.8, 1.35)).toFixed(1)]),
+        mix: ["Productivity apps", "Communication", "Browser", "Documents", "Spreadsheets"].map((n, i) => [n, +((mixA[i] / ms) * 100).toFixed(1)]), noise: [["File Explorer", +R(15, 21).toFixed(1)], ["File dialogs", +R(11, 17).toFixed(1)]] },
+      company: [
+        ["org", "Teams and roles", "Groups of 10 or more, roles and what each role costs an hour. A role is not a person, and an AI agent is a different kind of actor.", "M+C", "live", "Groups of 10+ observed", `${groups.length} of ${groups.length}`],
+        ["process", "Processes and activities", "What people do, step by step: variants, hand-offs and waiting.", "M+C", "partial", "Hours traced to a mapped process", `${pc}%`],
+        ["outcome", "Outcomes and quality", "What the work produces: first-time-right, cycle time, service levels.", "C", "partial", "Rework in mapped processes", `${rwAll}%`],
+        ["cost", "Cost and value", "Hours times the rate for each role, plus tools. Capacity value is not cash.", "M+C", "partial", `Cost per ${main.unit}`, `€${main.cpu.toFixed(2)}`],
+        ["systems", "Systems and apps", "Which apps carry the work, for how long, and how often people switch between them.", "M", "live", "Apps observed", `${apps.length}`],
+        ["objective", "Objectives and targets", "What the company is trying to achieve, with an owner and a target for each.", "C", "partial", "Objectives with an owner", `${I(4, 7)} of 8`],
+        ["governance", "Rules and decision rights", "Who may decide what, approval limits, and the policy AI must follow.", "M+C", "partial", "Approval rules in force", `${I(5, 11)}`],
+        ["unit", "Units of work", "The unit each process moves. Joins desktop time to a result.", "C", join >= 70 ? "live" : "partial", "Cases joined to a system record", `${join}%`],
+        ["demand", "Customers and demand", "How much work arrives, when, and what was promised.", "C", "missing", "Volume against promise", "Not connected"],
+        ["evidence", "Evidence and confidence", "How sure Barry is of each figure: coverage, baseline and gaps.", "M", "live", "Laptops reporting", `${Math.round((live / seats) * 100)}%`]],
+      labels: kap,
+      constraint: { proc: K.id, name: K.n, perWeek: K.vol, wip: Math.round((K.vol * K.days) / 5), util: I(88, 96), flowEff: flow[K.id][3], waitDays: +K.days.toFixed(1), sla: I(62, 84), slaTarget: ((n) => `${n} working day${n > 1 ? "s" : ""}`)(Math.max(1, Math.round(K.days * 0.6))), handoffs: flow[K.id][5] },
+      capacity: { paid: seats * 40, practicalPct: 80, atConstraint: 0, removed: rm.h },
+      scan: [["Ground rules", "done", "DPIA signed · works agreement or attestation on file"], ["Frame", "done", `8 objectives · first guess at the constraint: ${K.n.toLowerCase()}`],
+        ["Observe", "done", `18 days · ${live} of ${seats} laptops`], ["Map", "active", `${procs.length} processes · ${join}% of cases joined to a system record`],
+        ["Measure flow and cost", "done", `Baseline locked 16 Nov · constraint confirmed: ${K.n.toLowerCase()}`], ["Profile the work", "active", `${acts.length} tasks profiled · label agreement ${(kap.reduce((a, k) => a + k[2], 0) / kap.length).toFixed(2)}`],
+        ["Remove or redesign", "active", `1 step removed, ${rm.h} h/wk`], ["Decide who does it", "active", `${acts.length} tasks with a target rung`],
+        hasR ? ["Prove it", "active", `${proven} proven · ${inProof} in proof`] : ["Prove it", "next", "Needs Barry RL to run Simulations"], ["Bank and hold", "active", `Benefits register: ${benefits.length} items · month 2 of 12`]],
+      activities: acts, benefits, reinstated: Math.round(plan * R(0.15, 0.25)), track,
+      bridge: { metric: `Cost per ${main.unit}`, from: unitB, to: main.cpu, volume: vol, mix, efficiency: r2(d - vol - mix) },
+      headline: { proc: main.id, unit: main.unit },
+      revenue: ((per, base) => ({ last12: per * live, fte: live, base: ["FY2025", base], trend: [["Q4 25", base], ["Q1 26", Math.round(base + (per - base) * 0.3)], ["Q2 26", Math.round(base + (per - base) * 0.55)], ["Q3 26", Math.round(base + (per - base) * 0.8)], ["Now", per]], target: Math.round((per * 1.07) / 1000) * 1000 }))(...((per) => [per, Math.round(per * R(0.95, 0.985))])(I(95, 185) * 1000)),
+      valueRole: ((c1, c2, c3) => [["Serves customers", Math.round(observed * c1), "work a customer sees or pays for"], ["Runs the business", Math.round(observed * c2), "back-office work the company needs"], ["Required control", Math.round(observed * c3), "checks and approvals the rules demand"], ["Failure demand and waste", observed - Math.round(observed * c1) - Math.round(observed * c2) - Math.round(observed * c3), "work that exists because something went wrong earlier"]])(R(0.3, 0.45), R(0.33, 0.42), R(0.06, 0.1)),
+      removeFocus: { n: failure.n.toLowerCase(), why: `${flow[failure.id][6]}% of cases leave the main path, most of them from missing or wrong data at the start, and the re-keying step into a spreadsheet is being redesigned out` },
+      unitLabels: groups.map((g) => { const p = procs.filter((q) => q.team === g.n).sort((a, b) => b.h - a.h)[0]; return p ? `per ${p.unit}` : ""; }),
+      metrics: { unit: { v: main.cpu, b: unitB, t: r2(main.cpu * 0.8), n: `Cost per ${main.unit}`, def: `Cost of the hours that go into one ${main.unit}, across every team that touches it. Each group has its own unit.`, data: "Observed hours, hourly cost, units from connected systems" },
+        rework: { v: rwAll, b: rwAll + 2, t: Math.max(4, rwAll - 6) }, coverage: { v: pc, b: Math.round(pc * 0.6), t: 60 },
+        knowledge: { v: Math.round(tw(11)), b: Math.round(tw(11)) - 12, t: 80 }, conform: { v: Math.round(tw(10)), b: Math.round(tw(10)) - 3, t: 75 },
+        align: { v: alignV, b: alignV - 4, t: 80 }, switch: { v: mo.switches, b: +(mo.switches + 1.2).toFixed(1), t: 20 } },
+      split: { unit: groups.map((g) => { const p = procs.filter((q) => q.team === g.n).sort((a, b) => b.h - a.h)[0]; return p ? p.cpu : 0; }),
+        rework: biTeams.map((t) => t[9]), conform: biTeams.map((t) => t[10]), knowledge: biTeams.map((t) => t[11]), switch: biTeams.map((t) => t[4]),
+        coverage: groups.map((g) => Math.min(95, Math.round((procs.filter((q) => q.team === g.n).reduce((a, p) => a + p.h, 0) / g.h) * 100))), align: groups.map(() => I(55, 80)) }
+    };
+  }
+
   function build(c) {
     const meta = CLIENT[c.id] || {}, domain = meta.domain || `${slug(c.name.split(" ")[0])}.example`;
     if (c.id === HOME_WS) return { id: c.id, client: c, domain, depts: PRISTINE.departments, ...PRISTINE };
@@ -94,7 +254,7 @@
         apps, potential: Math.round(22 + r() * 60), super: r() < 0.22, wf };
     });
     const w = depts.map(() => 0.6 + r()), tot = w.reduce((a, b) => a + b, 0), observed = hasM ? Math.round(c.seats * 28.6) : 0;
-    const teams = depts.map((d, i) => [d, Math.round((observed * w[i]) / tot), (() => { const m = [20 + r() * 25, 14 + r() * 12, 5 + r() * 18, 8 + r() * 10, 10 + r() * 18], s = m.reduce((a, b) => a + b, 0); const p = m.map((x) => Math.round((x / s) * 100)); p[0] += 100 - p.reduce((a, b) => a + b, 0); return p; })()]);
+    const teams = depts.map((d, i) => [d, Math.round((observed * w[i]) / tot), (() => { const m = [24 + r() * 24, 22 + r() * 14, 12 + r() * 16, 4 + r() * 10], s = m.reduce((a, b) => a + b, 0); const p = m.map((x) => Math.round((x / s) * 100)); p[0] += 100 - p.reduce((a, b) => a + b, 0); return p; })()]);
     const own = D.clientAlerts.filter((a) => a[0] === c.id);
     const findings = [];
     for (let i = 0; i < c.alerts; i++) {
@@ -107,13 +267,18 @@
     const f = c.seats / PRISTINE.org.seats;
     const tools = PRISTINE.tools.map((t) => ({ ...t, users: Math.max(1, Math.round(t.users * f)), sessions: Math.max(2, Math.round(t.sessions * f)), depts: depts.filter(() => r() > 0.45).concat(depts.slice(0, 1)), top: [employees[Math.floor(r() * n)].id] }));
     const lead = leadsOf(c.id)[0];
-    return { id: c.id, client: c, domain, depts, employees, teams, observed, ready: c.hours, findings, tools, grants: [], scripts: [],
+    const bp = hasM ? blueprintFor(c, teams, observed, r) : null;
+    return { id: c.id, client: c, domain, depts, employees, teams, observed, ready: c.hours, bp, findings, tools, grants: [], scripts: [],
       org: { name: c.name, initials: c.initials, seats: c.seats, seatsLive: hasM ? Math.round(c.seats * 0.95) : 0, pilotDay: PRISTINE.org.pilotDay, pilotDays: PRISTINE.org.pilotDays },
       shield: { devices: c.products.includes("s") ? Math.round(c.seats * 0.97) : 0, of: c.seats, browsers: c.products.includes("s") ? Math.round(c.seats * 0.93) : 0 },
       clientUser: { name: lead[0], initials: initialsOf(lead[0]), role: lead[1], email: `${slug(lead[0].replace(/^Dr\.\s*/, "")).replace(/-/g, ".")}@${domain}` } };
   }
   const DS = {};
-  const dataset = (id) => DS[id] || (DS[id] = build(clientById(id) || clientById(HOME_WS)));
+  const dataset = (id) => {
+    const d = DS[id] || (DS[id] = build(clientById(id) || clientById(HOME_WS)));
+    // Demo data off for the section being drawn (demo-data.js): an empty copy, keeping who the company is.
+    return window.BARRY_DEMO && window.BARRY_DEMO.blanking ? window.BARRY_DEMO.blank(d, ["id", "client", "org", "clientUser", "domain"]) : d;
+  };
   dataset(HOME_WS); // Acme first, while window.BARRY still holds its own data
 
   const stored = (() => { try { return localStorage.getItem(WS_KEY); } catch { return null; } })();
@@ -122,6 +287,7 @@
   function apply(ds) {
     D.org = { ...ds.org }; D.employees = ds.employees; D.departments = ds.depts; D.clientUser = ds.clientUser;
     D.blueprint.teams = ds.teams; D.blueprint.observed = ds.observed; D.blueprint.ready = ds.ready; D.blueprint.bi = null;
+    if (ds.bp) Object.assign(D.blueprint, ds.bp); // the client's own Blueprint, generated from its teams and workflows
     Object.assign(D.shield, ds.shield);
     D.security.findings = ds.findings; D.security.tools = ds.tools; D.security.grants = ds.grants; D.security.scripts = ds.scripts;
   }
@@ -206,6 +372,7 @@
   // Workspaces saved before department groups came from the Barry app get the new source and wording.
   const ws = (id = dataWs()) => {
     if (!store[id]) store[id] = seed(id);
+    if (window.BARRY_DEMO && window.BARRY_DEMO.blanking) return window.BARRY_DEMO.blank(store[id]); // demo data off (demo-data.js)
     store[id].groups.forEach((g) => { if (g.id.startsWith(`${id}-t-`) && !g.dept) Object.assign(g, deptGroup(id, g.name, g.members)); });
     return store[id];
   };
@@ -214,7 +381,7 @@
   const actor = () => (ctx && ctx.isClient() ? D.clientUser : D.partnerUser).name;
   const audit = (id, text) => { const st = ws(id); st.audit.unshift(["just now", actor(), text]); st.audit = st.audit.slice(0, 60); persist(); };
   // [when, who, what, category, severity, result]; older entries only have the first three.
-  const auditCat = (t) => (/sign(ed)?[ -]in|password|sso/i.test(t) && !/require|turned/i.test(t) ? "Authentication" : /export/i.test(t) ? "Export" : /reveal/i.test(t) ? "Data" : /invite|member|tier|group|removed|revoked the invite/i.test(t) ? "Members" : /key|sso|two-step|directory sync|device|sign-in to/i.test(t) ? "Security" : "Settings");
+  const auditCat = (t) => (/sign(ed)?[ -]in|password|sso/i.test(t) && !/require|turned/i.test(t) ? "Authentication" : /export/i.test(t) ? "Export" : /reveal/i.test(t) ? "Data" : /invite|member|tier|group|removed|revoked the invite|handover|leaving|already left/i.test(t) ? "Members" : /key|sso|two-step|directory sync|device|sign-in to/i.test(t) ? "Security" : "Settings");
   const auditSev = (t) => (/reveal|export|deleted|removed|revoked|failed|turned (off|the client portal off)/i.test(t) ? "warning" : /require sso|delete/i.test(t) ? "critical" : "info");
   const auditRows = (st) => st.audit.map((e) => (e.length >= 6 ? e : [e[0], e[1], e[2], auditCat(e[2]), auditSev(e[2]), "success"]));
   const wsIds = () => (current === ALL ? D.clients.map((c) => c.id) : [dataWs()]);
@@ -228,8 +395,6 @@
   const ptags = (ps) => (ps.length ? `<span class="ptags">${ps.map((p) => `<span class="ptag on">${PROD[p]}</span>`).join("")}</span>` : '<span class="muted">—</span>');
   const statusPill = (m) => (m.status === "invited" ? ctx.pill("building", "Invited") : ctx.pill("live", "Active"));
   const tierSel = (wid, m) => `<select class="ws-select" data-wa="tier" data-ws="${wid}" data-mid="${m.id}" aria-label="Access tier for ${esc(m.name)}">${TIERS.map(([k, n]) => `<option value="${k}"${m.tier === k ? " selected" : ""}>${n}</option>`).join("")}</select>`;
-  // Seat type (price-list.js): Standard, or Max with 5x the usage. Changing it updates the Max seats on Billing.
-  const seatSel = (wid, m) => `<select class="ws-select seat-sel${m.seat === "max" ? " max" : ""}" data-wa="seat" data-ws="${wid}" data-mid="${m.id}" aria-label="Seat for ${esc(m.name)}"><option value="standard"${m.seat === "max" ? "" : " selected"}>Standard</option><option value="max"${m.seat === "max" ? " selected" : ""}>Max · 5x usage</option></select>`;
   const openAlerts = (ds, empId) => ds.findings.filter((f) => f.emp === empId && f.state !== "resolved");
   const SEVR = { critical: 0, high: 1, medium: 2, low: 3 };
   const rerender = () => { const y = window.scrollY; ctx.route(); window.scrollTo(0, y); };
@@ -279,14 +444,16 @@
     if (!rows.length) return `<div class="empty" style="min-height:180px"><p>No one matches these filters.</p></div>`;
     const th = INS_COLS.filter((c) => all || c[0] !== "ws").map(([k, l, n]) => `<th class="${n ? "right" : ""}"><button class="th-sort${ins.sort === k ? " on" : ""}" data-wa="sort" data-k="${k}">${l}${ins.sort === k ? (ins.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("");
     const MON = { Collecting: ctx.pill("live", "Collecting"), "Update due": ctx.pill("building", "Update due"), Paused: ctx.pill("draft", "Paused") };
-    return `<table class="table ins-table"><thead><tr>${th}<th>Main apps</th></tr></thead><tbody>${rows.map((r) => `<tr>
+    return `<table class="table ins-table"><thead><tr>${th}<th>Main apps</th><th class="right"><span class="hv-sr">Leaving</span></th></tr></thead><tbody>${rows.map((r) => `<tr>
       <td><div class="person"><span class="avatar">${showNames() ? esc(initialsOf(r.e.name)) : r.e.id.slice(4, 6)}</span><span><b>${whoE(r.e)}</b><small>${esc(r.e.role)}${r.groups.length > 1 ? ` · ${esc(r.groups.filter((g) => g !== r.team).join(", "))}` : ""}</small></span></div></td>
       ${all ? `<td class="muted">${esc(r.ws)}</td>` : ""}
       <td class="muted">${esc(r.team)}</td><td>${esc(r.tier)}</td><td>${MON[r.status]}</td>
       <td class="right num">${r.hours.toFixed(1)} h</td><td class="right num">${r.focus.toFixed(1)} h</td>
       <td class="right"><span class="pot"><i style="width:${r.potential}%"></i></span><span class="num">${r.potential}%</span></td>
       <td class="right num">${r.alerts ? `<span class="sevdot sev-${r.worst.sev}" title="Worst: ${r.worst.sev}"></span>${r.alerts}` : '<span class="muted">0</span>'}</td>
-      <td>${r.e.apps.slice(0, 3).map(ctx.appChip).join("")}</td></tr>`).join("")}</tbody></table>`;
+      <td>${r.e.apps.slice(0, 3).map(ctx.appChip).join("")}</td>
+      <td class="right">${r.m.leave ? (r.m.leave.state === "waiting" ? ctx.pill("building", `Leaving · ${dayOf(r.m.leave.day)}`) : ctx.pill("draft", r.m.leave.state === "done" ? "Handed over" : "Left"))
+        : r.m.emp && r.m.status === "active" ? `<button class="btn btn-sm btn-ghost hv-btn" data-wa="leave" data-ws="${r.wid}" data-mid="${r.m.id}">Mark as leaving</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
   }
   function insightsBody() {
     const rows = insightRows(), teams = [...new Set(rows.map((r) => r.team))], groups = [...new Set(wsIds().flatMap((w) => ws(w).groups.filter((g) => g.source === "Custom").map((g) => g.name)))];
@@ -306,6 +473,7 @@
           <div class="ask-list">${["Which team has the most work AI could take?", "Who has Monitor issues to fix?", "Export everyone as a table", "Who is most at risk?"].map((q) => `<button class="ask-q" data-ember-ask="${esc(q)}">${icon("spark", 14)}<span>${esc(q)}</span>${icon("arrow", 14)}</button>`).join("")}</div>
           <p class="muted ws-fine">Ember answers from the same data as this page.</p></section>
       </div>
+      ${leaveIntro()}
       <section class="card">
         <div class="toolbar ws-toolbar">
           ${sel("f-team", ins.team, ["All", ...teams], "Team", "All teams")}${groups.length ? sel("f-group", ins.group, ["All", ...groups], "Group", "All groups") : ""}${sel("f-status", ins.status, ["All", "Collecting", "Issue"], "Monitor status", "Any Monitor status")}
@@ -333,13 +501,13 @@
       <td>${tierSel(wid, m)}</td><td class="muted">${esc(m.invitedBy || "")}</td><td class="muted">${esc(m.sent || "today")}</td>
       <td class="right"><span class="row-acts"><button class="btn btn-sm" data-wa="resend" data-ws="${wid}" data-mid="${m.id}">Resend</button><button class="btn btn-sm btn-ghost" data-wa="remove" data-ws="${wid}" data-mid="${m.id}">Revoke</button></span></td></tr>`).join("")}</tbody></table>`;
     if (kind === "members" && mem.by === "dept") return memberTableByDept(rows);
-    return `<table class="table mem-table"><thead><tr><th>User <span class="muted">↑</span></th>${all ? "<th>Workspace</th>" : ""}<th>Groups</th><th>${kind === "guests" ? "Organisation" : "Licences"}</th><th>Access tier</th>${kind === "guests" ? "" : "<th>Seat</th>"}<th>Status</th><th>Last active</th><th class="right"></th></tr></thead><tbody>${rows.map(({ wid, m }) => {
+    return `<table class="table mem-table"><thead><tr><th>User <span class="muted">↑</span></th>${all ? "<th>Workspace</th>" : ""}<th>Groups</th><th>${kind === "guests" ? "Organisation" : "Licences"}</th><th>Access tier</th><th>Status</th><th>Last active</th><th class="right"></th></tr></thead><tbody>${rows.map(({ wid, m }) => {
       const gs = ws(wid).groups.filter((g) => g.members.includes(m.id)).map((g) => g.name);
       return `<tr>
       <td><div class="person">${av(m.name, m.guest ? "guest" : "")}<span><b>${esc(m.name)}</b><small>${esc(m.email)}</small></span></div></td>${all ? `<td class="muted">${esc(wsName(wid))}</td>` : ""}
       <td>${gs.length ? `<span class="gtags">${gs.slice(0, 2).map((g) => `<span class="gtag">${esc(g)}</span>`).join("")}${gs.length > 2 ? `<span class="gtag more">+${gs.length - 2}</span>` : ""}</span>` : '<span class="muted">None</span>'}</td>
       <td>${kind === "guests" ? `<span class="muted">${esc(m.org)} · ${esc(m.role)}</span>` : ptags(m.products)}</td>
-      <td>${tierSel(wid, m)}</td>${kind === "guests" ? "" : `<td>${seatSel(wid, m)}</td>`}<td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td>
+      <td>${tierSel(wid, m)}</td><td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td>
       <td class="right"><button class="icon-btn" data-wa="remove" data-ws="${wid}" data-mid="${m.id}" title="Remove ${esc(m.name)}" aria-label="Remove ${esc(m.name)}">${icon("x", 14)}</button></td></tr>`; }).join("")}</tbody></table>`;
   }
   // Members in sections, one per department (the team each person picked in the Barry app).
@@ -348,10 +516,113 @@
     rows.forEach((r) => { const d = deptOf(r.wid, r.m) || "No team yet"; if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
     const order = [...by.keys()].sort((a, b) => (a === "No team yet") - (b === "No team yet") || by.get(b).length - by.get(a).length || a.localeCompare(b));
     const cols = all ? 7 : 6;
-    return `<table class="table mem-table mem-grouped"><thead><tr><th>User</th>${all ? "<th>Workspace</th>" : ""}<th>Licences</th><th>Access tier</th><th>Seat</th><th>Status</th><th>Last active</th></tr></thead>
+    return `<table class="table mem-table mem-grouped"><thead><tr><th>User</th>${all ? "<th>Workspace</th>" : ""}<th>Licences</th><th>Access tier</th><th>Status</th><th>Last active</th></tr></thead>
       ${order.map((d) => { const rs = by.get(d); return `<tbody><tr class="mem-sec"><td colspan="${cols}"><b>${esc(d)}</b><span class="muted">${rs.length} ${rs.length === 1 ? "person" : "people"}</span>${d === "No team yet" ? '<small class="muted">Haven\'t picked a team in the Barry app yet</small>' : ""}</td></tr>
       ${rs.map(({ wid, m }) => `<tr><td><div class="person">${av(m.name)}<span><b>${esc(m.name)}</b><small>${esc(m.email)}</small></span></div></td>${all ? `<td class="muted">${esc(wsName(wid))}</td>` : ""}
-        <td>${ptags(m.products)}</td><td>${tierSel(wid, m)}</td><td>${seatSel(wid, m)}</td><td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td></tr>`).join("")}</tbody>`; }).join("")}</table>`;
+        <td>${ptags(m.products)}</td><td>${tierSel(wid, m)}</td><td>${statusPill(m)}</td><td class="muted">${esc(m.last || "Not yet")}</td></tr>`).join("")}</tbody>`; }).join("")}</table>`;
+  }
+
+  /* ── Leaving: hand a person's work over to a successor ──
+     Company-owned work (agents they published to the Company bank, process maps and documentation they
+     contributed, shared project spaces) moves as soon as the admin sends the request. Personal work moves only
+     if the leaver agrees in their own Barry app, where they choose what goes. Activity and Monitor data, voice
+     profiles, recordings, private chats they don't select and scores never move. People show by pseudonym only.
+     The successor finds it all in "Pick up their work" in their Barry app, with a catch-up chat.
+     m.leave = { state: "waiting" | "done" | "left", to, day (YYYY-MM-DD), company: [keys], personal: [keys], note, log: [[when, text]] } */
+  const LV_COMPANY = [["agents", "Agents they published to the Company bank"], ["maps", "Process maps and documentation they contributed"], ["spaces", "Shared project spaces"]];
+  const LV_PERSONAL = [["private", "Their private agents", ""], ["meetings", "Meeting notes and action items", "Summaries, not recordings"], ["docs", "Documents and project chats they choose", ""], ["commit", "Open commitments", ""]];
+  const LV_NEVER = ["Activity and Barry Monitor data", "Voice profiles", "Meeting recordings", "Private chats they don't select", "Any scores (Barry keeps none)"];
+  const empOf = (wid, m) => dataset(wid).employees.find((e) => e.id === m.emp) || {};
+  const pAv = (id) => `<span class="avatar">${esc(String(id || "").slice(4, 6))}</span>`;
+  const dayOf = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const isoIn = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const nowLabel = () => dayOf(todayISO());
+  // What the leaver has that is company-owned. Demo figures, the same on every visit.
+  function leaverWork(wid, m) {
+    const e = empOf(wid, m), r = rng(`${wid}:${m.emp}:handover`), wf = e.wf && e.wf.length ? e.wf : ["Team processes"], n = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const agents = wf.slice(0, n(e.super ? 1 : 0, 2)).map((w) => `${w} helper`);
+    const maps = wf.map((w) => `${w} process map`).concat(Array.from({ length: n(1, 3) }, (_, i) => ["Team playbook", "How-to notes", "Checklist", "Templates"][i]));
+    const spaces = Array.from({ length: n(1, 2) }, (_, i) => [`${e.dept || "Team"} projects`, `${wf[0]} improvements`][i]);
+    return { agents, maps, spaces };
+  }
+  const leavers = () => wsIds().flatMap((wid) => ws(wid).members.filter((m) => m.leave && !m.leave.hidden).map((m) => ({ wid, m })));
+  const lvLog = (m, text) => { m.leave.log = m.leave.log || []; m.leave.log.push([nowLabel(), text]); };
+  function lvAudit(wid, who, text) { const st = ws(wid); st.audit.unshift(["just now", who, text]); st.audit = st.audit.slice(0, 60); persist(); }
+
+  // Who can be marked as leaving: active people with a pseudonym who aren't already leaving.
+  const canLeave = (wid) => ws(wid).members.filter((x) => x.emp && x.status === "active" && !x.leave).sort((a, b) => a.emp.localeCompare(b.emp));
+  function openLeave(wid, mid) {
+    const pool = canLeave(wid), m = memberById(wid, mid) || pool[0];
+    if (!m || !m.emp) { ctx.toast("No one in this workspace can be marked as leaving right now"); return; }
+    const e = empOf(wid, m), work = leaverWork(wid, m);
+    const others = ws(wid).members.filter((x) => x.emp && x.id !== m.id && x.status === "active" && !x.leave)
+      .map((x) => ({ x, e: empOf(wid, x) })).sort((a, b) => (b.e.dept === e.dept) - (a.e.dept === e.dept) || a.x.emp.localeCompare(b.x.emp));
+    const first = others[0];
+    const cnt = (k) => work[k].length;
+    const list = (k) => (work[k].length ? work[k].slice(0, 3).join(", ") + (work[k].length > 3 ? ` and ${work[k].length - 3} more` : "") : "None yet");
+    modal("Hand over their work", `<p class="muted hv-lead">When people leave, their agents and ways of working stay with the team. Pick a successor so they can pick up faster.</p>
+      <label class="set-field"><span>Who is leaving</span><select class="ws-select hv-pick" id="hv-who" data-wa="leave-who" data-ws="${wid}">${pool.map((x) => { const xe = empOf(wid, x); return `<option value="${x.id}"${x.id === m.id ? " selected" : ""}>${esc(x.emp)} · ${esc(xe.role || x.role)} · ${esc(xe.dept || "No team yet")}</option>`; }).join("")}</select>
+        <small>People show by pseudonym, with their role and team.</small></label>
+      <div class="set-field"><span>Successor</span>
+        <input class="search gr-filter" id="hv-filter" placeholder="Search by pseudonym, role or team" aria-label="Search for a successor">
+        <div class="gr-list hv-list" role="radiogroup" aria-label="Successor">${others.length ? others.map(({ x, e: xe }, i) => `<label class="chk gr-person"><input type="radio" name="hv-to" value="${x.id}"${i === 0 ? " checked" : ""}> ${pAv(x.emp)}<span><b>${esc(x.emp)}</b><small>${esc(xe.role || x.role)} · ${esc(xe.dept || "No team yet")}${xe.dept === e.dept ? " · same team" : ""}</small></span></label>`).join("") : '<p class="muted hv-none">No one else is active in this workspace yet.</p>'}</div></div>
+      <label class="set-field"><span>Last working day</span><input class="set-input hv-date" type="date" id="hv-day" value="${isoIn(28)}">
+        <small id="hv-past" hidden>This date has passed. If they've already left, they can't consent, so only company-owned work moves.</small></label>
+      <div class="set-field"><span>Moves now · company-owned</span>
+        <div class="hv-group">${LV_COMPANY.map(([k, l]) => `<label class="chk hv-opt"><input type="checkbox" name="hv-co" value="${k}"${cnt(k) ? " checked" : " disabled"}><span><b>${esc(l)} <em class="num">${cnt(k)}</em></b><small>${esc(list(k))}</small></span></label>`).join("")}</div>
+        <small>These belong to ${esc(wsName(wid))}, so they move to the successor as soon as you send this.</small></div>
+      <div class="set-field"><span>Moves only with their consent · personal</span>
+        <div class="hv-group">${LV_PERSONAL.map(([k, l, d]) => `<label class="chk hv-opt"><input type="checkbox" name="hv-pe" value="${k}" checked><span><b>${esc(l)}</b>${d ? `<small>${esc(d)}</small>` : ""}</span></label>`).join("")}</div>
+        <small>${esc(m.emp)} gets a consent screen in their own Barry app and chooses which items go. You see only whether they agreed, never the content. If they leave without answering, only company-owned work moves.</small></div>
+      <div class="hv-never"><b>${icon("lock", 13)} Never moves</b><p>${LV_NEVER.map(esc).join(" · ")}. These stay private and are never handed to anyone.</p></div>
+      <label class="set-field"><span>Note to the successor <small class="muted">Optional</small></span><textarea class="set-input" id="hv-note" rows="2" maxlength="400" placeholder="For example: start with the open commitments, the client review is on the 20th."></textarea></label>
+      <p class="am-err" id="am-err" role="alert"></p>`,
+      `<button class="btn btn-sm" data-wa="modal-close">Cancel</button><button class="btn btn-primary btn-sm" data-wa="leave-send" data-ws="${wid}" data-mid="${m.id}"${first ? "" : " disabled"}>Send handover request</button>`);
+    const w = $(".wsm"); if (w) w.classList.add("hv-modal");
+  }
+  function sendLeave(wid, mid) {
+    const m = memberById(wid, mid), to = ($("input[name=hv-to]:checked") || {}).value, day = $("#hv-day").value;
+    const err = !to ? "Pick a successor." : !day ? "Add their last working day." : "";
+    if (err) { $("#am-err").textContent = err; return; }
+    const succ = memberById(wid, to), company = $$("input[name=hv-co]:checked").map((i) => i.value), personal = $$("input[name=hv-pe]:checked").map((i) => i.value);
+    const gone = day < todayISO();
+    m.leave = { state: gone ? "left" : personal.length ? "waiting" : "done", to, day, company, personal, note: $("#hv-note").value.trim().slice(0, 400), sent: nowLabel(), log: [] };
+    lvLog(m, "Handover requested"); if (company.length) lvLog(m, `Company-owned work moved to ${succ.emp}`);
+    lvAudit(wid, actor(), `Marked ${m.emp} as leaving (last day ${dayOf(day)}) and requested a handover to ${succ.emp}. ${company.length ? "Company-owned work moved now" : "No company-owned work to move"}`);
+    if (gone) { lvLog(m, "Left without consenting"); lvAudit(wid, "Barry", `${m.emp} has already left and can't consent: only company-owned work moved to ${succ.emp}`); }
+    else if (!personal.length) lvLog(m, `Handed over to ${succ.emp}`);
+    persist(); closeModal();
+    ctx.toast(gone ? `${m.emp} has already left, so only company-owned work moved to ${succ.emp}` : personal.length ? `Handover sent. ${m.emp} gets a consent screen in their Barry app` : `Company-owned work handed over to ${succ.emp}`);
+    rerender();
+  }
+  // The line and button near Members (and on Insights), then the handovers in progress.
+  const leaveIntro = () => `<div class="hv-explain">${icon("people", 14)}<span>When people leave, their agents and ways of working stay with the team.</span>
+      ${current === ALL ? '<span class="muted">Open a client to hand someone\'s work over</span>' : `<button class="btn btn-sm" data-wa="leave" data-ws="${dataWs()}">Mark someone as leaving</button>`}</div>${leaveCard()}`;
+  function leaveCard() {
+    const ls = leavers(); if (!ls.length) return "";
+    const all = current === ALL;
+    return `<section class="card hv-card" aria-label="People leaving">
+      <div class="hv-card-head"><span class="eyebrow">${icon("people", 13)} Leaving</span><span class="muted">${ls.length} ${ls.length === 1 ? "handover" : "handovers"}</span></div>
+      ${ls.map(({ wid, m }) => {
+        const L = m.leave, succ = memberById(wid, L.to) || { emp: "their successor" }, e = empOf(wid, m), day = dayOf(L.day);
+        const line = L.state === "waiting" ? "Handover requested · waiting for their consent" : L.state === "done" ? `Handed over to ${succ.emp} · ${day}` : `Left on ${day} without consenting · only company-owned work moved to ${succ.emp}`;
+        const sub = L.state === "waiting" ? `${m.emp} has a consent screen in their Barry app. Company-owned work is already with ${succ.emp}.`
+          : L.state === "done" ? `${succ.emp} picks it up in "Pick up their work" in their Barry app: the agents, meeting notes, documents and open commitments, with a catch-up chat.`
+          : `Their personal work stays private and was not moved. ${succ.emp} has the company-owned work in "Pick up their work" in their Barry app.`;
+        const steps = [["Requested", L.sent, "done"], ["Company-owned work moved", L.company.length ? L.sent : "Nothing to move", "done"],
+          ["Their consent", L.state === "waiting" ? "Waiting" : L.state === "done" ? (L.personal.length ? "Given" : "Not needed") : "Not given", L.state === "waiting" ? "wait" : L.state === "done" ? "done" : "skip"],
+          ["Last day", day, L.state === "waiting" ? "" : "done"]];
+        const acts = L.state === "waiting" ? `<button class="btn btn-sm" data-wa="leave-remind" data-ws="${wid}" data-mid="${m.id}">Remind</button><button class="btn btn-sm btn-ghost" data-wa="leave-cancel" data-ws="${wid}" data-mid="${m.id}">Cancel</button>
+            <span class="hv-demo"><span class="muted">Demo:</span><button class="btn btn-sm btn-ghost" data-wa="leave-consent" data-ws="${wid}" data-mid="${m.id}">They agree</button><button class="btn btn-sm btn-ghost" data-wa="leave-gone" data-ws="${wid}" data-mid="${m.id}">They leave without answering</button></span>`
+          : `<button class="btn btn-sm btn-ghost" data-wa="leave-hide" data-ws="${wid}" data-mid="${m.id}">Dismiss</button>`;
+        return `<div class="hv-item hv-${L.state}">
+          <div class="hv-who">${pAv(m.emp)}<span><b>${esc(m.emp)} <span class="hv-arrow" aria-label="to">${icon("arrow", 13)}</span> ${esc(succ.emp)}</b><small>${esc(e.role || m.role)} · ${esc(e.dept || "No team yet")}${all ? ` · ${esc(wsName(wid))}` : ""} · last day ${esc(day)}</small></span></div>
+          <p class="hv-line"><b>${esc(line)}</b><small>${esc(sub)}</small></p>
+          <ol class="hv-steps">${steps.map(([l, v, s]) => `<li class="${s}"><span class="hv-dot" aria-hidden="true"></span><span>${esc(l)}<small>${esc(v)}</small></span></li>`).join("")}</ol>
+          ${L.note ? `<p class="hv-note"><span class="muted">Note to ${esc(succ.emp)}:</span> ${esc(L.note)}</p>` : ""}
+          <div class="row-acts hv-acts">${acts}</div></div>`; }).join("")}
+    </section>`;
   }
   function groupsBody() {
     const all = wsIds().flatMap((wid) => ws(wid).groups.map((g) => ({ wid, g }))).sort((a, b) => (b.g.dept ? 1 : 0) - (a.g.dept ? 1 : 0));
@@ -381,6 +652,7 @@
     if (tab === "groups") return groupsBody();
     return `<div class="toolbar ws-toolbar"><input class="search" id="mem-search" placeholder="Search by name or email" value="${esc(mem.q)}" aria-label="Search members">${tab === "members" ? `<select class="ws-select" data-wa="mem-by" aria-label="Group members"><option value="none"${mem.by === "none" ? " selected" : ""}>No grouping</option><option value="dept"${mem.by === "dept" ? " selected" : ""}>Group by department</option></select>` : ""}<span class="spacer"></span>
       ${current === ALL ? '<span class="muted ws-lead">Open a client to invite people to it</span>' : `<div class="split"><button class="btn btn-primary btn-sm" data-wa="add">${icon("plus", 14)} Add members</button><button class="btn btn-primary btn-sm split-more" data-wa="add-menu" aria-label="More ways to add members">${icon("down", 14)}</button></div>`}</div>
+      ${tab === "members" ? leaveIntro() : ""}
       <div id="mem-table" data-kind="${tab}" class="card tbl-scroll">${memberTable(tab)}</div>`;
   }
   const PEOPLE_TABS = ["insights", "members", "guests", "groups", "invites"];
@@ -479,8 +751,15 @@
     </div>`;
   }
   function pageReports(key, id) {
-    if (key === "saved" && id) return reportView(null, id);
-    if (key) return reportView(key);
+    // Running a report opens it in the main chat: chat on the left, the report on the right (ember-chat.js).
+    // On a fresh page load the chat script may not be ready yet, so wait for it (up to about 3 seconds).
+    if (key) {
+      const run = key === "saved" ? [null, id] : [key, null];
+      try { history.replaceState(null, "", `${location.pathname}${location.search}#/reports`); } catch (e) { /* keeps the address */ }
+      let tries = 0;
+      const go = () => { const E = window.BARRY_EMBER; if (E && E.report) E.report(run[0], run[1]); else if (++tries < 60) setTimeout(go, 50); };
+      setTimeout(go, 0);
+    }
     const list = REPORTS.filter((r) => !r.partner || !ctx.isClient());
     const sched = wsIds().flatMap((wid) => ws(wid).saved.map((s) => ({ wid, s })));
     return `${ctx.topbar([crumbsHome(), ["Reports"]])}
@@ -515,14 +794,14 @@
   function scheduleReport(id, freq, to) { const s2 = ws().saved.find((x) => x.id === id); if (!s2) return false; s2.freq = freq; s2.to = to; persist(); audit(dataWs(), `Scheduled "${s2.name}": ${freq.toLowerCase()} to ${to}`); return true; }
 
   /* ── 4. Settings ───────────────────────────────────── */
-  const SET_NAV = [["general", "General", "gear"], ["people", "People", "people"], ["monitor", "Barry Monitor", "download"], ["portal", "Client portal", "branch"], ["tiers", "Access tiers", "lock"], ["security", "Security and sign-in", "shield"], ["mcp", "MCP Server", "plug"], ["audit", "Audit log", "doc"]];
+  const SET_NAV = [["general", "General", "gear"], ["people", "People", "people"], ["models", "AI models", "spark"], ["monitor", "Barry Monitor", "download"], ["portal", "Client portal", "branch"], ["tiers", "Access tiers", "lock"], ["security", "Security and sign-in", "shield"], ["mcp", "MCP Server", "plug"], ["audit", "Audit log", "doc"]];
   const SET_TITLES = { account: "Your account", partner: "Partner" };
   function pageSettings(sec, sub) {
     const all = current === ALL, partner = !ctx.isClient();
     const nav = all ? [] : SET_NAV.filter(([k]) => !(ctx.isClient() && k === "portal"));
     const ok = ["account", ...(partner ? ["partner"] : []), ...nav.map(([k]) => k)];
     sec = ok.includes(sec) ? sec : "account";
-    const body = { account: setAccount, partner: setPartner, general: setGeneral, people: () => setPeople(sub), monitor: setMonitor, portal: setPortal, tiers: setTiers, security: setSecurity, mcp: setMcp, audit: setAudit }[sec]();
+    const body = { account: setAccount, partner: setPartner, general: setGeneral, people: () => setPeople(sub), monitor: setMonitor, models: setModels, portal: setPortal, tiers: setTiers, security: setSecurity, mcp: setMcp, audit: setAudit }[sec]();
     const lnk = (k, l, ic) => `<a href="#/settings/${k}" class="${k === sec ? "on" : ""}"${k === sec ? ' aria-current="page"' : ""}>${icon(ic, 16)}<span>${esc(l)}</span></a>`;
     const title = SET_TITLES[sec] || (nav.find(([k]) => k === sec) || [0, "Settings"])[1];
     return `${ctx.topbar([[all ? D.partner.name : D.org.name, all ? "#/partner" : "#/home"], ["Settings", "#/settings"], [title]])}
@@ -646,7 +925,8 @@
       <div class="dl-row"><a class="btn" href="trust.html" target="_blank" rel="noopener">${icon("doc", 15)} Terms and conditions</a><a class="btn" href="#/privacy">${icon("shield", 15)} Privacy policy</a></div>
       <section class="set-card danger-card">
         <div class="set-row"><span><b>${icon("alert", 15)} Delete account</b><small>Permanently delete your account and everything tied to it: profile, chats, saved reports. This can't be undone.</small></span><button class="btn btn-sm btn-danger" data-wa="acc-delete">Delete my account</button></div>
-      </section>`;
+      </section>
+      <section class="set-card set-onboard">${row(`${icon("spark", 15)} Start onboarding`, "Go through setup again: your plan, add-ons, what your people get in the Barry app, and who runs Barry. It starts with what you have now, and nothing changes until you save at the end.", `<button class="btn btn-sm" data-onboard="rerun">Start onboarding</button>`)}</section>`;
   }
 
   /* Partner: the real MSP console's settings. */
@@ -697,6 +977,79 @@
         <p class="muted ws-fine">${icon("shield", 12)} All MCP traffic is encrypted in transit, rate limited, and logged per request in the Audit log.</p>
       </section>`;
   }
+
+  /* AI models: chosen and paid for by the company, set here by Owners and Admins. The Barry app only shows the result.
+     Keys go to Barry's secret store in the product; this demo keeps only the last four characters, never the key. */
+  const AI_PROV = [
+    ["anthropic", "Anthropic", "Claude models for chats, agents and meeting reports.", "sk-ant-…"],
+    ["openai", "OpenAI", "GPT models, and the AI summary sheet for meetings.", "sk-proj-…"],
+    ["elevenlabs", "ElevenLabs", "Meeting transcription and speaker recognition, and calls with Barry.", "sk_…"],
+  ];
+  const AI_MODELS = [
+    ["anthropic", "claude-opus-5-5", "Claude Opus 5.5", "Most capable, for hard work"],
+    ["anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", "The everyday default"],
+    ["anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", "Fast and light"],
+    ["openai", "gpt-5.5", "GPT-5.5", "OpenAI's main model"],
+    ["openai", "gpt-5.5-mini", "GPT-5.5 mini", "Fast and light"],
+  ];
+  function aiState() {
+    const st = more();
+    if (!st.ai) st.ai = { keys: {}, allowed: { "claude-opus-5-5": true, "claude-sonnet-5-5": true, "claude-haiku-5-5": true, "gpt-5.5": true, "gpt-5.5-mini": false }, def: "claude-sonnet-5-5", ember: { url: "", model: "" } };
+    return st.ai;
+  }
+  function setModels() {
+    const ai = aiState();
+    const keyRow = ([p, name, what, ph]) => {
+      const k = ai.keys[p];
+      return `<div class="set-row ai-prov"><span><b>${esc(name)}</b><small>${esc(what)}</small>
+          <small>${k ? `Company key ••••${esc(k.last4)}, added by ${esc(k.by)} ${esc(k.at)}. ${esc(name)} bills your company directly.` : `Uses Barry's shared key. Usage comes out of your credits at ${esc(name)}'s API prices.`}</small></span>
+        <span class="ai-key">${k ? `<span class="gtag">Company key</span>` : `<span class="gtag more">Barry's shared key</span>`}
+          <input class="set-input" type="password" autocomplete="off" data-ai-key="${p}" placeholder="${k ? "Paste a new key to replace it" : esc(ph)}" aria-label="${esc(name)} API key">
+          <button class="btn btn-sm" data-ai="key-save" data-p="${p}">${k ? "Replace" : "Add company key"}</button>
+          ${k ? `<button class="btn btn-sm btn-ghost" data-ai="key-remove" data-p="${p}">Remove</button>` : ""}</span></div>`;
+    };
+    const allowed = AI_MODELS.filter((m) => ai.allowed[m[1]]);
+    return `${setHead("AI models", `The AI models everyone in ${esc(D.org.name)} uses in the Barry app, and who pays for them. People see the result in the app and can't change it there.`)}
+      <div class="set-sub"><h2>Providers</h2><p>With a company key, the provider bills ${esc(D.org.name)} directly. Without one, Barry's shared key is used and the usage comes out of your credits.</p></div>
+      <section class="set-card">${AI_PROV.map(keyRow).join("")}</section>
+      <div class="set-sub"><h2>Models people can use</h2><p>Only these show in the app's model menu. The default is what every new chat starts with.</p></div>
+      <section class="set-card">${AI_MODELS.map(([p, id, name, note]) => row(esc(name), `${esc(note)} · ${esc((AI_PROV.find((x) => x[0] === p) || [0, p])[1])}`, `<label class="toggle"><input type="checkbox" data-ai-model="${id}" ${ai.allowed[id] ? "checked" : ""} aria-label="Allow ${esc(name)}"><span class="sw"></span></label>`)).join("")}
+        ${row("Default model", "For new chats in the Barry app", `<select class="ws-select" data-ai-default aria-label="Default model">${allowed.map(([, id, name]) => `<option value="${id}"${ai.def === id ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`)}</section>
+      <div class="set-sub"><h2>Barry Ember</h2><p>Barry Ember runs on Barry's built-in engine. Point it at your company's own model (any OpenAI-compatible endpoint) and it answers from there instead.</p></div>
+      <section class="set-card">${row("Endpoint URL", "", `<input class="set-input" data-ai-ember="url" value="${esc(ai.ember.url)}" placeholder="https://models.yourcompany.com/v1" aria-label="Endpoint URL">`)}
+        ${row("Model name", "The model's name at that endpoint", `<input class="set-input" data-ai-ember="model" value="${esc(ai.ember.model)}" placeholder="barry-company" aria-label="Model name">`)}
+        <div class="set-actions"><button class="btn btn-primary btn-sm" data-ai="ember-save">Save</button></div></section>
+      <p class="muted ws-fine">${icon("shield", 12)} Only pseudonyms, roles and teams go to hosted models for analytics. Every change here is in the Audit log.</p>`;
+  }
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-ai]"); if (!el) return;
+    const ai = aiState(), p = el.dataset.p, name = p && (AI_PROV.find((x) => x[0] === p) || [0, p])[1];
+    if (el.dataset.ai === "key-save") {
+      const inp = document.querySelector(`[data-ai-key="${p}"]`), v = inp ? inp.value.trim() : "";
+      if (v.length < 12) { if (inp) inp.focus(); ctx.toast(`Paste the ${name} API key first`); return; }
+      const had = !!ai.keys[p];
+      ai.keys[p] = { last4: v.slice(-4), by: actor(), at: "just now" }; inp.value = "";
+      persist(); audit(dataWs(), `${had ? "Replaced" : "Added"} the company ${name} API key`); rerender(); ctx.toast(`${name} now uses your company's key`);
+    } else if (el.dataset.ai === "key-remove") {
+      delete ai.keys[p]; persist(); audit(dataWs(), `Removed the company ${name} API key`); rerender(); ctx.toast(`${name} is back on Barry's shared key`);
+    } else if (el.dataset.ai === "ember-save") {
+      const url = (document.querySelector('[data-ai-ember="url"]') || {}).value || "", model = (document.querySelector('[data-ai-ember="model"]') || {}).value || "";
+      if (url && !/^https:\/\//i.test(url.trim())) { ctx.toast("Use an https:// address for your company model"); return; }
+      ai.ember = { url: url.trim(), model: model.trim() }; persist(); audit(dataWs(), url ? "Pointed Barry Ember at the company model" : "Set Barry Ember back to Barry's built-in engine"); rerender(); ctx.toast("Barry Ember saved");
+    }
+  });
+  document.addEventListener("change", (ev) => {
+    const el = ev.target, ai = el.matches && (el.matches("[data-ai-model], [data-ai-default]")) ? aiState() : null; if (!ai) return;
+    if (el.dataset.aiModel) {
+      const id = el.dataset.aiModel, on = el.checked, name = (AI_MODELS.find((m) => m[1] === id) || [0, 0, id])[2];
+      if (!on && AI_MODELS.filter((m) => ai.allowed[m[1]]).length < 2) { el.checked = true; ctx.toast("Keep at least one model for people to use"); return; }
+      ai.allowed[id] = on;
+      if (!on && ai.def === id) ai.def = (AI_MODELS.find((m) => ai.allowed[m[1]]) || [])[1];
+      persist(); audit(dataWs(), `${on ? "Allowed" : "Turned off"} ${name} in the Barry app`); rerender();
+    } else {
+      ai.def = el.value; persist(); audit(dataWs(), `Set the default model to ${(AI_MODELS.find((m) => m[1] === el.value) || [0, 0, el.value])[2]}`); ctx.toast("Default model saved");
+    }
+  });
 
   /* Audit log: the real dashboard's filters and summary, on this workspace's events. */
   const aud = { q: "", sev: "all", cat: "all" };
@@ -819,28 +1172,11 @@
   }
 
   /* ── Meetings (Barry Meetings): meeting transcripts and reports from the Barry app ── */
-  function pageMeetings() {
-    const B = window.BARRY_BILLING, pl = B ? B.planNow() : {}, P = window.BARRY_PLANS, pack = P && P.mpack ? P.mpack(pl.meetings) : null;
-    return `${ctx.topbar([[D.org.name, "#/home"], ["Meetings"]])}
-    <div class="page">
-      <div class="page-head"><div><span class="eyebrow">Barry Meetings</span><h1>Meetings</h1>
-        <p>People record a meeting or call from the Meetings tab in the Barry app. Barry writes the transcript and a report: decisions, action items and who said what.</p></div>
-        <div class="actions"><a class="btn btn-sm" href="#/plan/services">${icon("coins", 14)} Billing</a></div></div>
-      <div class="grid g-3" style="margin-bottom:16px">
-        ${ctx.kpi("Meetings tab", "On", "in every employee's Barry app")}
-        ${ctx.kpi("Hours a month", pack ? fmt(pack.hours) : "From credits", pack ? `${esc(pack.n)} pack, then ${P.money(P.meetings.over)} an hour from credits` : "paid at model API prices")}
-        ${ctx.kpi("Reports so far", 0, "they appear here after the first recorded meeting")}
-      </div>
-      <section class="card card-pad"><div class="empty" style="min-height:140px"><p>No meeting reports yet. When someone records a meeting in the Barry app, its report lands here for the people who were in it.</p></div></section>
-      <p class="muted ws-fine">Recording starts only when someone presses Record, and everyone in the meeting is told. Each person sees the reports of meetings they were in; admin views show speakers by role and team, and names need a DPO-approved reveal.</p>
-    </div>`;
-  }
-
   /* ── Workspace switcher (sidebar) ─────────────────── */
   function switcherButton() {
     const P = D.partner;
     if (current === ALL) return `<button class="org org-btn" data-wa="ws-menu" aria-haspopup="menu" aria-expanded="false"><span class="msp-logo" style="--c:${P.logo}">${esc(P.initials)}</span><span><span class="org-name">All clients</span><br><span class="org-sub">${esc(P.name)} · ${D.clients.length} workspaces</span></span>${icon("updown", 16)}</button>`;
-    return `<button class="org org-btn" data-wa="ws-menu" aria-haspopup="menu" aria-expanded="false"><span class="org-mark">${esc(D.org.initials)}</span><span><span class="org-name">${esc(D.org.name)}</span><br><span class="org-sub">Client of ${esc(P.name)} · ${fmt(D.org.seats)} seats</span></span>${icon("updown", 16)}</button>`;
+    return `<button class="org org-btn" data-wa="ws-menu" aria-haspopup="menu" aria-expanded="false">${window.BARRY_LOGO ? window.BARRY_LOGO.mark() : `<span class="org-mark">${esc(D.org.initials)}</span>`}<span><span class="org-name">${esc(D.org.name)}</span><br><span class="org-sub">Client of ${esc(P.name)} · ${fmt(D.org.seats)} seats</span></span>${icon("updown", 16)}</button>`;
   }
   function openSwitcher(btn) {
     closeSwitcher();
@@ -853,7 +1189,7 @@
       <div class="wsm-mail">${esc(D.partnerUser.email)}</div>
       <button class="wsm-item${current === ALL ? " on" : ""}" role="menuitemradio" aria-checked="${current === ALL}" data-wa="switch" data-ws="${ALL}"><span class="msp-logo xs" style="--c:${P.logo}">${esc(P.initials)}</span><span class="wsm-n">All clients<small>Portfolio, people and reports across every client</small></span>${current === ALL ? icon("check", 15) : ""}</button>
       <div class="wsm-list">${D.clients.map((c) => `<button class="wsm-item${current === c.id ? " on" : ""}" role="menuitemradio" aria-checked="${current === c.id}" data-wa="switch" data-ws="${c.id}">
-        <span class="org-mark xs">${esc(c.initials)}</span><span class="wsm-n">${esc(c.name)}<small>${fmt(c.seats)} seats · ${c.products.map((p) => PROD[p]).join(", ")}${c.trial ? " · trial" : ""}</small></span>
+        ${window.BARRY_LOGO ? window.BARRY_LOGO.mark("xs", c) : `<span class="org-mark xs">${esc(c.initials)}</span>`}<span class="wsm-n">${esc(c.name)}<small>${fmt(c.seats)} seats · ${c.products.map((p) => PROD[p]).join(", ")}${c.trial ? " · trial" : ""}</small></span>
         ${alertsOf(c) ? `<span class="wsm-badge" title="${alertsOf(c)} open Shield alerts">${alertsOf(c)}</span>` : ""}${current === c.id ? icon("check", 15) : ""}</button>`).join("")}</div>
       <div class="wsm-sep"></div>
       <button class="wsm-item add" data-wa="ws-add">${icon("plus", 15)}<span class="wsm-n">Add workspace</span></button>
@@ -953,6 +1289,35 @@
         const st = ws(wid); st.members = st.members.filter((x) => x.id !== mid); st.groups.forEach((g) => { g.members = g.members.filter((x) => x !== mid); });
         persist(); audit(wid, `${m.status === "invited" ? "Revoked the invite for" : "Removed"} ${m.email}`); ctx.toast(`${m.status === "invited" ? "Invite revoked for" : "Removed"} ${m.name}`); rerender(); break;
       }
+      case "leave": openLeave(wid, mid); break;
+      case "leave-send": sendLeave(wid, mid); break;
+      case "leave-remind": {
+        const m = memberById(wid, mid); if (!m || !m.leave) break;
+        lvLog(m, "Reminder sent"); lvAudit(wid, actor(), `Reminded ${m.emp} to answer the handover request`);
+        el.textContent = "Reminded"; el.disabled = true; ctx.toast(`Reminder sent to ${m.emp} in their Barry app`); break;
+      }
+      case "leave-cancel": {
+        const m = memberById(wid, mid); if (!m || !m.leave || !twoStep(el, "Cancel handover?", "Cancel")) break;
+        const succ = memberById(wid, m.leave.to) || {};
+        lvAudit(wid, actor(), `Cancelled the handover from ${m.emp} to ${succ.emp}`); delete m.leave; persist();
+        ctx.toast(`Handover cancelled. ${m.emp} is no longer marked as leaving`); rerender(); break;
+      }
+      case "leave-consent": {
+        const m = memberById(wid, mid); if (!m || !m.leave) break;
+        const succ = memberById(wid, m.leave.to) || {}; m.leave.state = "done";
+        lvLog(m, "They agreed in their Barry app"); lvLog(m, `Handed over to ${succ.emp}`);
+        lvAudit(wid, m.emp, `Agreed to the handover in the Barry app: the personal work they chose goes to ${succ.emp}`);
+        ctx.toast(`${m.emp} agreed. ${succ.emp} can pick up their work in the Barry app`); rerender(); break;
+      }
+      case "leave-gone": {
+        const m = memberById(wid, mid); if (!m || !m.leave) break;
+        const succ = memberById(wid, m.leave.to) || {}; m.leave.state = "left";
+        if (m.leave.day > todayISO()) m.leave.day = todayISO();
+        lvLog(m, "Left without consenting");
+        lvAudit(wid, "Barry", `${m.emp} left without answering the handover request: only company-owned work moved to ${succ.emp}`);
+        ctx.toast(`${m.emp} left without consenting. Only company-owned work moved to ${succ.emp}`); rerender(); break;
+      }
+      case "leave-hide": { const m = memberById(wid, mid); if (!m || !m.leave) break; m.leave.hidden = true; persist(); rerender(); break; }
       case "resend": { const m = memberById(wid, mid); m.sent = "just now"; persist(); audit(wid, `Resent the invite to ${m.email}`); ctx.toast(`Invite sent again to ${m.email}`); rerender(); break; }
       case "group-new": if (current === ALL) { ctx.toast("Open a client to add a group to it"); break; } openGroup(null); break;
       case "group-edit": openGroup(el.dataset.gid); break;
@@ -1065,6 +1430,7 @@
       audit(wid, `Changed ${m.email} to a ${m.seat === "max" ? "Max" : "Standard"} seat`);
       ctx.toast(`${m.name} now has a ${m.seat === "max" ? "Max seat, with 5x the usage" : "Standard seat"}`); return;
     }
+    if (wa === "leave-who") { openLeave(el.dataset.ws, el.value); return; }
     if (wa === "mem-by") { mem.by = el.value; const t = $("#mem-table"); if (t) t.innerHTML = memberTable(t.dataset.kind); return; }
     if (wa === "f-team" || wa === "f-group" || wa === "f-status") { ins[wa.slice(2)] = el.value; $("#ins-table").innerHTML = insightTable(); return; }
     if (wa === "link-toggle") { st.link.on = el.checked; persist(); audit(wid, `Turned the invite link ${el.checked ? "on" : "off"}`); ctx.toast(el.checked ? "Invite link on" : "Invite link off. The link stops working"); const b = $(".il-copy"); if (b) b.disabled = !el.checked; return; }
@@ -1087,6 +1453,8 @@
     if (ev.target.id === "mon-search") { monF.q = ev.target.value; $("#mon-table").innerHTML = monitorTable(); }
     if (ev.target.id === "aud-search") { aud.q = ev.target.value; $("#aud-table").innerHTML = auditTable(); }
     if (ev.target.id === "mem-search") { mem.q = ev.target.value; const t = $("#mem-table"); t.innerHTML = memberTable(t.dataset.kind); }
+    if (ev.target.id === "hv-filter") { const q = ev.target.value.toLowerCase(); $$(".hv-list .gr-person").forEach((l) => { l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); }
+    if (ev.target.id === "hv-day") { const p = $("#hv-past"); if (p) p.hidden = !ev.target.value || ev.target.value >= todayISO(); }
     if (ev.target.id === "gr-filter") { const q = ev.target.value.toLowerCase(); $$(".gr-person").forEach((l) => { l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); }
   });
   document.addEventListener("change", (ev) => { // names revealed or hidden (app.js sets the state first)
@@ -1107,8 +1475,7 @@
     c.pages.people = (tab) => { location.replace(`#/settings/people/${tab || "insights"}`); return ""; }; // People lives in Settings now
     c.pages.reports = (key, id) => pageReports(key, id);
     c.pages.settings = (sec, sub) => pageSettings(sec, sub);
-    c.pages.meetings = () => pageMeetings();
-    Object.assign(c.TITLES, { people: "People", reports: "Reports", settings: "Settings", meetings: "Meetings" });
+    Object.assign(c.TITLES, { people: "People", reports: "Reports", settings: "Settings" });
   });
   /* Admin actions for Barry Ember (ember-chat.js): the same changes the Settings pages make, each written to
      the audit log. Ember asks for a confirmation in the chat before it calls any of these. */

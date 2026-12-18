@@ -90,6 +90,7 @@
     return `<div class="acct">
       <div class="acct-menu" id="acct-menu" role="menu" aria-label="Account" hidden>
         <div class="am-mail">${esc(u.email)}</div>
+        ${(() => { const W = window.BARRY_WS, S = window.BARRY_SERVICES; if (!W || !S || W.isAll()) return ""; const c = D.clients.find((x) => x.id === W.current()), code = c && S.codeOf(c); return code ? `<button class="am-item am-code" role="menuitem" data-act="copy-code" data-code="${esc(code)}" title="Copy the company code for ${esc(c.name)}">${icon("lock", 16)}<span><b>Company code</b><code>${esc(code)}</code></span><small>Copy</small></button>` : ""; })()}
         <a class="am-item" role="menuitem" href="#/settings">${icon("gear", 16)}<span>Settings</span></a>
         <a class="am-item po" role="menuitem" href="#/rollout">${icon("download", 16)}<span>Rollout</span>${(() => { const n = D.employees.filter((e) => e.monitor[1] !== "connected").length; return n && (!window.BARRY_WS || window.BARRY_WS.has("m")) ? `<span class="count alert" title="People with a Monitor issue">${n}</span>` : ""; })()}</a>
         <a class="am-item" role="menuitem" href="#/plan">${icon("coins", 16)}<span>Billing</span></a>
@@ -108,6 +109,12 @@
       </button>
     </div>`;
   }
+  document.addEventListener("toggle", (e) => {
+    const g = e.target; if (!g.classList || !g.classList.contains("nav-grp")) return;
+    let c = []; try { c = JSON.parse(localStorage.getItem("barry.nav.closed") || "[]"); } catch (er) {}
+    c = c.filter((k) => k !== g.dataset.grp); if (!g.open) c.push(g.dataset.grp);
+    try { localStorage.setItem("barry.nav.closed", JSON.stringify(c)); } catch (er) {}
+  }, true);
   function closeAcct() {
     const m = $("#acct-menu"); if (!m || m.hidden) return;
     m.hidden = true; const b = $(".acct-btn"); if (b) b.setAttribute("aria-expanded", "false");
@@ -115,22 +122,24 @@
 
   function renderSidebar() {
     const o = D.org;
-    const step = (i) => { const s = STEPS[i], st = stepState(i); return `
-      <li class="ns ns-${st}${state.justUnlocked === i ? " ns-unlocked" : ""}"><a href="${s.href}" data-nav="${s.href}"${st === "locked" ? ` aria-disabled="true" title="Opens when ${STEPS[i - 1].label} is approved"` : ""}>
-        <span class="step-n">${st === "done" ? icon("check", 11) : i + 1}</span><span>${s.label}</span>${st === "locked" ? `<span class="ns-tag">${LOCK()}</span>` : st === "current" ? '<span class="ns-tag now">Now</span>' : ""}</a></li>`; };
+    const STEP_IC = ["blueprint", "map", "cube", "agent"];
+    const stepLink = (i) => { const x = STEPS[i], st = stepState(i);
+      return `<a href="${x.href}" data-nav="${x.href}"${st === "locked" ? ` class="nav-locked" aria-disabled="true" title="Opens when ${STEPS[i - 1].label} is approved"` : ""}>${icon(STEP_IC[i])}<span>${x.label}</span>${st === "locked" ? `<span class="nav-lock">${LOCK(12)}</span>` : ""}</a>`; };
     const link = (href, label, ic, tail = "", cls = "") => `<a href="${href}" data-nav="${href}"${cls ? ` class="${cls}"` : ""}>${icon(ic)}<span>${label}</span>${tail}</a>`;
     const count = (n, alert) => `<span class="count${alert ? " alert" : ""}"${n ? "" : " hidden"}${alert ? ' title="Open alerts"' : ""}>${n}</span>`;
+    // Sidebar groups fold like sections in a project tool; which ones are folded is remembered on this device.
+    const navClosed = (() => { try { return JSON.parse(localStorage.getItem("barry.nav.closed") || "[]"); } catch (e) { return []; } })();
+    const grp = (k, label, inner) => `<details class="nav-grp" data-grp="${k}"${navClosed.includes(k) ? "" : " open"}><summary>${label}${icon("down", 12)}</summary>${inner}</details>`;
     const W = window.BARRY_WS, allMode = W && W.isAll() && !isClient();
     const notIn = (k) => W && !W.has({ monitor: "m", rl: "r", shield: "s" }[k]);
     // The company's services (onboarding.js): without the Barry app (Barry Core) Monitor is headless analytics,
     // and Tasks, Blueprint, Process Intelligence and the Knowledge Base are not in the plan.
     const svc = (k) => !W || W.has(k), core = !notIn("monitor") && !svc("app");
-    const head = (k) => `<div class="nav-prod${notIn(k) ? " off" : ""}">${mod(PRODUCTS[k].glyph, "np-ico")}<span><b>${PRODUCTS[k].name}</b><small>${notIn(k) ? "Not in plan" : k === "monitor" && core ? "Headless · analytics over MCP" : PRODUCTS[k].line}</small></span></div>`;
     const workspace = `${link("#/reports", "Reports", "doc")}
         ${window.BARRY_TASKS && svc("app") ? link("#/tasks", "Tasks", "check", count(window.BARRY_TASKS.openCount(), true)) : ""}
-        ${svc("meetings") ? link("#/meetings", "Meetings", "people") : ""}`;
+`;
     const orgBlock = isClient() || !W ? `<a class="org" href="#/home" aria-label="${esc(o.name)}">
-        <span class="org-mark">${o.initials}</span>
+        ${window.BARRY_LOGO ? window.BARRY_LOGO.mark() : `<span class="org-mark">${o.initials}</span>`}
         <span><span class="org-name">${o.name}</span><br><span class="org-sub">${fmt(o.seats)} seats · run by <span class="msp-logo xs" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span> ${esc(D.partner.name)}</span></span>
       </a>` : W.switcherButton();
     $("#sidebar").innerHTML = `
@@ -139,14 +148,11 @@
         ${isClient() ? "" : `<div class="nav-prod msp"><span class="msp-logo sm" style="--c:${D.partner.logo}">${esc(D.partner.initials)}</span><span><b>${esc(D.partner.name)}</b><small>Partner</small></span></div>${link("#/partner", "All clients", "people", count(D.clients.length))}${allMode ? "" : `<div class="nav-client"><span>${esc(o.name)}</span></div>`}`}
         ${allMode ? workspace : `${link("#/home", "Home", "home")}
         ${workspace}
-        ${head("monitor")}
-        ${notIn("monitor") ? "" : core ? link("#/settings/mcp", "Analytics over MCP", "plug") : `<ol class="nav-steps">${step(0)}${step(1)}</ol>
-        ${link("#/knowledge", "Knowledge Base", "book")}`}
-        ${head("rl")}
-        ${notIn("rl") ? "" : `<ol class="nav-steps">${step(2)}${step(3)}</ol>`}
-        ${head("shield")}
-        ${notIn("shield") ? "" : `${link("#/security", "Alerts and AI tools", "shield", count(secOpen(), true))}
-        ${link("#/security/install", "Install Shield", "download", "", "po")}`}`}
+        ${notIn("monitor") ? "" : grp("company", "Company", core ? link("#/settings/mcp", "Analytics over MCP", "plug") : `${stepLink(0)}${stepLink(1)}
+        ${link("#/knowledge", "Knowledge Base", "book")}`)}
+        ${notIn("rl") ? "" : grp("automate", "Automate", `${stepLink(2)}${stepLink(3)}`)}
+        ${notIn("shield") ? "" : grp("security", "Security", `${link("#/security", "Alerts and AI tools", "shield", count(secOpen(), true))}
+        ${link("#/security/install", "Install Shield", "download", "", "po")}`)}`}
       </nav>
       <div class="sidebar-foot">
         <div class="view-seg side-view" role="radiogroup" aria-label="Whose view">
@@ -156,7 +162,7 @@
 
         ${acctBlock()}
       </div>`;
-    $$(".nav > a svg").forEach((s) => { s.setAttribute("width", 17); s.setAttribute("height", 17); });
+    $$(".nav a > svg").forEach((s) => { s.setAttribute("width", 16); s.setAttribute("height", 16); });
     document.body.classList.toggle("no-app", core); // Barry Core: no Barry Ember (workspace.css hides its dock)
     state.justUnlocked = null;
   }
@@ -281,7 +287,7 @@
           <form class="hm-ask hx2-ask" id="hm-ask" autocomplete="off">
             <textarea id="hm-in" rows="2" placeholder="Ask Barry anything about ${esc(D.org.name)}" aria-label="Ask Barry Ember"></textarea>
             <div class="hx2-bar">
-              <span class="hx2-scope" title="Ember answers from this workspace's data, with names hidden">${has("m") ? '<i class="hx-live"></i>' : icon("plug", 14)}${esc(D.org.name)} workspace</span>
+              <span class="hx2-scope" title="Ember answers from this workspace's data, with names hidden">${window.BARRY_LOGO && window.BARRY_LOGO.url() ? `<img class="hx2-logo" src="${window.BARRY_LOGO.url()}" alt="">` : ""}${has("m") ? "" : icon("plug", 14)}${esc(D.org.name)} workspace</span>
               <span class="hx2-grow"></span>
               <button type="button" class="hx2-model" data-ember-model aria-haspopup="menu" title="Change model"><span class="hx2-orb">${HOME_ORB("barry", 18)}</span><span class="mdl-n">${window.BARRY_EMBER && window.BARRY_EMBER.modelLabel ? window.BARRY_EMBER.modelLabel() : "Barry Ember"}</span>${icon("down", 13)}</button>
               <button class="hm-send" type="submit" aria-label="Ask">${icon("arrow", 16)}</button>
@@ -365,9 +371,9 @@
   const GEN = {
     bp: { key: "bpGenerated", label: "Blueprint", href: "#/blueprint", btn: "Build the Blueprint",
       title: "Barry Monitor is learning how Acme works",
-      body: "Barry Monitor records which apps people use, in what order and for how long. It never records what they type or see. When there is enough data, build the Blueprint: where the hours go, which work AI can take, and what it is worth.",
-      steps: ["Reading 2.4M events from 412 laptops", "Sorting every action into five kinds of work", "Finding the work that follows rules or patterns", "Suggesting what each activity should become", "Pricing it against day one"],
-      ghosts: ["Where the hours go", "What AI can take", "Plan and return", "How bold to be"] },
+      body: "Barry Monitor records which apps people use, in what order and for how long. It never records what they type or see. When there is enough data, build the Blueprint: how your company turns work into revenue, what holds it back, and where AI will raise output per person.",
+      steps: ["Reading 2.4M events from 412 laptops", "Joining desktop time to tickets, invoices and orders", "Profiling every task on six dimensions", "Setting a hand-over rung and its ceiling for each task", "Grading the evidence behind every figure"],
+      ghosts: ["What your work is worth", "Where the hours go", "AI plan", "Results"] },
     pi: { key: "piGenerated", label: "Process Intelligence", href: "#/process", btn: "Map the processes",
       title: "Barry Monitor is finding your processes",
       body: "Each click and app switch is recorded without names. Map the processes to join those events into whole pieces of work: the usual path, every exception, the documents and systems involved, and the hours behind each one.",
@@ -392,12 +398,12 @@
   function listenView(kind) {
     const g = GEN[kind];
     return `${topbar([["Home", "#/home"], [g.label]])}
-    <div class="page">
+    <div class="page bx">
       <div class="page-head"><div>
         <span class="eyebrow">${g.label} · ${g.eyebrow || "collecting"}</span>
         <h1 id="gen-title">${g.title}</h1>
         <p>${g.body}</p>
-      </div><div class="actions"><button class="btn btn-coral btn-lg" id="gen-btn" data-act="generate" data-kind="${kind}">${icon("spark")} ${g.btn}${buildCost(kind)}</button></div></div>
+      </div><div class="actions"><button class="btn btn-coral" id="gen-btn" data-act="generate" data-kind="${kind}">${icon("spark")} ${g.btn}${buildCost(kind)}</button></div></div>
 
       <div class="listen card" id="listen">
         <div class="listen-top">
@@ -422,11 +428,11 @@
       <section class="section grid g-main-side">
         <div>
           <div class="section-head"><h2>What you will get</h2><p>Filled in from real work when you build it</p></div>
-          <div class="grid g-2">${g.ghosts.map((t) => `<div class="card card-pad ghost"><span class="eyebrow">${t}</span><i></i><i></i><i class="s"></i></div>`).join("")}</div>
+          <div class="bx-list">${g.ghosts.map((t, i) => `<div class="bx-ghost"><span class="bx-gi">${icon(["coins", "clock", "spark", "flag"][i] || "doc", 15)}</span><div><b>${t}</b><i></i></div><span class="bx-soon">After the build</span></div>`).join("")}</div>
         </div>
         <div>
           <div class="section-head"><h2>Arriving now</h2><p><span class="live-dot"></span>&nbsp; without names</p></div>
-          <div class="card feed" id="listen-feed"></div>
+          <div class="feed bx-list" id="listen-feed"></div>
         </div>
       </section>
     </div>`;
@@ -626,150 +632,46 @@
     tick();
   }
 
-  /* Blueprint report ─────────────────────────────────── */
-  // Reads like a board report: how work runs today, what each activity should become,
-  // the phased roadmap with its return, and how the blueprint was built. AI posture changes the advice.
-  const POSTURES = [["cautious", "Cautious", "People decide and AI assists. The tightest limits."],
-    ["balanced", "Balanced", "AI runs the routine, people own the judgement. The usual choice for regulated teams."],
-    ["bold", "Bold", "As much autonomy as the scope allows. The fastest hours back."]];
-  const END_STATES = {
-    agent: ["Agent runs it", "#26245A", 0.9, "Repeatable work an agent can run end to end"],
-    rules: ["Automate with rules", "#3F3C99", 0.85, "Structured work a fixed automation handles reliably"],
-    signoff: ["Agent leads, person signs off", "#6C69D6", 0.6, "AI does the work, a person approves or steps in"],
-    assist: ["Person leads, AI assists", "#B4B2EC", 0.25, "People own it, AI brings context and drafts"],
-    human: ["Keep it human", "#DEDEE2", 0, "Judgement and relationships stay with people"],
-    remove: ["Remove the step", "#837A70", 1, "Work that can be simplified or dropped entirely"]
-  };
-  const PHASES = [["Quick wins", "High-value, low-risk work, ready now"], ["Scale the repeatable", "Routine processes across teams, after dry runs"],
-    ["Exception-heavy work", "Agents on judgement-heavy work, once the simulation has proven them"], ["Run the company on it", "The blueprint becomes how Acme plans and runs work"]];
-  const BP_TABS = [["overview", "Overview"], ["work", "Where the hours go"], ["flow", "How work flows"], ["focus", "Focus and meetings"], ["capacity", "Capacity and people"], ["tools", "Tools and cost"], ["recommendations", "What AI can take"], ["roadmap", "Plan and return"], ["graph", "Company map", true], ["method", "How it's built", true]];
-  const BP_OLD = { current: "work", how: "method" };
-  const postureIdx = () => POSTURES.findIndex((p) => p[0] === (state.posture || "balanced"));
-  const endOf = (a) => a[4][postureIdx()];
-  const actBack = (a) => a[3] * END_STATES[endOf(a)][2];
+  /* Blueprint ─────────────────────────────────────────── */
+  // Built on the Work ledger (research/framework-panel-50/FRAMEWORK-v1.0.md): vital signs with evidence grades,
+  // a profile of every task, a hand-over rung per stage with ceilings and gates, and value with a track record.
+  // There is no company-wide AI posture: risk sets the ceiling for each task.
+  // Six views that read in order: the story first, then the detail behind each chapter.
+  const BP_TABS = [["summary", "Summary"], ["budget", "Costs and financials"], ["time", "Teams and time"], ["processes", "Processes"], ["ai", "AI plan"], ["results", "Results"], ["data", "Data and confidence"], ["graph", "Agent map", true]];
+  const BP_OLD = { overview: "summary", work: "time", focus: "time", capacity: "time", tools: "time", current: "time", flow: "processes",
+    profile: "ai", ladder: "ai", recommendations: "ai", value: "results", roadmap: "results", method: "data", how: "data" };
+  const actBack = (a) => window.BARRY_BP.capH(a); // capacity hours at a task's target rungs
   const eur = (h) => Math.round(h * D.blueprint.weeks * D.blueprint.hourCost);
   const eurK = (v) => (v >= 1e6 ? `€${(v / 1e6).toFixed(2)}M` : `€${Math.round(v / 1000)}k`);
-  const phaseOf = (pid) => { const p = procById(pid); if (!p || !p.env || !fcOf(p)) return 2; return fcWave(fcOf(p)) - 1; };
 
   pages.blueprint = (tab) => {
     if (!state.bpGenerated) return listenView("bp");
     tab = BP_OLD[tab] || tab;
-    tab = BP_TABS.some((t) => t[0] === tab && !(t[2] && isClient())) ? tab : "overview";
-    const B = D.blueprint, back = B.activities.reduce((a, x) => a + actBack(x), 0), BP = window.BARRY_BP;
-    const posture = tab === "recommendations" || tab === "roadmap";
+    tab = BP_TABS.some((t) => t[0] === tab && !(t[2] && isClient())) ? tab : "summary";
+    const BP = window.BARRY_BP;
     return `${topbar([["Home", "#/home"], ["Blueprint"]])}
     <div class="page">
       <div class="page-head"><div>
         <span class="eyebrow">Barry Monitor · step 1</span>
         <h1>Blueprint</h1>
-        <p>Where ${esc(D.org.name)}'s hours go, which work AI can take, and what it is worth. Built from ${D.org.pilotDay} days of real work and measured against day one, before anything changed.</p>
+        <p>How ${esc(D.org.name)} turns work into revenue, what holds it back, and where AI will raise output per person. Built from ${D.org.pilotDay} days of observed work and measured against a baseline locked before anything changed.</p>
         <div class="bpx-meta">${BP.meta().map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("")}</div>
       </div><div class="actions"><button class="btn btn-ghost" data-act="replay" data-kind="bp" title="Show the build again from the start">${icon("back")} Replay</button><button class="btn btn-primary" data-act="toast" data-msg="Board report exported as a PDF with your logo (demo)">${icon("download")} Export board report</button></div></div>
 
       <nav class="bpx-tabs" role="tablist" aria-label="Blueprint views">${BP_TABS.map(([k, l, po]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? "on" : ""}${po ? " po" : ""}" data-href="#/blueprint/${k}">${l}</button>`).join("")}</nav>
-
-      ${posture ? `<div class="card card-pad bp-posture">
-        <div><span class="eyebrow">How bold to be</span><p>Barry recommends, you decide. This setting changes how much work each recommendation hands to AI.</p></div>
-        <div class="seg" role="radiogroup" aria-label="AI posture">${POSTURES.map((p, i) => `<button role="radio" aria-checked="${i === postureIdx()}" class="${i === postureIdx() ? "on" : ""}" data-posture="${p[0]}"><b>${p[1]}</b><small>${p[2]}</small></button>`).join("")}</div>
-      </div>
-      <div class="grid g-4" style="margin:16px 0 20px">
-        ${kpi("Work observed", `${fmt(B.observed)}<small> h/wk</small>`, `${D.org.seatsLive} laptops · ${fmt(B.ready)} h/wk could go to AI`)}
-        ${kpi("Recommended for AI", `${back.toFixed(0)}<small> h/wk</small>`, `${POSTURES[postureIdx()][1]} setting · of ${Math.round(autoCeil())} h/wk in mapped processes`)}
-        ${kpi("Worth", `${eurK(eur(back))}<small> a year</small>`, `at €${B.hourCost} an hour, all costs included`)}
-        ${kpi("Starting point", "Recorded", `${B.baselineDay}, before any change`)}
-      </div>` : ""}
       ${bpTabs[tab]()}
     </div>`;
   };
 
   const bpTabs = {
-    overview: () => window.BARRY_BP.tabs.overview(),
+    summary: () => window.BARRY_BP.tabs.summary(),
+    budget: () => (window.BARRY_PAY ? window.BARRY_PAY.tab() : ""), // budget.js: HR costs, cost and price per hour by department, company financials
+    time: () => window.BARRY_BP.tabs.time(),
+    processes: () => window.BARRY_BP.tabs.processes(),
+    ai: () => window.BARRY_BP.tabs.ai(),
+    results: () => window.BARRY_BP.tabs.results(),
     graph: () => window.BARRY_BP.tabs.graph(),
-    work: () => window.BARRY_BP.tabs.work(),
-    flow: () => window.BARRY_BP.tabs.flow(),
-    focus: () => window.BARRY_BP.tabs.focus(),
-    capacity: () => window.BARRY_BP.tabs.capacity(),
-    tools: () => window.BARRY_BP.tabs.tools(),
-    method: () => `${window.BARRY_BP.tabs.method()}<section class="section"><div class="section-head"><h2>How it's built</h2><p>From observed work to simulations agents practise in</p></div>${bpTabs.how()}</section>`,
-    current: () => {
-      const B = D.blueprint, maxApp = B.apps[0][1];
-      return `<div class="grid g-main-side">
-        <div class="card card-pad">
-          <div class="fc-head"><h3>Nature of work by team</h3><span class="muted" style="font-size:13px">Share of observed hours. Job titles say little about this.</span></div>
-          <div class="now-legend">${B.kinds.map((k) => `<span title="${k[3]}"><i style="background:${k[2]}"></i>${k[1]}</span>`).join("")}</div>
-          <div class="now-bars">${B.teams.map((t) => `
-            <div class="now-row"><span class="now-name">${esc(t[0])}<small>${fmt(t[1])} h/wk</small></span>
-              <div class="now-stack">${t[2].map((v, i) => `<i style="flex:${v};background:${B.kinds[i][2]}" title="${esc(t[0])} · ${B.kinds[i][1]}: ${v}%">${v >= 12 ? `<span>${v}%</span>` : ""}</i>`).join("")}</div></div>`).join("")}</div>
-          <div class="now-kinds">${B.kinds.map((k) => `<div><i style="background:${k[2]}"></i><b>${k[1]}</b><span>${k[3]}</span></div>`).join("")}</div>
-        </div>
-        <div class="card card-pad">
-          <span class="eyebrow">What the org chart doesn't show</span>
-          <ul class="hidden-work">${B.hidden.map((h) => `<li><b>${h[0]}</b><div>${esc(h[1])}<small>${esc(h[2])}</small></div></li>`).join("")}</ul>
-        </div>
-      </div>
-      <section class="section card card-pad">
-        <div class="fc-head"><h3>The apps work runs through</h3><span class="muted" style="font-size:13px">Hours a week, all teams</span></div>
-        <div class="app-hours">${B.apps.map((a) => `<div><span class="ah-name">${lg(a[0])}${esc(a[0])}</span><div class="track"><span style="width:${(a[1] / maxApp) * 100}%"></span></div><b class="num">${fmt(a[1])}</b></div>`).join("")}</div>
-      </section>`;
-    },
-
-    recommendations: () => {
-      const B = D.blueprint, total = B.activities.reduce((a, x) => a + x[3], 0);
-      const by = Object.keys(END_STATES).map((k) => [k, B.activities.filter((a) => endOf(a) === k).reduce((s, a) => s + a[3], 0)]);
-      const kind = (k) => B.kinds.find((x) => x[0] === k);
-      const rows = [...B.activities].sort((a, b) => actBack(b) - actBack(a));
-      return `${window.BARRY_BP.aiPanel()}<div class="card card-pad">
-        <div class="fc-head"><h3>Where each hour should go</h3><span class="muted" style="font-size:13px">${total} h/wk of activity the Blueprint can place · ${POSTURES[postureIdx()][1]} posture</span></div>
-        <div class="end-bar">${by.filter((b) => b[1]).map(([k, h]) => `<i style="flex:${h};background:${END_STATES[k][1]}" title="${END_STATES[k][0]}: ${h} h/wk"></i>`).join("")}</div>
-        <div class="end-key">${by.map(([k, h]) => `<div><i style="background:${END_STATES[k][1]}"></i><b>${END_STATES[k][0]}</b><span>${Math.round((h / total) * 100)}% · ${h} h/wk</span><small>${END_STATES[k][3]}</small></div>`).join("")}</div>
-      </div>
-      <section class="section card"><table class="table clickable"><thead><tr><th>Activity</th><th>Process</th><th>Kind of work</th><th class="right">Hours / wk</th><th>Recommendation</th><th class="right">Hours back / wk</th><th class="right">Value / yr</th></tr></thead><tbody>
-        ${rows.map((a) => { const p = procById(a[1]), k = kind(a[2]), e = END_STATES[endOf(a)]; return `<tr data-href="#/process/${a[1]}" tabindex="0">
-          <td><b>${esc(a[0])}</b></td><td class="muted">${p ? esc(p.name) : ""}</td>
-          <td><span class="kind"><i style="background:${k[2]}"></i>${k[1]}</span></td>
-          <td class="right num">${a[3]}</td>
-          <td><span class="end"><i style="background:${e[1]}"></i>${e[0]}</span></td>
-          <td class="right num">${actBack(a).toFixed(1)}</td>
-          <td class="right num">${eurK(eur(actBack(a)))}</td></tr>`; }).join("")}
-      </tbody></table></section>`;
-    },
-
-    roadmap: () => {
-      const B = D.blueprint;
-      const phases = PHASES.map((ph, i) => {
-        const acts = i === 3 ? [] : B.activities.filter((a) => (endOf(a) === "remove" ? 0 : phaseOf(a[1])) === i);
-        const procs = [...new Set(acts.map((a) => a[1]))].map(procById).filter(Boolean);
-        return { ph, acts, procs, back: acts.reduce((s, a) => s + actBack(a), 0) };
-      });
-      let cum = 0;
-      const procRows = [...new Set(B.activities.map((a) => a[1]))].map(procById).filter(Boolean).map((p) => {
-        const acts = B.activities.filter((a) => a[1] === p.id), back = acts.reduce((s, a) => s + actBack(a), 0);
-        const f = fcOf(p), status = p.env && p.env.status === "live" && f && f.shadow ? ["building", "In dry runs"] : p.env ? ["draft", "Tracks from go-live"] : ["draft", "Needs a simulation"];
-        return { p, back, base: procHours(p), f, status };
-      }).sort((a, b) => b.back - a.back);
-      return `<div class="phases">${phases.map((x, i) => { cum += x.back; return `
-        <div class="card card-pad phase ${i === 0 ? "now" : ""}">
-          <div class="phase-top"><span class="eyebrow">Phase ${i + 1}</span>${i === 0 ? pill("live", "Start here") : ""}</div>
-          <h3>${x.ph[0]}</h3><p class="muted">${x.ph[1]}</p>
-          ${i < 3 ? `<div class="phase-v"><b class="num">${x.back.toFixed(0)}<small> h/wk</small></b><span>${eurK(eur(x.back))} a year · ${eurK(eur(cum))} running total</span></div>
-          <ul class="phase-list">${x.procs.map((p) => `<li><a href="#/process/${p.id}">${esc(p.name)}</a>${fcOf(p) && p.env ? `<span class="num">${pct(fcOf(p).real)}%</span>` : '<span class="muted">no env</span>'}</li>`).join("") || '<li class="muted">Nothing at this posture</li>'}
-          ${i === 0 && x.acts.some((a) => endOf(a) === "remove") ? `<li class="muted">+ ${x.acts.filter((a) => endOf(a) === "remove").length} steps removed outright</li>` : ""}</ul>`
-          : `<ul class="phase-list plain"><li>Every team mapped and re-observed each month</li><li>Agents connected over MCP with company context</li><li>New work goes through the blueprint first</li></ul>`}
-          <div class="phase-next">${["Process Intelligence", "simulation", "Agents"].map((t, j) => `<span class="${j <= Math.min(i, 2) ? "on" : ""}">${t}</span>`).join("")}</div>
-        </div>`; }).join("")}</div>
-      <p class="hint">Phases follow the <a href="#/forecast">forecast</a>: predicted success in live systems decides when a process moves. Percentages are predicted real success.</p>
-
-      <section class="section">
-        <div class="section-head"><h2>Prove the return</h2><p>Every recommendation priced against the baseline from ${B.baselineDay}</p></div>
-        <div class="card"><table class="table clickable"><thead><tr><th>Process</th><th class="right">Baseline h/wk</th><th class="right">Modelled back h/wk</th><th class="right">Value / yr</th><th class="right">Predicted real</th><th>Tracking</th></tr></thead><tbody>
-          ${procRows.map((r) => `<tr data-href="#/process/${r.p.id}" tabindex="0"><td><b>${esc(r.p.name)}</b><div class="muted" style="font-size:12.5px">${esc(r.p.team)}</div></td>
-            <td class="right num">${r.base.toFixed(1)}</td><td class="right num">${r.back.toFixed(1)}</td><td class="right num">${eurK(eur(r.back))}</td>
-            <td class="right num">${r.f && r.p.env ? `${pct(r.f.real)}%` : "—"}</td><td>${pill(r.status[0], r.status[1])}</td></tr>`).join("")}
-        </tbody></table></div>
-      </section>
-      ${window.BARRY_BP.returnPanel(N.liveHours())}`;
-    },
-
+    data: () => `${window.BARRY_BP.tabs.data()}<section class="section"><div class="section-head"><h2>How it's built</h2><p>From observed work to simulations agents practise in</p></div>${bpTabs.how()}</section>`,
     how: () => {
       const a = D.processMap.aop;
       return `<div class="stage-cards">${D.stages.map((s) => `
@@ -781,7 +683,7 @@
         </div>`).join("")}</div>
 
       <section class="section">
-        <div class="section-head"><h2>From observed runs to an playbook</h2><p>${a.id} · built from ${a.runs} runs a week by ${a.people} people</p></div>
+        <div class="section-head"><h2>From observed runs to a playbook</h2><p>${a.id} · built from ${a.runs} runs a week by ${a.people} people</p></div>
         <div class="grid g-3">
           <div class="card card-pad">
             <span class="eyebrow">Decision logic</span>
@@ -1155,12 +1057,12 @@
   // and without Barry's company context, and dry runs in the live systems calibrate sim to real.
   const fcOf = (p) => D.forecast.byProcess[p.id];
   // One chain of hours: hands-on → automatable (ceiling) → what the blueprint recommends at your
-  // posture → what the forecast predicts agents will really take back. Each step is a share of the last.
+  // target rungs → what the forecast predicts agents will really take back. Each step is a share of the last.
   const autoCeil = () => D.processes.filter((p) => p.status === "analysed").reduce((a, p) => a + procBack(p), 0);
   const bpBackHours = () => D.blueprint.activities.reduce((a, x) => a + actBack(x), 0);
-  const postureShare = () => Math.min(1, bpBackHours() / autoCeil());
+  const rungShare = () => Math.min(1, bpBackHours() / autoCeil());
   const envHours = (envId) => procsOf(envId).reduce((a, p) => a + procHours(p), 0);
-  const fcHours = (p) => procBack(p) * postureShare() * fcOf(p).real;
+  const fcHours = (p) => procBack(p) * rungShare() * fcOf(p).real;
   const fcWave = (f) => (f.real >= 0.85 && f.band <= 0.03 ? 1 : f.real >= 0.7 ? 2 : 3);
   const WAVES = { 1: ["live", "Wave 1 · roll out now"], 2: ["building", "Wave 2 · dry runs first"], 3: ["draft", "Wave 3 · add tasks"] };
   const pct = (v) => Math.round(v * 100);
@@ -1170,8 +1072,8 @@
     if (!state.agGenerated) return listenView("ag");
     const F = D.forecast, list = fcProcs();
     const hours = list.reduce((a, p) => a + fcHours(p), 0);
-    const lo = list.reduce((a, p) => a + procBack(p) * postureShare() * Math.max(0, fcOf(p).real - fcOf(p).band), 0);
-    const hi = list.reduce((a, p) => a + procBack(p) * postureShare() * Math.min(1, fcOf(p).real + fcOf(p).band), 0);
+    const lo = list.reduce((a, p) => a + procBack(p) * rungShare() * Math.max(0, fcOf(p).real - fcOf(p).band), 0);
+    const hi = list.reduce((a, p) => a + procBack(p) * rungShare() * Math.min(1, fcOf(p).real + fcOf(p).band), 0);
     const w = (k) => list.reduce((a, p) => a + procHours(p) * fcOf(p)[k], 0) / list.reduce((a, p) => a + procHours(p), 0);
     const lift = pct(w("sim") - w("sim0"));
     const rows = [...list].sort((a, b) => fcWave(fcOf(a)) - fcWave(fcOf(b)) || fcHours(b) - fcHours(a));
@@ -1299,7 +1201,7 @@
   (() => {
     try {
       const s = JSON.parse(localStorage.getItem(KB_KEY)); if (!s) return;
-      ["live", "draft", "updated", "envKb", "changes", "docs", "history", "practices"].forEach((k) => { if (s[k] != null) D.kb[k] = s[k]; });
+      ["live", "draft", "updated", "envKb", "changes", "docs", "history", "practices", "folders"].forEach((k) => { if (s[k] != null) D.kb[k] = s[k]; });
       if (s.kn) D.knowledge.forEach((k, i) => { if (s.kn[i]) k.state = s.kn[i]; });
       if (s.envV) D.environments.forEach((e) => { if (s.envV[e.id]) e.version = s.envV[e.id]; });
     } catch { /* corrupt or private mode: start from the demo data */ }
@@ -1307,7 +1209,7 @@
   const saveKb = () => {
     const K = D.kb;
     try {
-      localStorage.setItem(KB_KEY, JSON.stringify({ live: K.live, draft: K.draft, updated: K.updated, envKb: K.envKb, changes: K.changes, docs: K.docs, history: K.history, practices: K.practices,
+      localStorage.setItem(KB_KEY, JSON.stringify({ live: K.live, draft: K.draft, updated: K.updated, envKb: K.envKb, changes: K.changes, docs: K.docs, history: K.history, practices: K.practices, folders: K.folders,
         kn: D.knowledge.map((k) => k.state), envV: Object.fromEntries(D.environments.map((e) => [e.id, e.version])) }));
     } catch { /* private mode */ }
   };
@@ -1354,127 +1256,242 @@
   const docExt = (n) => (n.split(".").pop() || "").toLowerCase();
   const docState = (d) => d.state === "new" ? pill("new", `New in ${D.kb.draft}`) : d.state === "changed" ? pill("changed", `Changed in ${D.kb.draft}`) : pill("synced", `In ${D.kb.live}`);
 
-  const DOC_FILTERS = [["all", "All"], ["process", "Processes"], ["agent", "Agents"], ["env", "Simulations"], ["untagged", "Not tagged"]];
-  const docMatches = (d, f) => f === "all" ? true : f === "untagged" ? !docTagCount(d) : BUILT[f]() && d.tags[f].length > 0;
-  function docRows() {
-    const f = state.docFilter || "all", q = (state.docSearch || "").trim().toLowerCase();
-    const rows = D.kb.docs.filter((d) => docMatches(d, f) && (!q || [d.name, d.by, d.section, ...d.tags.process.map((t) => tagLabel("process", t)), ...d.tags.agent.map((t) => tagLabel("agent", t)), ...d.tags.env].join(" ").toLowerCase().includes(q)));
-    if (!rows.length) return `<tr><td colspan="6"><div class="empty" style="min-height:120px"><div>${icon("file", 26)}<p>No documents match. Try another filter or upload one.</p></div></div></td></tr>`;
-    return rows.map((d) => `<tr>
-      <td><div class="doc-cell"><span class="doc-ext doc-${docExt(d.name)}">${esc(docExt(d.name))}</span><div><b>${esc(d.name)}</b><small>${esc(d.size)} · ${esc(d.src)} · ${esc(d.section)}</small></div></div></td>
-      <td><div class="person"><span class="avatar">${esc(docInitials(d.by))}</span><span><b>${esc(d.by)}</b><small>${esc(d.role)}</small></span></div></td>
-      <td class="muted nowrap">${esc(d.at)}</td>
-      <td><div class="ctags">${docTagCount(d) ? builtKinds().map((k) => d.tags[k].map((id) => tagChip(k, id)).join("")).join("") : `<span class="muted" style="font-size:12.5px">${builtKinds().length ? "Not used as context yet" : "Tag it once processes are analysed"}</span>`}</div></td>
-      <td class="nowrap">${docState(d)}</td>
-      <td class="right"><button class="btn btn-sm" data-act="kb-tag" data-doc="${d.id}" aria-label="Tag ${esc(d.name)}" ${builtKinds().length ? "" : 'disabled title="Tagging opens once processes are analysed"'}>${icon("plus", 14)} Tag</button></td></tr>`).join("");
+  /* ── Folders: the knowledge base as a tree, like a file browser ──────────────
+     Every document lives in one folder. Folders nest (Team files › Customer Service › Policies), the
+     address and breadcrumbs follow the path (#/knowledge/<folder>), and a tick box on each folder and
+     document says whether Barry reads it as context. "Learned by Barry" is read-only: what Barry builds
+     itself from observed work, plus best practice and calls. */
+  const KB_DEFAULT_FOLDERS = [
+    ["mine", "My files", null], ["team", "Team files", null],
+    ["cs", "Customer Service", "team"], ["cs-pol", "Policies", "cs"], ["cs-play", "Playbooks", "cs"],
+    ["fin", "Finance", "team"], ["fin-pol", "Policies", "fin"], ["fin-play", "Playbooks", "fin"],
+    ["sales", "Sales", "team"], ["ops", "Operations", "team"], ["hr", "HR", "team"],
+    ["company", "Company-wide", null]
+  ];
+  const KB_DOC_HOME = { "doc-01": "cs-pol", "doc-02": "cs-pol", "doc-03": "cs-play", "doc-04": "fin-play", "doc-05": "company",
+    "doc-06": "fin-pol", "doc-07": "fin-play", "doc-08": "sales", "doc-09": "hr", "doc-10": "ops" };
+  const KB_SYS = { barry: ["Learned by Barry", null], "barry-best": ["Best practice", "barry"], "barry-calls": ["Calls and transcripts", "barry"] };
+  if (!Array.isArray(D.kb.folders)) D.kb.folders = KB_DEFAULT_FOLDERS.map(([id, name, parent]) => ({ id, name, parent }));
+  D.kb.docs.forEach((d) => { if (!d.folder || !D.kb.folders.some((f) => f.id === d.folder)) d.folder = KB_DOC_HOME[d.id] || "mine"; });
+
+  const kbFolder = (id) => D.kb.folders.find((f) => f.id === id);
+  const kbIsSys = (id) => !!KB_SYS[id];
+  const kbKids = (id) => (id === "barry" ? ["barry-best", "barry-calls"] : D.kb.folders.filter((f) => f.parent === id).map((f) => f.id));
+  const kbName = (id) => (!id ? "Knowledge base" : kbIsSys(id) ? KB_SYS[id][0] : (kbFolder(id) || {}).name || "Folder");
+  const kbParent = (id) => (kbIsSys(id) ? KB_SYS[id][1] : (kbFolder(id) || {}).parent || null);
+  const kbPath = (id) => { const p = []; let c = id, guard = 0; while (c && guard++ < 20) { p.unshift(c); c = kbParent(c); } return p; };
+  const kbPathText = (id) => ["Knowledge base", ...kbPath(id).map(kbName)].join(" / ");
+  const kbUnder = (id) => [id, ...(kbIsSys(id) ? [] : kbKids(id).flatMap(kbUnder))];
+  const kbDocsIn = (id, deep) => D.kb.docs.filter((d) => (deep ? kbUnder(id).includes(d.folder) : d.folder === id));
+  const kbReads = (d) => !d.off;
+  // A folder's tick: on when Barry reads every document in it, mixed when some, off when none.
+  const kbUseOf = (ds) => { if (!ds.length) return "on"; const n = ds.filter(kbReads).length; return n === ds.length ? "on" : n ? "mixed" : "off"; };
+  const kbUse = (id) => kbUseOf(kbDocsIn(id, true));
+  const kbTick = (st, attrs, label) => `<button type="button" class="kt-chk ${st}" role="checkbox" aria-checked="${st === "mixed" ? "mixed" : st === "on"}" aria-label="${esc(label)}" title="${st === "on" ? "Barry reads this" : st === "mixed" ? "Barry reads some of this" : "Barry doesn't read this"}" ${attrs}>${st === "on" ? icon("check", 12) : st === "mixed" ? "<i></i>" : ""}</button>`;
+  const kbOpen = () => { try { return new Set(JSON.parse(localStorage.getItem("barry.kb.open") || '["team"]')); } catch { return new Set(["team"]); } };
+  const kbSetOpen = (s) => { try { localStorage.setItem("barry.kb.open", JSON.stringify([...s])); } catch { /* private mode */ } };
+  const kbCount = (id) => (id === "barry" || id === "barry-calls" ? "" : id === "barry-best" ? D.kb.practices.length : kbDocsIn(id, true).length);
+
+  function kbTreeRows(ids, depth, open, cur) {
+    return ids.map((id) => {
+      const sys = kbIsSys(id), kids = kbKids(id), isOpen = kids.length > 0 && open.has(id);
+      return `<div class="kt-row${id === cur ? " on" : ""}" style="--d:${depth}">
+        ${kids.length ? `<button type="button" class="kt-car${isOpen ? " open" : ""}" data-kbt="${id}" aria-expanded="${isOpen}" aria-label="${isOpen ? "Close" : "Open"} ${esc(kbName(id))}">${icon("chevron", 12)}</button>` : '<span class="kt-car"></span>'}
+        <a class="kt-link" href="#/knowledge/${id}"${id === cur ? ' aria-current="page"' : ""}>${icon(id === "barry" ? "spark" : "folder", 15)}<span>${esc(kbName(id))}</span><small>${kbCount(id)}</small></a>
+        ${sys ? '<span class="kt-chk-gap"></span>' : kbTick(kbUse(id), `data-kbuse="${id}"`, `Barry reads ${kbName(id)}`)}
+      </div>${isOpen ? `<div class="kt-kids" style="--d:${depth}">${kbTreeRows(kids, depth + 1, open, cur)}</div>` : ""}`;
+    }).join("");
   }
-  const docChips = () => DOC_FILTERS.filter(([k]) => (BUILT[k] ? BUILT[k]() : k === "all" || builtKinds().length)).map(([k, l]) => `<button class="chip ${(state.docFilter || "all") === k ? "on" : ""}" data-docfilter="${k}">${l}<span class="c">${D.kb.docs.filter((d) => docMatches(d, k)).length}</span></button>`).join("");
+  function kbTree(cur) {
+    const open = kbOpen(), all = D.kb.docs;
+    return `<aside class="kt" aria-label="Folders">
+      <input class="kt-search" id="doc-search" type="search" placeholder="Search…" value="${esc(state.docSearch || "")}" aria-label="Search the knowledge base" autocomplete="off">
+      <div class="kt-row kt-root${!cur && !(state.docSearch || "").trim() ? " on" : ""}" style="--d:0"><span class="kt-car"></span>
+        <a class="kt-link" href="#/knowledge">${icon("book", 15)}<span>Everything</span><small>${all.length}</small></a>
+        ${kbTick(kbUseOf(all), 'data-kbuse="*"', "Barry reads everything")}</div>
+      <div class="kt-sep"></div>
+      ${kbTreeRows([...kbKids(null), "barry"], 0, open, cur)}
+    </aside>`;
+  }
 
-  pages.knowledge = () => {
-    const K = D.kb, pending = K.changes.length, upToDate = D.environments.filter((e) => !kbBehind(e)).length;
-    const tagged = K.docs.filter(docTagCount).length;
-    return `${topbar([["Home", "#/home"], ["Knowledge Base"]])}
-    <div class="page">
-      <div class="page-head"><div>
-        <span class="eyebrow">Knowledge Base</span>
-        <h1>Central knowledge base</h1>
-        <p>One source of truth for how ${esc(D.org.name)} works. Barry keeps it current from observed work, your documents and connected systems. Tag a document to a process, an agent or a simulation and it is pulled in as context. Every change goes into the next version; send it and every simulation rebuilds with it.</p>
-      </div><div class="actions"><button class="btn" data-act="kb-upload">${icon("upload")} Upload document</button>
-        ${state.envGenerated ? `<button class="btn ${pending ? "btn-coral" : ""}" data-act="kb-push-all" ${pending ? "" : "disabled"}>${icon("upload")} ${pending ? `Send ${K.draft} to every simulation` : "Everything is up to date"}</button>` : `<button class="btn" disabled title="Simulations are built in step 3">${LOCK(13)} Push after step 3</button>`}</div></div>
-      <input type="file" id="kb-file" multiple hidden accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.pptx,.md,.txt">
+  // One row per document. In search results the folder path shows, so you can see where it lives.
+  function kbDocRow(d, withPath) {
+    const ctx = docTagCount(d) ? builtKinds().map((k) => d.tags[k].map((id) => tagChip(k, id)).join("")).join("") : "";
+    const moveTo = D.kb.folders.map((f) => `<option value="${f.id}"${f.id === d.folder ? " selected" : ""}>${esc(kbPath(f.id).map(kbName).join(" / "))}</option>`).join("");
+    return `<div class="kr kr-doc${kbReads(d) ? "" : " kr-off"}">
+      ${kbTick(kbReads(d) ? "on" : "off", `data-kbdoc="${d.id}"`, `Barry reads ${d.name}`)}
+      <span class="doc-ext doc-${docExt(d.name)}">${esc(docExt(d.name))}</span>
+      <div class="kr-main"><b>${esc(d.name)}</b><small>${withPath ? `<a href="#/knowledge/${d.folder}">${esc(kbPathText(d.folder))}</a> · ` : ""}${esc(d.by)} · ${esc(d.at)} · ${esc(d.size)}${d.src !== "Uploaded" ? ` · ${esc(d.src)}` : ""}</small>
+        ${ctx ? `<div class="ctags">${ctx}</div>` : ""}</div>
+      <span class="kr-state">${docState(d)}</span>
+      <span class="kr-acts"><button class="btn btn-sm" data-act="kb-tag" data-doc="${d.id}" aria-label="Use ${esc(d.name)} as context" ${builtKinds().length ? "" : 'disabled title="Tagging opens once processes are analysed"'}>${icon("plus", 14)} Tag</button>
+        <label class="kr-move" title="Move to another folder">${icon("folder", 14)}<span>Move</span><select data-kbmove="${d.id}" aria-label="Move ${esc(d.name)} to another folder">${moveTo}</select></label></span>
+    </div>`;
+  }
+  function kbFolderRow(id, withPath) {
+    const sys = kbIsSys(id), n = kbDocsIn(id, true).length, sub = kbKids(id).length;
+    const meta = id === "barry" ? "Built from observed work and connected systems" : id === "barry-best" ? `${D.kb.practices.length} ways of working` : id === "barry-calls" ? "Conversations people had with the Barry Task Agent"
+      : `${sub ? `${sub} folder${sub === 1 ? "" : "s"} · ` : ""}${n} document${n === 1 ? "" : "s"}`;
+    return `<div class="kr kr-folder">
+      ${sys ? '<span class="kt-chk-gap"></span>' : kbTick(kbUse(id), `data-kbuse="${id}"`, `Barry reads ${kbName(id)}`)}
+      <a class="kr-open" href="#/knowledge/${id}">${icon(id === "barry" ? "spark" : "folder", 17)}<div class="kr-main"><b>${esc(kbName(id))}</b><small>${withPath ? `${esc(kbPathText(kbParent(id)))} · ` : ""}${meta}</small></div>${icon("chevron", 14)}</a>
+    </div>`;
+  }
 
-      <div class="card card-pad kb-version">
-        <span class="env-cube">${icon("book", 18)}</span>
-        <div><b class="mono">knowledge/acme ${K.draft}</b><small>${pending ? `Draft · ${pending} change${pending === 1 ? "" : "s"} since ${K.live}` : "Live"} · updated ${esc(K.updated)}</small></div>
-        ${pending ? `<div class="kb-vline"><span class="mono">${K.live}</span><i></i><span class="mono on">${K.draft}</span></div>` : '<span style="margin-left:auto"></span>'}
-        ${pending ? pill("building", `${pending} change${pending === 1 ? "" : "s"} waiting`) : pill("live", "In every environment")}
-      </div>
-
-      <div class="grid g-4" style="margin-top:20px">
-        ${kpi("Entries", fmt(kbTotal()), `${D.knowledge.length} sections`)}
-        ${kpi("Documents", K.docs.length, `${tagged} used as context`)}
-        ${state.envGenerated ? kpi("Simulations up to date", `${upToDate}<small> / ${D.environments.length}</small>`, upToDate === D.environments.length ? "all in sync" : `${D.environments.length - upToDate} behind ${K.draft}`) : kpi("Simulations", "—", "built in step 3")}
-        ${state.agGenerated ? kpi("Agents reading it", liveAgents(), "agents at work use it") : kpi("Agents reading it", "—", "after step 4")}
-      </div>
-
-      <section class="section">
-        <div class="section-head"><h2>Documents</h2><p>Who added what, and where it is used as context</p></div>
-        <div class="toolbar"><div class="chips" id="doc-chips">${docChips()}</div><span class="spacer"></span>
-          <input class="search" id="doc-search" placeholder="Search documents, people or tags" value="${esc(state.docSearch || "")}" aria-label="Search documents"></div>
-        <div class="card"><table class="table doc-table"><thead><tr><th>Document</th><th>Uploaded by</th><th>Added</th><th>Context for</th><th>Version</th><th class="right"></th></tr></thead>
-          <tbody id="doc-rows">${docRows()}</tbody></table></div>
-      </section>
-
-      ${window.BARRY_TASKS ? window.BARRY_TASKS.callsCard() : ""}
-
-      <section class="section">
-        <div class="section-head"><h2>Best practice from your people</h2><p>Only the ways of working you mark go in. Each becomes procedures, rules and exceptions</p></div>
-        ${!state.piGenerated ? `<div class="card card-pad kb-locked">${LOCK(16)}<div><b>Available after Process Intelligence</b><p class="muted">Barry needs analysed processes before you can mark a person's way of working, or a whole process, as best practice.</p></div></div>` : `<div class="card"><table class="table bp-table"><thead><tr><th>Way of working</th><th>Marked by</th><th>Becomes</th><th>Feeds</th><th>Version</th><th class="right"></th></tr></thead><tbody>
-          ${K.practices.length ? K.practices.map((b) => { const y = bpYield(b), env = bpEnvOf(b); return `<tr>
-            <td><div class="doc-cell"><span class="bp-ico">${icon(b.kind === "employee" ? "person" : "branch", 15)}</span><div><b>${bpLabel(b)}</b><small>${b.note ? esc(b.note) : b.kind === "employee" ? "One person's observed runs" : "The common path and its variants"}</small></div></div></td>
-            <td><b style="font-weight:500">${esc(b.by)}</b><div class="muted" style="font-size:12.5px">${esc(b.at)}</div></td>
-            <td class="muted nowrap" style="font-size:12.5px">${y[0]} procedures<br>${y[1]} rules · ${y[2]} exceptions</td>
-            <td>${env ? tagChip("env", env) : '<span class="muted" style="font-size:12.5px">No environment yet</span>'}</td>
-            <td class="nowrap">${bpState(b)}</td>
-            <td class="right"><button class="btn btn-sm" data-act="bp-toggle" data-kind="${b.kind}" data-proc="${b.proc}" ${b.emp ? `data-emp="${b.emp}"` : ""}>${icon("x", 14)} Remove</button></td></tr>`; }).join("")
-          : `<tr><td colspan="6"><div class="empty" style="min-height:110px"><div><p>Nothing marked yet. Mark people or processes from Employees or Process Intelligence.</p></div></div></td></tr>`}
+  // What Barry builds itself (read-only): sections from observed work, best practice and calls.
+  function kbBarry(cur) {
+    const K = D.kb;
+    if (cur === "barry-calls") return window.BARRY_TASKS ? window.BARRY_TASKS.callsCard() : `<p class="muted">No calls yet.</p>`;
+    if (cur === "barry-best") {
+      if (!state.piGenerated) return `<div class="card card-pad kb-locked">${LOCK(16)}<div><b>Available after Process Intelligence</b><p class="muted">Barry needs analysed processes before you can mark a person's way of working, or a whole process, as best practice.</p></div></div>`;
+      return `<p class="kb2-lede">Only the ways of working you mark go in. Each becomes procedures, rules and exceptions.</p>
+        <div class="card"><table class="table bp-table"><thead><tr><th>Way of working</th><th>Marked by</th><th>Becomes</th><th>Feeds</th><th>Version</th><th class="right"></th></tr></thead><tbody>
+        ${K.practices.length ? K.practices.map((b) => { const y = bpYield(b), env = bpEnvOf(b); return `<tr>
+          <td><div class="doc-cell"><span class="bp-ico">${icon(b.kind === "employee" ? "person" : "branch", 15)}</span><div><b>${bpLabel(b)}</b><small>${b.note ? esc(b.note) : b.kind === "employee" ? "One person's observed runs" : "The common path and its variants"}</small></div></div></td>
+          <td><b style="font-weight:500">${esc(b.by)}</b><div class="muted" style="font-size:12.5px">${esc(b.at)}</div></td>
+          <td class="muted nowrap" style="font-size:12.5px">${y[0]} procedures<br>${y[1]} rules · ${y[2]} exceptions</td>
+          <td>${env ? tagChip("env", env) : '<span class="muted" style="font-size:12.5px">No environment yet</span>'}</td>
+          <td class="nowrap">${bpState(b)}</td>
+          <td class="right"><button class="btn btn-sm" data-act="bp-toggle" data-kind="${b.kind}" data-proc="${b.proc}" ${b.emp ? `data-emp="${b.emp}"` : ""}>${icon("x", 14)} Remove</button></td></tr>`; }).join("")
+        : `<tr><td colspan="6"><div class="empty" style="min-height:110px"><div><p>Nothing marked yet. Mark people or processes from Employees or Process Intelligence.</p></div></div></td></tr>`}
         </tbody></table></div>
-        ${bpSuggestions().length ? `<div class="bp-suggest"><span class="eyebrow">Barry suggests</span><ul>${bpSuggestions().map((c) => `<li><span class="bp-ico">${icon(c.kind === "employee" ? "person" : "branch", 15)}</span><div><b>${bpLabel(c)}</b><small>${esc(c.why)}</small></div><button class="btn btn-sm" data-act="bp-toggle" data-kind="${c.kind}" data-proc="${c.proc}" ${c.emp ? `data-emp="${c.emp}"` : ""}>${icon("plus", 14)} Add</button></li>`).join("")}</ul></div>` : ""}`}
-      </section>
+        ${bpSuggestions().length ? `<div class="bp-suggest"><span class="eyebrow">Barry suggests</span><ul>${bpSuggestions().map((c) => `<li><span class="bp-ico">${icon(c.kind === "employee" ? "person" : "branch", 15)}</span><div><b>${bpLabel(c)}</b><small>${esc(c.why)}</small></div><button class="btn btn-sm" data-act="bp-toggle" data-kind="${c.kind}" data-proc="${c.proc}" ${c.emp ? `data-emp="${c.emp}"` : ""}>${icon("plus", 14)} Add</button></li>`).join("")}</ul></div>` : ""}`;
+    }
+    return `<p class="kb2-lede">Built by Barry from observed work and connected systems. It keeps itself up to date, so there is nothing to file here.</p>
+      <div class="kb2-list">${["barry-best", "barry-calls"].map((id) => kbFolderRow(id)).join("")}
+      ${D.knowledge.map((k) => `<div class="kr kr-sys"><span class="kt-chk-gap"></span><span class="kr-sysico">${icon(k.ico, 16)}</span>
+        <div class="kr-main"><b>${esc(k.name)}</b><small>${esc(k.desc)} · ${esc(K.source[k.name] || "")}</small></div><span class="kr-n">${esc(k.count)}</span><span class="kr-state">${pill(k.state)}</span></div>`).join("")}</div>`;
+  }
 
-      <section class="section grid g-main-side">
-        <div>
-          <div class="section-head"><h2>What's in it</h2></div>
-          <div class="card">${D.knowledge.map((k) => `
-            <div class="kb-row kb-row-wide">
-              <span class="kb-ico">${icon(k.ico, 17)}</span>
-              <div><b>${k.name}</b><small>${esc(k.desc)}</small></div>
-              <span class="muted" style="font-size:12.5px">${esc(K.source[k.name] || "")}</span>
-              <span class="mono muted" style="font-size:12px">${k.count}</span>
-              <span>${pill(k.state)}</span>
-            </div>`).join("")}</div>
+  // The right-hand side: breadcrumbs, the folder's actions, then its folders and documents.
+  function kbMain(cur) {
+    const raw = (state.docSearch || "").trim(), q = raw.toLowerCase();
+    if (q) {
+      const hits = D.kb.docs.filter((d) => [d.name, d.by, d.section, kbPathText(d.folder), ...d.tags.process.map((t) => tagLabel("process", t)), ...d.tags.agent.map((t) => tagLabel("agent", t)), ...d.tags.env].join(" ").toLowerCase().includes(q));
+      const fold = D.kb.folders.filter((f) => f.name.toLowerCase().includes(q)), n = hits.length + fold.length;
+      return `<div class="kb2-head"><nav class="kb2-crumbs" aria-label="Folder path"><a href="#/knowledge">Knowledge base</a><span class="sep">/</span><span aria-current="page">Search</span></nav>
+          <div class="kb2-title"><h1>${n} result${n === 1 ? "" : "s"} for “${esc(raw)}”</h1></div></div>
+        <div class="kb2-list">${fold.map((f) => kbFolderRow(f.id, true)).join("")}${hits.map((d) => kbDocRow(d, true)).join("")}
+          ${n ? "" : `<div class="kb2-empty">${icon("file", 22)}<p>Nothing matches. Try a document name, a person, a folder or a process.</p></div>`}</div>`;
+    }
+    const sys = kbIsSys(cur), editable = !!cur && !sys;
+    const crumbs = `<nav class="kb2-crumbs" aria-label="Folder path">${cur ? `<a href="#/knowledge">Knowledge base</a>` : `<span aria-current="page">Knowledge base</span>`}${kbPath(cur).map((id, i, a) => `<span class="sep">/</span>${i === a.length - 1 ? `<span aria-current="page">${esc(kbName(id))}</span>` : `<a href="#/knowledge/${id}">${esc(kbName(id))}</a>`}`).join("")}</nav>`;
+    const title = editable && state.kbRename === cur ? `<input class="kb2-rename" id="kb-rename" value="${esc(kbName(cur))}" aria-label="Folder name" maxlength="60">` : `<h1>${esc(cur ? kbName(cur) : "Everything")}</h1>`;
+    const kids = sys ? [] : kbKids(cur || null), docs = cur && !sys ? kbDocsIn(cur) : [];
+    const deep = cur && !sys ? kbDocsIn(cur, true).length : D.kb.docs.length;
+    const meta = sys ? "" : `<p class="kb2-meta">${kids.length ? `${kids.length} folder${kids.length === 1 ? "" : "s"} · ` : ""}${deep} document${deep === 1 ? "" : "s"}${cur ? "" : ". Tick what Barry reads; untick a folder to keep it out of every answer and simulation."}</p>`;
+    const canDelete = editable && !kbKids(cur).length && !kbDocsIn(cur).length;
+    const acts = sys ? "" : `<div class="kb2-acts">
+        ${editable ? `<button class="btn btn-sm btn-ghost" data-kbrename="${cur}">Rename</button>` : ""}
+        ${canDelete ? `<button class="btn btn-sm btn-ghost" data-kbdel="${cur}">Delete</button>` : ""}
+        <button class="btn btn-sm" data-kbnew>${icon("plus", 14)} New folder</button>
+        <button class="btn btn-sm btn-primary" data-act="kb-upload">${icon("upload", 14)} Upload${cur ? " here" : ""}</button></div>`;
+    const newRow = state.kbNew ? `<div class="kr kr-folder kr-new"><span class="kt-chk-gap"></span>${icon("folder", 17)}<input id="kb-newf" placeholder="Folder name, then press Enter" maxlength="60" aria-label="New folder name"></div>` : "";
+    const body = sys ? kbBarry(cur) : `<div class="kb2-list">${newRow}${kids.map((id) => kbFolderRow(id)).join("")}${cur ? "" : kbFolderRow("barry")}${docs.map((d) => kbDocRow(d)).join("")}
+        ${cur && !kids.length && !docs.length && !state.kbNew ? `<div class="kb2-empty">${icon("folder", 22)}<p>This folder is empty. Upload a document here, or move one in from another folder.</p></div>` : ""}</div>`;
+    return `<div class="kb2-head">${crumbs}<div class="kb2-title">${title}${acts}</div>${meta}</div>${body}`;
+  }
+
+  pages.knowledge = (fid) => {
+    const K = D.kb, pending = K.changes.length;
+    const cur = fid && (kbFolder(fid) || kbIsSys(fid)) ? fid : "";
+    // Opening a folder unfolds it and its parents in the tree, so the tree always shows where you are.
+    if (state.kbFolder !== cur) { state.kbNew = false; state.kbRename = null; if (cur) { const s = kbOpen(); kbPath(cur).forEach((id) => s.add(id)); kbSetOpen(s); } }
+    state.kbFolder = cur;
+    const crumbs = [["Home", "#/home"], cur ? ["Knowledge base", "#/knowledge"] : ["Knowledge base"], ...kbPath(cur).map((id, i, a) => (i === a.length - 1 ? [kbName(id)] : [kbName(id), `#/knowledge/${id}`]))];
+    const upToDate = D.environments.filter((e) => !kbBehind(e)).length;
+    return `${topbar(crumbs)}
+    <div class="page kb2">
+      <input type="file" id="kb-file" multiple hidden accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.pptx,.md,.txt">
+      <div class="kb2-bar">
+        ${icon("book", 15)}<b class="mono">knowledge/acme ${K.draft}</b>
+        <span class="muted">${pending ? `Draft · ${pending} change${pending === 1 ? "" : "s"} since ${K.live}` : "Live"} · updated ${esc(K.updated)}</span>
+        <span class="kb2-grow"></span>
+        ${state.envGenerated ? `<button class="btn btn-sm ${pending ? "btn-coral" : ""}" data-act="kb-push-all" ${pending ? "" : "disabled"}>${icon("upload", 14)} ${pending ? `Send ${K.draft} to every simulation` : "Every simulation is up to date"}</button>` : `<span class="muted kb2-note">${LOCK(12)} Simulations get it after step 3</span>`}
+      </div>
+      <div class="kb2-wrap">
+        ${kbTree(cur)}
+        <section class="kb2-main"><div id="kb-main">${kbMain(cur)}</div>
+      <details class="kb2-more">
+        <summary>Versions and where it's used <span class="muted">${pending ? `${pending} change${pending === 1 ? "" : "s"} waiting in ${K.draft}` : `every simulation runs ${K.live}`}${state.envGenerated ? ` · ${upToDate} of ${D.environments.length} simulations up to date` : ""}</span></summary>
+        <div class="kb2-more-body">
+          <div><h3>${pending ? `Waiting in ${K.draft}` : "Changes"}</h3>
+            ${pending ? `<ul class="kb-changes">${K.changes.map((c) => `<li>${pill(c[0])}<div><b>${esc(c[2])}</b><small>${esc(c[1])} · ${esc(c[3])} · ${esc(c[4])}</small></div></li>`).join("")}</ul>` : `<p class="muted">No changes waiting. The next upload or retag opens ${bumpV(K.live)}.</p>`}</div>
+          <div><h3>Versions</h3><ul class="kb-versions">
+            ${pending ? `<li><span class="mono on">${K.draft}</span><div><b>Draft</b><small>${pending} change${pending === 1 ? "" : "s"} · not sent yet</small></div>${pill("building", "Draft")}</li>` : ""}
+            ${K.history.map((h, i) => `<li><span class="mono">${h[0]}</span><div><b>Sent ${esc(h[1])}</b><small>${h[2]} change${h[2] === 1 ? "" : "s"}</small></div>${i === 0 ? pill("live", "Live") : '<span class="muted" style="font-size:12px">Earlier</span>'}</li>`).join("")}</ul></div>
+          ${state.envGenerated ? `<div class="kb2-more-wide"><h3>Where it's used</h3><div class="card"><table class="table"><thead><tr><th>Simulation</th><th>Built from</th><th>Context documents</th><th>Knowledge</th><th class="right"></th></tr></thead><tbody>
+            ${D.environments.map((e) => `<tr><td><a class="cell-link mono" href="#/environments/${e.id}/knowledge">${e.id}</a><div class="muted" style="font-size:12.5px">${esc(e.title)} · ${e.version}</div></td>
+              <td class="mono" style="font-size:12.5px">knowledge/acme ${D.kb.envKb[e.id]}</td><td class="muted">${envDocs(e.id).length}</td>
+              <td>${kbBehind(e) ? pill("changed", `Behind ${K.draft}`) : pill("synced", "Up to date")}</td>
+              <td class="right">${kbBehind(e) ? `<button class="btn btn-sm" data-act="kb-push-env" data-env="${e.id}">${icon("upload", 14)} Send ${K.draft}</button>` : '<span class="muted">—</span>'}</td></tr>`).join("")}
+            </tbody></table></div></div>` : ""}
         </div>
-        <div>
-          <div class="section-head"><h2>${pending ? `Waiting in ${K.draft}` : "Changes"}</h2></div>
-          <div class="card card-pad">${pending ? `<ul class="kb-changes">${K.changes.map((c) => `<li>${pill(c[0])}<div><b>${esc(c[2])}</b><small>${esc(c[1])} · ${esc(c[3])} · ${esc(c[4])}</small></div></li>`).join("")}</ul>
-            <p class="hint">${state.envGenerated ? "Send it to rebuild the simulations that are behind. Each one moves up a version, and agents switch once its tasks pass." : "Changes collect in the draft. Once simulations are built in step 3, you send the draft into them."}</p>`
-            : `<div class="empty" style="min-height:140px"><div>${icon("check", 28)}<p>No changes waiting. Every simulation runs on ${K.live}. The next upload or retag opens ${bumpV(K.live)}.</p></div></div>`}</div>
-          <div class="section-head" style="margin-top:22px"><h2>Versions</h2></div>
-          <div class="card"><ul class="kb-versions">
-            ${pending ? `<li><span class="mono on">${K.draft}</span><div><b>Draft</b><small>${pending} change${pending === 1 ? "" : "s"} · not pushed yet</small></div>${pill("building", "Draft")}</li>` : ""}
-            ${K.history.map((h, i) => `<li><span class="mono">${h[0]}</span><div><b>Pushed ${esc(h[1])}</b><small>${h[2]} change${h[2] === 1 ? "" : "s"}</small></div>${i === 0 ? pill("live", "Live") : '<span class="muted" style="font-size:12px">Earlier</span>'}</li>`).join("")}
-          </ul></div>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-head"><h2>Where it's used</h2><p>Each team simulation is built from one version of the knowledge base; its process simulations inherit it</p></div>
-        ${!state.envGenerated ? `<div class="card card-pad kb-locked">${LOCK(16)}<div><b>No simulations yet</b><p class="muted">simulations are built in step 3. When they are, each one is built from the latest version here, and you push new versions into them.</p></div></div>` : `<div class="card"><table class="table"><thead><tr><th>Simulation</th><th>Status</th><th>Built from</th><th>Context documents</th><th>Knowledge</th><th class="right"></th></tr></thead><tbody>
-          ${D.environments.map((e) => `<tr>
-            <td><a class="cell-link mono" href="#/environments/${e.id}/knowledge">${e.id}</a><div class="muted" style="font-size:12.5px">${esc(e.title)} · ${e.version}</div></td>
-            <td>${pill(e.status, e.status === "building" ? `Building ${e.progress}%` : null)}</td>
-            <td class="mono" style="font-size:12.5px">knowledge/acme ${D.kb.envKb[e.id]}</td>
-            <td class="muted" style="font-size:12.5px">${envDocs(e.id).length}</td>
-            <td>${kbBehind(e) ? pill("changed", `Behind ${K.draft}`) : pill("synced", "Up to date")}</td>
-            <td class="right">${kbBehind(e) ? `<button class="btn btn-sm" data-act="kb-push-env" data-env="${e.id}">${icon("upload", 14)} Push ${K.draft}</button>` : '<span class="muted" style="font-size:12.5px">—</span>'}</td></tr>`).join("")}
-        </tbody></table></div>`}
-      </section>
-
-      <section class="section">
-        <div class="section-head"><h2>Where it comes from</h2></div>
-        <div class="grid g-4">${K.sources.map((s) => `<div class="card card-pad kb-src"><span class="kb-ico">${icon(s[0], 17)}</span><b>${s[1]}</b><p class="muted">${esc(s[2])}</p><span class="mono">${s[3]}</span></div>`).join("")}</div>
-      </section>
+      </details></section>
+      </div>
     </div>`;
   };
+
+  // Folder actions: open and close in the tree, tick what Barry reads, new folder, rename, delete, move.
+  // The working side scrolls on its own (the tree and bar stay put), so redraws keep its scroll position.
+  const kbScroll = () => { const m = $(".kb2-main"), t = $(".kt"); return [window.scrollY, m ? m.scrollTop : 0, t ? t.scrollTop : 0]; };
+  const kbRestore = ([y, m, t]) => { window.scrollTo(0, y); const a = $(".kb2-main"), b = $(".kt"); if (a) a.scrollTop = m; if (b) b.scrollTop = t; };
+  function kbRedraw() { if (!location.hash.startsWith("#/knowledge")) return; const sc = kbScroll(); $("#main").innerHTML = pages.knowledge(state.kbFolder); kbRestore(sc); }
+  function kbSetUse(ds, on, label) {
+    ds = ds.filter((d) => kbReads(d) !== on); if (!ds.length) return;
+    ds.forEach((d) => { if (on) delete d.off; else d.off = true; if (d.state !== "new") d.state = "changed"; });
+    kbChange("changed", ds[0].section, `${label} ${on ? "is read by Barry again" : "is no longer read by Barry"}${ds.length > 1 ? ` (${ds.length} documents)` : ""}`, "You");
+  }
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest && ev.target.closest("[data-kbt],[data-kbuse],[data-kbdoc],[data-kbnew],[data-kbrename],[data-kbdel]");
+    if (!el || !location.hash.startsWith("#/knowledge")) return;
+    ev.preventDefault();
+    if (el.dataset.kbt) { const s = kbOpen(), id = el.dataset.kbt; if (s.has(id)) s.delete(id); else s.add(id); kbSetOpen(s); return kbRedraw(); }
+    if (el.dataset.kbuse) { const id = el.dataset.kbuse, ds = id === "*" ? D.kb.docs : kbDocsIn(id, true); kbSetUse(ds, kbUseOf(ds) !== "on", id === "*" ? "Everything" : kbName(id)); return kbRedraw(); }
+    if (el.dataset.kbdoc) { const d = D.kb.docs.find((x) => x.id === el.dataset.kbdoc); if (d) kbSetUse([d], !kbReads(d), d.name); return kbRedraw(); }
+    if (el.hasAttribute("data-kbnew")) { state.kbNew = true; kbRedraw(); const i = $("#kb-newf"); if (i) i.focus(); return; }
+    if (el.dataset.kbrename) { state.kbRename = el.dataset.kbrename; kbRedraw(); const i = $("#kb-rename"); if (i) { i.focus(); i.select(); } return; }
+    if (el.dataset.kbdel) {
+      const f = kbFolder(el.dataset.kbdel); if (!f || kbKids(f.id).length || kbDocsIn(f.id).length) return;
+      D.kb.folders = D.kb.folders.filter((x) => x.id !== f.id); saveKb(); toast(`Folder ${f.name} deleted`);
+      location.hash = f.parent ? `#/knowledge/${f.parent}` : "#/knowledge";
+    }
+  });
+  const kbCommitName = (input) => {
+    if (input.id === "kb-newf" ? !state.kbNew : !state.kbRename) return; // already handled
+    const name = input.value.trim();
+    if (input.id === "kb-newf") {
+      state.kbNew = false; if (!name) return kbRedraw();
+      const parent = state.kbFolder && !kbIsSys(state.kbFolder) ? state.kbFolder : null, id = `f-${Date.now().toString(36)}`;
+      D.kb.folders.push({ id, name, parent });
+      if (parent) { const s = kbOpen(); s.add(parent); kbSetOpen(s); }
+      saveKb(); kbRedraw(); toast(`Folder ${name} created in ${kbPathText(parent)}`);
+    } else {
+      const f = kbFolder(state.kbRename); state.kbRename = null;
+      if (f && name && name !== f.name) { f.name = name; saveKb(); }
+      kbRedraw();
+    }
+  };
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.id !== "kb-newf" && ev.target.id !== "kb-rename") return;
+    if (ev.key === "Escape") { ev.target.value = ev.target.id === "kb-newf" ? "" : kbName(state.kbRename); kbCommitName(ev.target); }
+    if (ev.key === "Enter") { ev.preventDefault(); kbCommitName(ev.target); }
+  });
+  document.addEventListener("focusout", (ev) => { if (ev.target.id === "kb-newf" || ev.target.id === "kb-rename") { const t = ev.target; setTimeout(() => kbCommitName(t), 0); } });
+  document.addEventListener("change", (ev) => {
+    const sel = ev.target.closest && ev.target.closest("[data-kbmove]"); if (!sel) return;
+    const d = D.kb.docs.find((x) => x.id === sel.dataset.kbmove); if (!d || d.folder === sel.value) return;
+    d.folder = sel.value; saveKb(); kbRedraw(); toast(`${d.name} moved to ${kbPathText(d.folder)}`);
+  });
 
   // Documents an environment pulls in: tagged to it directly, or to one of its processes.
   const envDocs = (envId) => {
     const procs = D.processes.filter((p) => p.company === envId).map((p) => p.id);
-    return D.kb.docs.filter((d) => d.tags.env.includes(envId) || d.tags.process.some((p) => procs.includes(p)));
+    return D.kb.docs.filter((d) => !d.off && (d.tags.env.includes(envId) || d.tags.process.some((p) => procs.includes(p))));
   };
   // Context card for a process, agent or environment page.
   function ctxDocs(kind, id) {
-    const docs = kind === "env" ? envDocs(id) : D.kb.docs.filter((d) => d.tags[kind].includes(id));
+    const docs = kind === "env" ? envDocs(id) : D.kb.docs.filter((d) => !d.off && d.tags[kind].includes(id));
     const via = (d) => kind === "env" && !d.tags.env.includes(id) ? ` · via ${esc(d.tags.process.map((p) => tagLabel("process", p)).filter((n) => D.processes.some((p) => p.name === n && p.company === id)).join(", "))}` : "";
     return `<div class="card ctx-docs">
       <div class="ctx-docs-head"><div><span class="eyebrow">Context from the knowledge base</span><h3>${docs.length} document${docs.length === 1 ? "" : "s"}</h3></div><a class="btn btn-sm" href="#/knowledge">${icon("book", 14)} Manage documents</a></div>
@@ -1511,10 +1528,10 @@
   }
   // Re-render the knowledge page in place, keeping scroll and search focus.
   function rerenderKb() {
-    if (location.hash !== "#/knowledge") return;
-    const y = window.scrollY, focused = document.activeElement && document.activeElement.id;
-    $("#main").innerHTML = pages.knowledge();
-    window.scrollTo(0, y);
+    if (!location.hash.startsWith("#/knowledge")) return;
+    const sc = kbScroll(), focused = document.activeElement && document.activeElement.id;
+    $("#main").innerHTML = pages.knowledge(state.kbFolder);
+    kbRestore(sc);
     if (focused === "doc-search") { const s = $("#doc-search"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
   }
   function toggleTag(input) {
@@ -1530,12 +1547,12 @@
   function addUploads(files) {
     if (!files.length) return;
     const added = [...files].map((f, i) => ({ id: `doc-u${Date.now()}${i}`, name: f.name, size: fileSize(f.size), by: "You", role: "Admin", at: "just now", src: "Uploaded",
-      section: "Playbooks", state: "new", tags: { process: [], agent: [], env: [] } }));
+      section: "Playbooks", state: "new", folder: state.kbFolder && kbFolder(state.kbFolder) ? state.kbFolder : "mine", tags: { process: [], agent: [], env: [] } }));
     D.kb.docs.unshift(...added);
     added.forEach((d) => kbChange("new", d.section, `${d.name} uploaded`, "You"));
-    state.docFilter = "all"; state.docSearch = "";
+    state.docSearch = "";
     rerenderKb();
-    toast(`${added.length === 1 ? added[0].name : added.length + " documents"} added to knowledge/acme ${D.kb.draft}. Tag where it is used`);
+    toast(`${added.length === 1 ? added[0].name : added.length + " documents"} added to ${kbPathText(added[0].folder)}. Tag where it is used`);
     openTag(added[0].id);
   }
 
@@ -1577,7 +1594,7 @@
   }
   // Re-render whatever is on screen after a change, keeping the scroll position.
   function bpRefresh() {
-    if (location.hash === "#/knowledge") return rerenderKb();
+    if (location.hash.startsWith("#/knowledge")) return rerenderKb();
     if (location.hash === "#/employees") { $("#emp-table").innerHTML = empTable(); return; }
     const y = window.scrollY; route(); window.scrollTo(0, y);
   }
@@ -2472,7 +2489,7 @@
   pages.teams = () => {
     const B = D.blueprint, emp = (t) => D.employees.filter((e) => e.dept === t);
     const apps = (t) => [...new Set(emp(t).flatMap((e) => e.apps))].slice(0, 3);
-    const mix = (m) => `<div class="mix" role="img" aria-label="${B.kinds.map((k, i) => `${k[1]} ${m[i]}%`).join(", ")}">${m.map((v, i) => `<span style="flex:${v};background:${B.kinds[i][2]}" title="${B.kinds[i][1]} ${v}%"></span>`).join("")}</div>`;
+    const mix = (m) => `<div class="mix" role="img" aria-label="${B.rules.map((k, i) => `${k[1]} ${m[i]}%`).join(", ")}">${m.map((v, i) => `<span style="flex:${v};background:${B.rules[i][2]}" title="${B.rules[i][1]} ${v}%"></span>`).join("")}</div>`;
     const onLatest = D.employees.filter((e) => e.monitor[0] === MON_LATEST).length, due = D.employees.filter((e) => e.monitor[1] === "update").length, paused = D.employees.filter((e) => e.monitor[1] === "paused").length;
     const depts = ["All", ...D.departments];
     return `${topbar([["Home", "#/home"], ["Teams"]])}
@@ -2488,12 +2505,12 @@
         ${kpi("Could go to AI", state.bpGenerated ? hrs(N.ready()) : "—", state.bpGenerated ? `${Math.round((N.ready() / N.observed()) * 100)}% of observed work` : "after step 1, the Blueprint")}
         ${kpi("People tracked", `${D.employees.length - due - paused}<small> collecting</small>`, `${due + paused} with an issue · ${due} update due · ${paused} paused`)}
       </div>
-      <div class="card" style="margin-bottom:12px"><table class="table"><thead><tr><th>Team</th><th class="right">Hours a week</th><th>How the time splits</th><th class="right">Could go to AI</th><th>Main apps</th></tr></thead><tbody>
+      <div class="card" style="margin-bottom:12px"><table class="table"><thead><tr><th>Team</th><th class="right">Hours a week</th><th>How rule-bound the work is</th><th class="right">Could go to AI</th><th>Main apps</th></tr></thead><tbody>
         ${B.teams.map((t) => `<tr><td><b>${esc(t[0])}</b></td><td class="right num">${fmt(t[1])} h</td><td style="min-width:200px">${mix(t[2])}</td>
           <td class="right num">${state.bpGenerated ? `${fmt(teamReady(t))} h <small class="muted">${Math.round((teamReady(t) / t[1]) * 100)}%</small>` : '<span class="muted">after step 1</span>'}</td>
           <td>${apps(t[0]).map(appChip).join("")}</td></tr>`).join("")}
       </tbody></table></div>
-      <div class="mix-legend">${B.kinds.map((k) => `<span><i style="background:${k[2]}"></i><b>${k[1]}</b> ${esc(k[3].toLowerCase())}</span>`).join("")}</div>
+      <div class="mix-legend">${B.rules.map((k) => `<span><i style="background:${k[2]}"></i><b>${k[1]}</b> ${esc(k[3])}</span>`).join("")}</div>
     </div>`;
   };
 
@@ -2729,6 +2746,14 @@
   /* ── Router ─────────────────────────────────────────── */
   const TITLES = { home: "Home", blueprint: "Blueprint", process: "Process Intelligence", environments: "Simulation", agents: "Agents", forecast: "Forecast", knowledge: "Knowledge Base", feed: "Live activity", teams: "Teams", rollout: "Rollout", security: "Barry Shield", partner: "Clients", privacy: "Privacy", billing: "Plan and billing" };
   const ALIASES = { crew: "agents", employees: "teams", report: "home" };
+  // On desktop the working area (#main) scrolls, not the window (shell-simple.css). A new page starts at the top;
+  // re-drawing the same page in place (a tick, a toggle) keeps where you were.
+  let routedHash = null;
+  function toTop() {
+    window.scrollTo(0, 0);
+    const m = $("#main"); if (m && location.hash !== routedHash) m.scrollTop = 0;
+    routedHash = location.hash;
+  }
   function route() {
     const parts = (location.hash.replace(/^#\/?/, "") || "home").split("/");
     if (ALIASES[parts[0]]) parts[0] = ALIASES[parts[0]];
@@ -2744,12 +2769,12 @@
     if (page !== "home" && document.body.classList.contains("hm-chat")) hmDock();
     if (page !== "home") document.body.classList.remove("hm-chat", "hm-landing", "hm-leaving");
     // What each page needs: a product (m, r, s), then a service (app = Barry Plus, meetings). The first one missing wins.
-    const needs = W && { blueprint: ["m", "app"], process: ["m", "app"], teams: "m", rollout: "m", knowledge: ["m", "app"], feed: "m", environments: "r", agents: "r", forecast: "r", security: "s", tasks: "app", meetings: "meetings" }[page];
+    const needs = W && { blueprint: ["m", "app"], process: ["m", "app"], teams: "m", rollout: "m", knowledge: ["m", "app"], feed: "m", environments: "r", agents: "r", forecast: "r", security: "s", tasks: "app" }[page];
     const need = needs && [].concat(needs).find((k) => !W.has(k));
     if (need) {
       stopFeed(); stopCrew(); stopWaves(); closeConnect(); closeMenu(); renderSidebar();
       $("#main").innerHTML = W.notInPlan(page, need); setActiveNav("#/" + page);
-      document.title = `${TITLES[page] || "Barry"} · Barry`; window.scrollTo(0, 0);
+      document.title = `${TITLES[page] || "Barry"} · Barry`; toTop();
       window.BARRY_APP.page = page; window.dispatchEvent(new CustomEvent("barry:route", { detail: { page, parts } }));
       return;
     }
@@ -2765,12 +2790,13 @@
     $("#main").innerHTML = locked ? lockedView(step) : pages[page](parts[1], parts[2]);
     if (step >= 0) { const pg = $("#main .page"); if (pg) pg.insertAdjacentHTML("afterbegin", stepBar(step)); }
     if (isClient()) { // client view: internal simulation IDs read as plain words
-      const w = document.createTreeWalker($("#main"), NodeFilter.SHOW_TEXT); let n;
+      // Text the user supplied, such as an uploaded file's name, is marked data-raw and left as it is.
+      const w = document.createTreeWalker($("#main"), NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && t.parentElement.closest("[data-raw]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) }); let n;
       while ((n = w.nextNode())) if (/\b(proc|acme)-[a-z0-9-]+/.test(n.nodeValue)) n.nodeValue = /^\s*(proc|acme)-[a-z0-9-]+\s*$/.test(n.nodeValue) ? "Simulation" : n.nodeValue.replace(/\bproc-[a-z0-9-]+/g, "its simulation").replace(/\bacme-[a-z0-9-]+/g, "the team simulation");
     }
     setActiveNav(step >= 0 ? STEPS[step].href : page === "security" && parts[1] === "install" ? "#/security/install" : "#/" + page);
     document.title = `${TITLES[page] || "Barry"} · Barry`;
-    window.scrollTo(0, 0);
+    toTop();
     startFeed();
     startCrew();
     startWaves();
@@ -2874,15 +2900,13 @@
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest(".acct-menu, .acct-btn") || ev.target.closest(".acct-menu a")) closeAcct();
     if (ev.target.closest(".sidebar a")) closeMenu();
-    const el = ev.target.closest("[data-act],[data-href],[data-copy],[data-client],[data-dept],[data-empstatus],[data-dir],[data-file],[data-step],[data-taskfilter],[data-procteam],[data-posture],[data-docfilter]");
+    const el = ev.target.closest("[data-act],[data-href],[data-copy],[data-client],[data-dept],[data-empstatus],[data-dir],[data-file],[data-step],[data-taskfilter],[data-procteam],[data-docfilter]");
     if (!el) return;
     if (el.dataset.copy != null && !el.dataset.act) return copy(el.dataset.copy);
     if (el.dataset.client) { state.client = el.dataset.client; $("#connect-body").innerHTML = connectSteps(); return; }
     if (el.dataset.empstatus) { state.empStatus = el.dataset.empstatus; $$(".chip[data-empstatus]").forEach((c) => c.classList.toggle("on", c.dataset.empstatus === state.empStatus)); $("#emp-table").innerHTML = empTable(); return; }
     if (el.dataset.dept) { state.dept = el.dataset.dept; $$(".chip[data-dept]").forEach((c) => c.classList.toggle("on", c.dataset.dept === state.dept)); $("#emp-table").innerHTML = empTable(); return; }
     if (el.dataset.taskfilter) { $$("[data-taskfilter]").forEach((c) => c.classList.toggle("on", c === el)); $("#task-list").innerHTML = taskRows(el.dataset.taskfilter); return; }
-    if (el.dataset.docfilter) { state.docFilter = el.dataset.docfilter; $$("[data-docfilter]").forEach((c) => c.classList.toggle("on", c === el)); $("#doc-rows").innerHTML = docRows(); return; }
-    if (el.dataset.posture) { state.posture = el.dataset.posture; route(); return; }
     if (el.dataset.procteam) { state.procTeam = el.dataset.procteam; route(); return; }
     if (el.dataset.dir != null) { const li = el.parentElement; li.classList.toggle("open"); el.setAttribute("aria-expanded", li.classList.contains("open")); return; }
     if (el.dataset.file) { showFile(el.dataset.file); return; }
@@ -2943,6 +2967,7 @@
       case "simulate": runSimulation(el); break;
       case "complete-step": completeStep(+el.dataset.i); break;
       case "acct": { const m = $("#acct-menu"), open = m.hidden; m.hidden = !open; el.setAttribute("aria-expanded", String(open)); if (open) { const f = $(".am-item", m); if (f) f.focus(); } break; }
+      case "copy-code": if (navigator.clipboard) navigator.clipboard.writeText(el.dataset.code).catch(() => {}); toast("Company code copied. People enter it in the Barry app when they sign in"); break;
       case "acct-settings": acctSettingsOpen = !acctSettingsOpen; el.setAttribute("aria-expanded", String(acctSettingsOpen)); $(".am-settings").hidden = !acctSettingsOpen; break;
       case "reset-process": resetFrom(0); toast("Process reset. Start again with the Blueprint"); if (location.hash === "#/home") route(); else location.hash = "#/home"; break;
       case "push": {
@@ -2974,7 +2999,7 @@
     }
   });
   document.addEventListener("input", (ev) => {
-    if (ev.target.id === "doc-search") { state.docSearch = ev.target.value; $("#doc-rows").innerHTML = docRows(); return; }
+    if (ev.target.id === "doc-search") { state.docSearch = ev.target.value; const m = $("#kb-main"); if (m) m.innerHTML = kbMain(state.kbFolder); const r = $(".kt-root"); if (r) r.classList.toggle("on", !state.kbFolder && !ev.target.value.trim()); return; }
     if (ev.target.id === "emp-search") { state.empSearch = ev.target.value; $("#emp-table").innerHTML = empTable(); }
   });
   document.addEventListener("keydown", (ev) => {

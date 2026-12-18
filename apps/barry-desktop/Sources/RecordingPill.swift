@@ -14,8 +14,14 @@ import SwiftUI
 final class PillModel: ObservableObject {
     @Published var seconds: Double = 0
     @Published var paused = false
-    @Published var level: Double = 0
+    @Published var level: Double = 0 { didSet { history.append(level); if history.count > 12 { history.removeFirst(history.count - 12) } } }
+    /// The last levels, newest last, for the voice wave.
+    @Published var history: [Double] = []
     @Published var expanded = false
+    /// The person folded the island into the notch for this recording; a click opens it again.
+    @Published var minimized = false
+    func minimize() { minimized = true; expanded = false }
+    func restore() { minimized = false; expanded = true }
     /// False while the island is tucked into the notch (before showing and while hiding).
     @Published var visible = false
     /// Width of the hardware notch; 0 on a screen without one.
@@ -50,25 +56,25 @@ private func clockText(_ s: Double) -> String {
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
 }
 
-/// Bars that move with the microphone level.
+/// A voice wave: the middle bar is the newest microphone level and each bar further out is an older
+/// one, so the wave ripples outwards in time with the voice and lies flat in silence.
 private struct LevelBars: View {
-    let level: Double, paused: Bool, height: CGFloat
+    let history: [Double], paused: Bool, height: CGFloat
     var count = 5
     var barWidth: CGFloat = 2.5
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.08)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: barWidth * 0.9) {
-                ForEach(0..<count, id: \.self) { i in
-                    let wave = 0.55 + 0.45 * sin(t * 7.5 + Double(i) * 1.7)
-                    let v = paused ? 0.16 : max(0.16, min(1, level * 1.6 * wave + 0.12))
-                    Capsule().fill(paused ? Color.white.opacity(0.4) : barryRed.opacity(0.55 + 0.45 * v))
-                        .frame(width: barWidth, height: height * v)
-                        .animation(.easeOut(duration: 0.08), value: v)
-                }
+        HStack(alignment: .center, spacing: barWidth * 0.9) {
+            ForEach(0..<count, id: \.self) { i in
+                let c = count / 2, k = abs(i - c), idx = history.count - 1 - k
+                let raw = idx >= 0 ? history[idx] : 0
+                let taper = 1 - 0.3 * Double(k) / Double(max(c, 1))
+                let v = paused ? 0.16 : max(0.16, min(1, raw * taper * 1.15 + 0.06))
+                Capsule().fill(paused ? Color.white.opacity(0.4) : barryRed.opacity(0.55 + 0.45 * v))
+                    .frame(width: barWidth, height: height * v)
             }
-            .frame(height: height)
         }
+        .frame(height: height)
+        .animation(.easeOut(duration: 0.1), value: history)
     }
 }
 
@@ -140,7 +146,7 @@ private struct TopRow: View {
                 Spacer(minLength: max(m.notchWidth, 16))
                 Text("Record?").font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.8))
             } else {
-                HStack(spacing: 7) { RecDot(paused: m.paused); LevelBars(level: m.level, paused: m.paused, height: 12) }
+                HStack(spacing: 7) { RecDot(paused: m.paused); LevelBars(history: m.history, paused: m.paused, height: 12) }
                 Spacer(minLength: max(m.notchWidth, 16))
                 HStack(spacing: 4) {
                     if m.paused { Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold)) }
@@ -166,13 +172,14 @@ private struct RecordingBody: View {
                     .foregroundColor(.white)
             }
             Spacer(minLength: 0)
-            LevelBars(level: m.level, paused: m.paused, height: 24, count: 9, barWidth: 3)
+            LevelBars(history: m.history, paused: m.paused, height: 24, count: 9, barWidth: 3)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 IslandButton(symbol: m.paused ? "play.fill" : "pause.fill", help: m.paused ? "Resume recording" : "Pause recording",
                              tint: .white, fill: Color.white.opacity(0.14)) { m.onPause() }
                 IslandButton(symbol: "stop.fill", help: "Stop recording", tint: .white, fill: barryRed) { m.onStop() }
                 IslandButton(symbol: "arrow.up.forward.app", help: "Open Barry", tint: .white, fill: Color.white.opacity(0.14)) { m.onOpen() }
+                IslandButton(symbol: "chevron.up", help: "Minimise to the notch", tint: .white.opacity(0.8), fill: Color.white.opacity(0.08)) { m.minimize() }
             }
         }
         .frame(height: 62)
@@ -223,6 +230,8 @@ private struct Island: View {
         .clipShape(shape)
         .shadow(color: .black.opacity(open ? 0.45 : 0), radius: open ? 18 : 0, y: open ? 8 : 0)
         .contentShape(shape)
+        .onTapGesture { if m.visible && !m.expanded && m.offer == nil { m.restore() } }
+        .help(m.expanded || m.offer != nil ? "" : "Click to open")
     }
 }
 
@@ -297,6 +306,8 @@ final class RecordingPill {
         }
         layout()
         startPointer()
+        if model.seconds < 3 { model.minimized = false }      // a new recording starts open
+        if model.expanded == model.minimized { model.expanded = !model.minimized }
         guard let p = panel else { return }
         if !p.isVisible {
             p.alphaValue = 1
@@ -344,16 +355,6 @@ final class RecordingPill {
         if model.isOpen { r = r.insetBy(dx: -10, dy: -10) }   // a little slack before it closes
         let inside = r.contains(NSEvent.mouseLocation)
         if p.ignoresMouseEvents == inside { p.ignoresMouseEvents = !inside }
-        hover(inside)
-    }
-
-    private func hover(_ inside: Bool) {
-        collapse?.cancel()
-        if inside { if !model.expanded { model.expanded = true }; return }
-        guard model.expanded else { return }
-        let w = DispatchWorkItem { [weak self] in self?.model.expanded = false }
-        collapse = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: w)
     }
 
     func layout() {

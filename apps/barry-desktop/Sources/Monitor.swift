@@ -405,6 +405,8 @@ final class BarryMonitor {
     private var state: State = .off
     private var message = ""
     private var orgName = ""
+    /// The company logo the hub sends with the organisation (an https URL or a data:image URL), shown in the app's chat.
+    private var orgLogo = ""
     private var hub: HubConnection?
     private var connected = false
     private var draining = false
@@ -553,7 +555,7 @@ final class BarryMonitor {
         let code = config.orgCode
         return [
             "enabled": enabled, "state": state.rawValue, "message": message,
-            "orgName": orgName, "orgCode": code, "orgCodeShort": code.count > 8 ? String(code.prefix(8)) + "…" : code,
+            "orgName": orgName, "orgLogo": orgLogo, "orgCode": code, "orgCodeShort": code.count > 8 ? String(code.prefix(8)) + "…" : code,
             "username": config.username, "hubUrl": config.hubUrl, "configSource": config.source,
             "eventsToday": eventsToday, "queued": outbox.count,
             "lastSentAt": lastSentAt.map { ISO8601DateFormatter().string(from: $0) } ?? "",
@@ -808,6 +810,10 @@ final class BarryMonitor {
         h.handlers["Connected"] = { [weak self] args in
             guard let self, let o = args.first as? [String: Any] else { return }
             for (k, v) in o where k.lowercased() == "organisationname" { self.orgName = v as? String ?? "" }
+            for (k, v) in o where ["organisationlogourl", "organisationlogo"].contains(k.lowercased()) {
+                let s = v as? String ?? ""
+                self.orgLogo = s.hasPrefix("https://") || s.hasPrefix("data:image/") ? s : ""
+            }
             self.notify(now: true)
         }
         h.handlers["Error"] = { [weak self] args in
@@ -941,6 +947,72 @@ final class BarryMonitor {
         let total = perApp.values.reduce(0, +)
         return ["minutes": Int((total / 60).rounded()), "apps": apps, "events": rows.count,
                 "first": rows.first.map { iso2.string(from: $0.0) } ?? "", "last": rows.last.map { iso2.string(from: $0.0) } ?? ""]
+    }
+}
+
+
+// MARK: - Repeated work ("Automate this")
+
+extension BarryMonitor {
+    /// Back-and-forth between two apps over the last `days` days, such as Outlook → SAP → Outlook within a
+    /// few minutes, again and again: the kind of hand-off an agent can take over. Reads this Mac's activity
+    /// log only. Just app names and counts come back; window titles and URLs never leave the log.
+    func patterns(days: Int = 14) -> [String: Any] {
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let iso2 = ISO8601DateFormatter()
+        var rows: [(Date, String, String?)] = []
+        var daysWithData = 0
+        for k in 0..<days {
+            guard let date = Calendar.current.date(byAdding: .day, value: -k, to: Date()),
+                  let text = try? String(contentsOf: MonitorFiles.activityLog(date), encoding: .utf8), !text.isEmpty else { continue }
+            daysWithData += 1
+            for line in text.split(separator: "\n") {
+                guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                      let ts = o["TimestampUtc"] as? String, let kind = o["Kind"] as? String else { continue }
+                let trimmed = ts.replacingOccurrences(of: #"(\.\d{3})\d+"#, with: "$1", options: .regularExpression)
+                guard let d = iso.date(from: trimmed) ?? iso2.date(from: ts) else { continue }
+                rows.append((d, kind, o["AppName"] as? String))
+            }
+        }
+        rows.sort { $0.0 < $1.0 }
+
+        // Which app was in front, and from when to when (idle and locked time ends a stretch)
+        var segs: [(app: String, start: Date, end: Date)] = []
+        var current: String? = nil, since: Date? = nil
+        func close(_ at: Date) { if let a = current, let s = since, at > s { segs.append((a, s, min(at, s.addingTimeInterval(600)))) } }
+        for r in rows {
+            switch r.1 {
+            case "WindowFocused", "WindowTitleChanged", "BrowserUrl", "ScreenUnlocked", "IdleExited":
+                if let a = r.2, !a.isEmpty, a != current { close(r.0); current = a; since = r.0 }
+            case "IdleEntered", "ScreenLocked": close(r.0); current = nil; since = nil
+            default: break
+            }
+        }
+
+        struct Loop { var a: String; var b: String; var n = 0; var secs = 0.0; var days = Set<String>(); var last = Date.distantPast }
+        let skip: Set<String> = ["Barry", "Finder", "loginwindow", "Dock", "SystemUIServer", "Control Center", "Notification Center",
+                                 "Spotlight", "System Settings", "System Preferences", "WindowServer", "UserNotificationCenter"]
+        let dayF = DateFormatter(); dayF.dateFormat = "yyyyMMdd"
+        var loops: [String: Loop] = [:]
+        var i = 0
+        while i + 2 < segs.count {
+            let x = segs[i], y = segs[i + 1], z = segs[i + 2]
+            let quick = y.start.timeIntervalSince(x.end) < 5 && z.start.timeIntervalSince(y.end) < 5
+            if x.app == z.app, x.app != y.app, !skip.contains(x.app), !skip.contains(y.app), quick,
+               y.end.timeIntervalSince(x.start) <= 360, y.end.timeIntervalSince(y.start) <= 180 {
+                let pair = [x.app, y.app].sorted(), key = pair.joined(separator: "\u{1F}")
+                var e = loops[key] ?? Loop(a: pair[0], b: pair[1])
+                e.n += 1; e.secs += y.end.timeIntervalSince(x.start); e.days.insert(dayF.string(from: x.start)); e.last = max(e.last, x.start)
+                loops[key] = e
+                i += 2
+            } else { i += 1 }
+        }
+        let weeks = max(1.0, Double(daysWithData) / 5.0)   // working weeks of data
+        let list = loops.values.filter { $0.n >= 6 && $0.days.count >= 2 }.sorted { $0.secs > $1.secs }.prefix(5).map { e -> [String: Any] in
+            ["apps": [e.a, e.b], "count": e.n, "perWeek": Int((Double(e.n) / weeks).rounded()), "minutesPerWeek": Int((e.secs / 60 / weeks).rounded()),
+             "avgSeconds": Int(e.secs / Double(e.n)), "days": e.days.count, "last": iso2.string(from: e.last)]
+        }
+        return ["ok": true, "daysWithData": daysWithData, "patterns": Array(list)]
     }
 }
 

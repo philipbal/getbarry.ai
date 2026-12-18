@@ -9,6 +9,16 @@
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
 <link rel="stylesheet" href="home-v2.css?v=33">
+<style>
+  /* Ember page only: the second exchange in the hero chat (a new joiner asks about a colleague's handed-over work).
+     It is the successor's own Barry app, so the colleague's first name is shown; admin views use pseudonyms. */
+  .em-chat .em-q.em-next { margin-top: 22px; opacity: 0; transform: translateY(.5rem); }
+  .ember-stage.play .em-q.em-next { animation: success-in .5s var(--ease) 1.5s forwards; }
+  .ember-stage.play .em-a.em-next { animation-delay: 2.1s; }
+  .em-a ul.em-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+  .em-a .em-list b { font-weight: 500; }
+  @media (prefers-reduced-motion: reduce) { .em-chat .em-q.em-next, .em-window .em-a { opacity: 1; transform: none; animation: none; } }
+</style>
 </head>
 <body data-page="ember">
 
@@ -38,6 +48,17 @@
             <div class="em-a">
               <p><b>€250.</b> Refunds under €250 are applied by the service desk. Anything above goes to a service lead for approval.</p>
               <div class="em-src"><span>Playbook 131 · Refund handling</span><span>Process map · Refund handling</span><span>Seen in 128 runs a week</span></div>
+            </div>
+            <div class="em-q em-next">What was Maya working on before she left?</div>
+            <div class="em-a em-next">
+              <p>Maya handed her accounts over to you on 2 Dec. Three things are still open:</p>
+              <ul class="em-list">
+                <li><b>Northwind renewal proposal</b>, due Friday. Her draft is in the project chat.</li>
+                <li><b>Revised SLA for Contoso</b>, promised to Daniel Reyes on the 28 Nov call.</li>
+                <li><b>Fabrikam onboarding kickoff</b>, Tuesday at 10:00. The agenda is drafted.</li>
+              </ul>
+              <p style="margin-top:8px">Her <b>Renewal tracker</b> agent is yours now and still runs every Monday.</p>
+              <div class="em-src"><span>Handover from Maya · with her consent</span><span>Meeting notes · 28 Nov</span><span>Agent · by Maya</span></div>
             </div>
           </div>
         </div>

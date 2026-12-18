@@ -43,11 +43,12 @@ window.BARRY_PRICES = (() => {
    excluding VAT. Modelled on Langdock (langdock.com/pricing, langdock.com/models) and, for credits, on Higgsfield
    (each plan includes a monthly amount of credits; everything that uses AI or MCP draws on them).
    - Barry Core, €9.99 per seat a month: headless Barry Monitor on every laptop and your analytics over MCP in
-     Claude, ChatGPT or Copilot. No Barry app, no AI models, no AI rollout, no Max seats. A small monthly allowance
+     Claude, ChatGPT or Copilot. No Barry app, no AI models, no AI rollout. A small monthly allowance
      of credits; MCP uses credits.
    - Barry Plus, €29.99 per seat a month: the Barry app and dashboard, advanced monitoring (Blueprint, Process
      Intelligence, Knowledge Base, Tasks), AI models and Barry Ember trained on your company's data. 5x everything:
-     5x the credits, 5x the MCP limit, 5x the usage. Max seats (5x a Plus seat) and your own keys (BYOK) are options.
+     5x the credits, 5x the MCP limit, 5x the usage. Your own keys (BYOK) are an option. There are no Max seats: past a seat's
+     allowance, extra usage is paid per use from credits.
    - Enterprise: custom, from 2,000 seats.
    - Annual billing: 20% off seats.
    - Add-ons for Barry Plus: Barry Voice Agent (minute packs), Barry Meetings (hour packs), RL environments and Agents
@@ -56,7 +57,7 @@ window.BARRY_PRICES = (() => {
      Admins see it live in Billing and limit it: automatic top-up below 20% with a monthly top-up limit, a monthly
      spend limit per area, member budgets and alerts. Nothing is unlimited.
    Placeholders that are ours (confirm before treating as final): the included credits per seat, the MCP limits, the
-   annual and BYOK discounts, the Max seat price (Langdock's), Voice pack prices, Meetings hour packs and the €1.50 an
+   annual and BYOK discounts, Voice pack prices, Meetings hour packs and the €1.50 an
    hour beyond a pack, credit packs and validity, Barry Ember's token price, Shield €4 and the RL token rate.
    Saved plans: "plus" and "core" as written; older keys ("monitor", "rl", "payg") follow the client's services.
    Used by onboarding.js, plan.js, billing.js, home-setup.js, ember-chat.js, pricing.html, voice-agent.html and meetings.html. */
@@ -64,12 +65,12 @@ window.BARRY_PLANS = (() => {
   const ANNUAL_OFF = 0.2, BYOK_OFF = 0.35;
   const BANDS = [[1, Infinity]]; // one price for every seat
   const r2 = (n) => Math.round(n * 100) / 100;
-  const core = { k: "core", n: "Barry Core", tone: "sky", monthly: 9.99, credits: 2, mcpRate: 60, ai: false, max: false,
+  const core = { k: "core", n: "Barry Core", tone: "sky", monthly: 9.99, credits: 2, mcpRate: 60, ai: false,
     d: "See how work gets done, headless. Your analytics in the AI tools you already use.", head: "Every seat includes:",
     feats: ["Headless Barry Monitor on every laptop", "Analytics over MCP in Claude, ChatGPT or Copilot", "€2 of credits per seat a month", "MCP: 60 requests a minute", "SSO / SCIM / SAML", "No Barry app or AI models included"] };
-  const plus = { k: "plus", n: "Barry Plus", tone: "barry", popular: true, monthly: 29.99, maxMonthly: 119, maxAnnual: 99, credits: 10, mcpRate: 300, ai: true, max: true,
+  const plus = { k: "plus", n: "Barry Plus", tone: "barry", popular: true, monthly: 29.99, credits: 10, mcpRate: 300, ai: true,
     d: "The Barry app, advanced monitoring, and AI trained on your company.", head: "Everything in Core, plus:",
-    feats: ["The Barry app and dashboard", "Advanced monitoring: Blueprint and Process Intelligence", "AI models and Barry Ember, trained on your company's data", "Knowledge Base, Tasks and reports", "5x the credits: €10 per seat a month", "5x the MCP limit: 300 requests a minute", "Max seats with 5x the usage", "Governance: member budgets, approvals and audit exports"] };
+    feats: ["The Barry app and dashboard", "Advanced monitoring: Blueprint and Process Intelligence", "AI models and Barry Ember, trained on your company's data", "Knowledge Base, Tasks and reports", "5x the credits: €10 per seat a month", "5x the MCP limit: 300 requests a minute", "Governance: member budgets, approvals and audit exports"] };
   [core, plus].forEach((p) => { p.annual = [r2(p.monthly * (1 - ANNUAL_OFF))]; });
   const plans = [core, plus];
   const plan = (k) => (k === "core" || k === "monitor" || k === "payg" ? core : plus);
@@ -148,16 +149,15 @@ window.BARRY_PLANS = (() => {
   const tokenCost = (id, inM, outM, o = {}) => { const m = model(id) || models[0]; const rate = o.rl && !m.own ? (m.in < 0.1 ? rl.tokenRateCheap : rl.tokenRate) * (inM + outM) : 0; return r2(m.in * inM + m.out * outM + rate); };
   // The price of one seat a month on a plan (one price for every seat). BYOK applies to Plus only.
   const bandPrice = (k, i, o = {}) => { const p = plan(k); return r2(p.monthly * (o.annual ? 1 - ANNUAL_OFF : 1) * (o.byok && p.ai ? 1 - BYOK_OFF : 1)); };
-  const maxPrice = (k, annual) => (annual ? plus.maxAnnual : plus.maxMonthly);
   const shieldPrice = (annual) => r2(shield.annual / (annual ? 1 : 1 - ANNUAL_OFF));
   const standardTotal = (k, n, o = {}) => r2(Math.max(0, n) * bandPrice(k, 0, o));
   const includedCredits = (k, seats) => r2(plan(k).credits * Math.max(0, seats || 0));
   // Everything a workspace pays a month, before usage on top. o: { seats, max, annual, byok, shield, rlOn, pkg, voice, meetings }
-  // Core has no Max seats and no Plus add-ons (Voice, Meetings, RL, the model API).
+  // One seat type per plan (no Max seats). Core has no Plus add-ons (Voice, Meetings, RL, the model API).
   function quote(k, o = {}) {
     const p = plan(k), ai = p.ai;
-    const seats = Math.max(1, Math.round(o.seats || 1)), max = o.byok || !p.max ? 0 : Math.min(seats, Math.max(0, Math.round(o.max || 0)));
-    const std = standardTotal(k, seats - max, o), mx = r2(max * maxPrice(k, o.annual)), sh = o.shield ? r2(seats * shieldPrice(o.annual)) : 0;
+    const seats = Math.max(1, Math.round(o.seats || 1)), max = 0;
+    const std = standardTotal(k, seats - max, o), mx = 0, sh = o.shield ? r2(seats * shieldPrice(o.annual)) : 0;
     const pk = ai && o.rlOn ? pkg(o.pkg).price : 0, vp = ai && vpack(o.voice) ? vpack(o.voice).price : 0;
     const mp = ai && mpack(o.meetings) ? mpack(o.meetings).price : 0;
     const total = r2(std + mx + sh + pk + vp + mp);
@@ -180,5 +180,5 @@ window.BARRY_PLANS = (() => {
   const minutesLabel = (pl) => { const v = vpack(pl && pl.voice); return v ? `${v.n} a month, then ${money(voice.over)} a minute from credits` : "Not added"; };
   const hoursLabel = (pl) => { const h = mpack(pl && pl.meetings); return h ? `${h.n} a month, then ${money(meetings.over)} an hour from credits` : "Not added"; };
   return { currency: "EUR", ANNUAL_OFF, BYOK_OFF, BANDS, bandLabel, plans, plan, core, plus, shield, rl, pkg, voice, vpack, voiceCustom, call, meetings, mpack, meetCustom, transcribe, api, mcp, credits, models, model, tokenCost,
-    bandPrice, maxPrice, shieldPrice, standardTotal, includedCredits, quote, FEATURES, planHas, productsFor, money, minutesLabel, hoursLabel, enterpriseFrom: 2000, minSeats: 5, pilotDays: 30 };
+    bandPrice, shieldPrice, standardTotal, includedCredits, quote, FEATURES, planHas, productsFor, money, minutesLabel, hoursLabel, enterpriseFrom: 2000, minSeats: 5, pilotDays: 30 };
 })();

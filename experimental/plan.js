@@ -1,7 +1,7 @@
 /* Billing: the workspace's plan and what it used, on the seat plans in price-list.js (window.BARRY_PLANS),
  * modelled on Langdock's pricing. Route #/plan, linked from the account menu in both views.
  *
- * - Your plan: Barry Core seats (Core and Max), AI models included or your own keys, monthly or annual, and the
+ * - Your plan: Barry Core or Barry Plus seats (one seat type), AI models included or your own keys, monthly or annual, and the
  *   add-ons: Voice Agent minutes, RL environments and Agents, API and MCP, Barry Shield.
  * - Credits: the prepaid balance that pays for usage at each model's API price; buy more or top up automatically.
  * - Usage-based charges by day and service (extra AI usage, Voice Agent minutes, RL and Agents, API and MCP),
@@ -28,7 +28,7 @@
   const meetNorm = (v) => (SVC() ? SVC().normMeetings(v) : "off");
 
   /* ── Stored changes, per workspace ── */
-  // Re-read on every page draw: People (workspace.js) also changes the Max seat count here.
+  // Re-read on every page draw.
   let store = {};
   const reload = () => { try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { store = {}; } };
   reload();
@@ -51,7 +51,7 @@
     // The old "starter" RL package (included runs) is now the Business package.
     const oldK = pick("k", ""), k = oldK === "core" || oldK === "monitor" || oldK === "payg" ? "core" : oldK === "plus" || oldK === "rl" ? "plus" : c.products.includes("r") ? "plus" : "core";
     const p = P.plan(k), pk0 = pick("pkg", "business");
-    const st = { k, n: p.n, tone: p.tone, seats, max: Math.min(seats, pick("max", Math.round(seats * 0.03))), yearly: !!pick("yearly", false), byok: !!pick("byok", false),
+    const st = { k, n: p.n, tone: p.tone, seats, max: 0, yearly: !!pick("yearly", false), byok: !!pick("byok", false),
       shield: !!pick("shield", c.products.includes("s")), rlOn: !!pick("rl", c.products.includes("r") || oldK === "rl"), pkg: pk0 === "starter" ? "business" : pk0,
       voice: pick("voice", "v5k"), meetings: meetNorm(pick("meetings", Array.isArray(c.services) && c.services.includes("meetings") ? "on" : "off")), api: !!pick("api", true),
       extra: !!pick("extra", true), cap: +pick("cap", 1000), base: p };
@@ -125,8 +125,8 @@
       : pl.k === "core" ? [["Seats", `${num(pl.seats)} Core seats`], ["Barry Monitor", "Headless, on every laptop"], ["Analytics", `Over MCP in Claude, ChatGPT or Copilot · ${P.core.mcpRate} requests a minute`],
         ["Credits included", `${money(P.includedCredits("core", pl.seats), 0)} a month (${money(P.core.credits, 0)} per seat)`], ["Barry app and AI models", "Not included: they come with Barry Plus"],
         ["Barry Shield", pl.shield ? `${money(P.shieldPrice(pl.yearly))} per seat` : "Not added"], ["Billing", pl.yearly ? "Annual, 20% off" : "Monthly"]]
-      : [["Seats", `${num(pl.seats)}${pl.max ? ` · ${num(pl.max)} Max, ${num(pl.seats - pl.max)} Plus` : " · all Plus"}`],
-        ["AI models and Barry Ember", pl.byok ? "Your own keys: model use goes to your provider" : "Included, with fair-use limits (5x on Max seats)"],
+      : [["Seats", `${num(pl.seats)} · all Plus`],
+        ["AI models and Barry Ember", pl.byok ? "Your own keys: model use goes to your provider" : "Included, with a fair-use allowance per seat; extra usage is paid per use"],
         ["Credits included", `${money(P.includedCredits("plus", pl.seats), 0)} a month (${money(P.plus.credits, 0)} per seat, 5x Core)`],
         ["MCP", `${P.plus.mcpRate} requests a minute (5x Core)`],
         ["Voice Agent", P.minutesLabel(pl)],
@@ -259,7 +259,6 @@
     const q = pl.q, mon = "1 " + new Date().toLocaleDateString("en-GB", { month: "short" });
     const rows = pl.k === "shield" ? [[mon, `Barry Shield · ${num(pl.seats)} seats`, money(q.total)]] : [
       [mon, `${esc(pl.n)} · ${num(pl.seats - pl.max)} seats`, money(q.std)],
-      ...(pl.max ? [[mon, `${num(pl.max)} Max seats`, money(q.mx)]] : []),
       ...(q.vp ? [[mon, `Voice Agent · ${esc(P.vpack(pl.voice).n)}`, money(q.vp)]] : []),
       ...(q.mp && P.mpack ? [[mon, `Barry Meetings · ${esc(P.mpack(pl.meetings).n)}`, money(q.mp)]] : []),
       ...(pl.rlOn && q.pk ? [[mon, `RL and Agents · ${esc(P.pkg(pl.pkg).n)}`, money(q.pk)]] : []),
@@ -288,7 +287,7 @@
 
   /* ── Plan and add-ons ──
    * A full screen, laid out like the pricing page: billing and AI-model toggles, Barry Core (and Enterprise), then
-   * every add-on with its price: Max seats, Voice Agent minutes, RL environments and Agents, API and MCP, Barry
+   * every add-on with its price: Voice Agent minutes, RL environments and Agents, API and MCP, Barry
    * Shield and extra usage. A live total compares with today. Saving keeps everything else on the plan as it was. */
   function changeModal() {
     const pl = planNow(), n = seats();
@@ -320,14 +319,14 @@
           <div class="pp-price"><b>Custom</b><span>from ${num(P.enterpriseFrom)} seats</span></div>
           <p class="pp-for">Volume pricing, dedicated deployment in your cloud, custom support and SLAs.</p>
           <a class="btn pp-pick" href="demo.html" target="_blank" rel="noopener">Talk to us ${icon("out", 13)}</a></article>`;
-      const vp = isPlus ? P.vpack(st.voice) : null, lines = [[`${num(n - q.max)} ${esc(P.plan(st.k).n.replace("Barry ", ""))} seats`, q.std], ...(q.max ? [[`${num(q.max)} Max seats`, q.mx]] : []), ...(vp ? [[`Voice Agent · ${vp.n}`, q.vp]] : []), ...(isPlus && q.mp && P.mpack ? [[`Meetings · ${P.mpack(st.meetings).n}`, q.mp]] : []), ...(isPlus && st.rlOn ? [[`RL and Agents · ${P.pkg(st.pkg).n}`, q.pk]] : []), ...(st.shield ? [["Barry Shield", q.sh]] : [])];
+      const vp = isPlus ? P.vpack(st.voice) : null, lines = [[`${num(n - q.max)} ${esc(P.plan(st.k).n.replace("Barry ", ""))} seats`, q.std], ...(vp ? [[`Voice Agent · ${vp.n}`, q.vp]] : []), ...(isPlus && q.mp && P.mpack ? [[`Meetings · ${P.mpack(st.meetings).n}`, q.mp]] : []), ...(isPlus && st.rlOn ? [[`RL and Agents · ${P.pkg(st.pkg).n}`, q.pk]] : []), ...(st.shield ? [["Barry Shield", q.sh]] : [])];
       const sc = wrap.querySelector(".pp-scroll"), top = sc ? sc.scrollTop : 0;
       wrap.innerHTML = `<div class="pp-sheet" role="dialog" aria-modal="true" aria-labelledby="pp-h">
         <header class="pp-top"><div><h2 id="pp-h">Plan and add-ons</h2><p>${esc(client().name)} · ${num(n)} seats · renews ${esc(renews())}</p></div><button class="icon-btn" data-pl="close" aria-label="Close">${icon("x", 16)}</button></header>
         <div class="pp-scroll">
           <div class="pp-toggles">${seg("yearly", "Monthly", "Annual <em>Save 20%</em>")}${isPlus ? seg("byok", "AI models included", "Bring your own keys") : ""}</div>
           <section class="pp-plans" aria-label="Plans">${P.plans.map(planCard).join("")}${ent}</section>
-          <h3 class="pp-h3">Add-ons</h3>${isPlus ? "" : `<p class="pp-coreno">Voice Agent, Meetings, RL and Agents, the model API and Max seats come with Barry Plus. Barry Shield works with any plan.</p>`}
+          <h3 class="pp-h3">Add-ons</h3>${isPlus ? "" : `<p class="pp-coreno">Voice Agent, Meetings, RL and Agents, and the model API come with Barry Plus. Barry Shield works with any plan.</p>`}
           <section class="pp-opts${isPlus ? "" : " core"}">
             <div class="pp-opt plus-only"><div class="pp-oh"><b>Barry Voice Agent</b><span>${money(P.voice.over)} a minute beyond a pack, from credits</span></div>
               <p>${esc(P.voice.d)}</p>
@@ -342,11 +341,8 @@
               <p>${esc(P.api.d)}</p><span class="pp-note">Spend limit ${money(P.api.limit, 0)} a month to start, up to ${money(P.api.max, 0)}${st.byok ? ` (${money(P.api.byokMax, 0)} with your own keys)` : ""}.</span></div>
             <div class="pp-opt"><div class="pp-oh"><b>Barry Shield</b>${sw("cshield", st.shield, "Barry Shield")}</div>
               <p>${esc(P.shield.d)}</p><span class="pp-note">${money(P.shieldPrice(st.yearly))} per seat a month · ${money(n * P.shieldPrice(st.yearly), 0)} for ${num(n)} seats</span></div>
-            <div class="pp-opt plus-only${st.byok ? " off" : ""}"><div class="pp-oh"><b>Max seats</b><span>${money(P.maxPrice("core", st.yearly))} per seat a month</span></div>
-              <p>${st.byok ? "Not needed with your own keys: model use goes to your provider." : "5x the usage of a Core seat, for people who use AI all day. Admins pick who gets one in People."}</p>
-              <div class="pp-step"><button type="button" data-pl="cmax-" aria-label="One fewer Max seat" ${st.byok || st.max <= 0 ? "disabled" : ""}>−</button><input type="number" min="0" max="${n}" value="${st.byok ? 0 : st.max}" data-pl="cmax" aria-label="Max seats" ${st.byok ? "disabled" : ""}><button type="button" data-pl="cmax+" aria-label="One more Max seat" ${st.byok || st.max >= n ? "disabled" : ""}>+</button><span>of ${num(n)} seats</span></div></div>
             <div class="pp-opt plus-only${st.byok ? " off" : ""}"><div class="pp-oh"><b>Extra usage</b>${st.byok ? "" : sw("cextra", st.extra, "Extra usage")}</div>
-              <p>${st.byok ? "With your own keys, model costs go to your provider." : "People keep working after their seat's limit. It's paid from credits at the model's API price, up to a monthly cap."}</p>
+              <p>${st.byok ? "With your own keys, model costs go to your provider." : "People keep working after their seat's allowance, paid per use from credits at the model's API price, up to a monthly cap."}</p>
               ${st.byok ? "" : `<label class="pp-cap"><span>Monthly cap</span><select data-pl="ccap" ${st.extra ? "" : "disabled"}>${[250, 500, 1000, 2500, 5000, 10000].map((v) => `<option value="${v}" ${st.cap === v ? "selected" : ""}>${money(v, 0)}</option>`).join("")}</select></label>`}</div>
           </section>
           <p class="pp-credits">${icon("coins", 15)} <span><b>Usage is on top, paid from credits</b> at each model's API price: MCP calls${isPlus ? ", extra usage, the model API, agents and simulations, and Voice minutes beyond a pack" : ""}. ${esc(P.plan(st.k).n)} includes ${money(P.includedCredits(st.k, n), 0)} a month for ${num(n)} seats${isPlus ? " (5x Core)" : ""}. Watch and limit it on the Billing page; you have ${money(credits().balance, 0)} left now.</span></p>
@@ -384,7 +380,6 @@
     if (m && m._st) {
       const s = m._st;
       if (k === "ck") { s.k = el.dataset.v; if (s.k === "core") { s.byok = false; } return m._draw(); }
-      if (k === "cmax-" || k === "cmax+") { s.max = Math.max(0, Math.min(seats(), s.max + (k === "cmax+" ? 1 : -1))); return m._draw(); }
       if (k === "crl") { s.rlOn = el.dataset.v !== "off"; if (s.rlOn) s.pkg = el.dataset.v; return m._draw(); }
       if (k === "cvoice") { s.voice = el.dataset.v; return m._draw(); }
       if (k === "ccust-" || k === "ccust+") { const isV = el.dataset.k === "voice", c = (isV ? P.voice : P.meetings).custom, pk = (isV ? P.vpack : P.mpack)(isV ? s.voice : s.meetings), q = (pk ? pk[c.unit] : isV ? 3000 : 300) + (k === "ccust+" ? 1 : -1) * c.step * 5;
@@ -416,7 +411,6 @@
     if (m && m._st) {
       if (t.dataset.pl === "ccap") { m._st.cap = +t.value; return m._draw(); }
       if (t.dataset.pl === "ccust") { const isV = t.dataset.k === "voice", x = (isV ? P.voiceCustom : P.meetCustom)(+t.value); if (isV) m._st.voice = x.k; else m._st.meetings = x.k; return m._draw(); }
-      if (t.dataset.pl === "cmax") { m._st.max = Math.max(0, Math.min(seats(), Math.round(+t.value || 0))); return m._draw(); }
     }
     if (t.dataset.plf) {
       const st = mine(), f = t.dataset.plf;

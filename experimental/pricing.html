@@ -79,7 +79,7 @@
   <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Prices in euros, excluding VAT.</span></div>
 </footer>
 
-<script src="price-list.js?v=13"></script>
+<script src="price-list.js?v=14"></script>
 <style>
   .pr-plans.pr-two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   #pr-plans.pr-plans.pr-two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -133,7 +133,7 @@
         <div class="pr-h">${orb(p.tone)}<b>${p.n}</b></div>
         <p class="pr-d">${p.d}</p>
         <div class="pr-price"><b>${m(P.bandPrice(p.k, 0, o()))}</b><span>per user a month${st.annual ? ", billed annually" : ""}</span></div>
-        <div class="pr-max">${p.max && !st.byok ? `<span>or</span><b>${m(P.maxPrice(p.k, st.annual))}</b><span>Max seat, 5x the usage</span>` : p.ai ? "<span>With your own keys, model use is billed by your provider.</span>" : `<span>${m(p.credits, 0)} of credits per seat a month</span>`}</div>
+        <div class="pr-max">${p.ai && !st.byok ? "<span>Past a seat&rsquo;s allowance, extra usage is paid per use from credits.</span>" : p.ai ? "<span>With your own keys, model use is billed by your provider.</span>" : `<span>${m(p.credits, 0)} of credits per seat a month</span>`}</div>
         <p class="pr-team">${n(st.seats)} users: <b>${m(total, 0)}</b> a month · ${m(P.includedCredits(p.k, st.seats), 0)} credits</p>
         <a class="pill ${p.popular ? "pill-dark" : "pill-line"} pr-go" href="dashboard.html#/setup">Start a 30-day pilot</a>
         <div class="pr-f"><b>${p.head}</b><ul>${p.feats.map((f) => `<li>${tick}${f}</li>`).join("")}</ul></div></article>`; };
@@ -234,7 +234,6 @@
     $("#pr-glance").innerHTML = `<h3>Plan and add-ons</h3><table><tbody>
       <tr><td>Barry Core, per seat</td><td class="r">${m(P.bandPrice("core", 0, {}))} monthly · ${m(P.bandPrice("core", 0, { annual: true }))} annual</td></tr>
       <tr><td>Barry Plus, per seat</td><td class="r">${m(P.bandPrice("plus", 0, {}))} monthly · ${m(P.bandPrice("plus", 0, { annual: true }))} annual</td></tr>
-      <tr><td>Max seat on Plus (5x usage)</td><td class="r">${m(P.maxPrice("plus", false))} monthly · ${m(P.maxPrice("plus", true))} annual</td></tr>
       <tr><td>Voice Agent minutes</td><td class="r">from ${m(P.voice.packs[0].price, 0)} for ${n(P.voice.packs[0].min)} a month, or any amount</td></tr>
       <tr><td>Meetings hours</td><td class="r">from ${m(P.meetings.packs[0].price, 0)} for ${n(P.meetings.packs[0].hours)} a month, or any amount</td></tr>
       <tr><td>RL environments and Agents</td><td class="r">from ${m(P.rl.packages[0].price, 0)} for ${n(P.rl.packages[0].runs)} runs a month</td></tr>
@@ -257,7 +256,7 @@
       ["What's the difference between Core and Plus?", `Core is headless: Barry Monitor runs on every laptop and you see the analytics over MCP in Claude, ChatGPT or Copilot. No Barry app and no AI models. Plus adds the Barry app and dashboard, advanced monitoring (Blueprint and Process Intelligence), AI models and Barry Ember trained on your company's data, and 5x everything: credits, MCP limit and usage.`],
       ["What are credits?", `A balance in euros: 1 credit is €1 of usage at the model's API price. Each plan includes credits every month (${m(P.core.credits, 0)} per seat on Core, ${m(P.plus.credits, 0)} on Plus). MCP calls, extra usage, the model API, agents, and Voice minutes and Meetings hours beyond a pack draw on them. Buy more from ${m(P.credits.packs[0], 0)}; bought credits last ${P.credits.months} months.`],
       ["Can we control usage?", "Yes. Billing shows usage live, by area and by day. Top up automatically when the balance falls below 20%, with a monthly top-up limit, or turn it off so usage stops when credits run out. Set a monthly limit for each area (MCP, extra usage, the model API, agents, Voice, Meetings) and a budget per member. Admins get alerts at 75% and 100%."],
-      ["Are AI models included?", "On Barry Plus, yes: a Plus seat includes Barry Ember and the leading models with fair-use limits, and a Max seat gives 5x the usage. Nothing is unlimited: extra usage after the limit is paid from credits. Barry Core has no AI models."],
+      ["Are AI models included?", "On Barry Plus, yes: a Plus seat includes Barry Ember and the leading models with a fair-use allowance per seat. Nothing is unlimited: extra usage after the limit is paid from credits. Barry Core has no AI models."],
       ["How are the Voice Agent, Meetings and RL environments priced?", `As add-ons to Barry Plus. Voice: ${P.voice.packs.map((x) => `${x.n} for ${m(x.price, 0)}`).join(", ")} a month. Meetings: ${P.meetings.packs.map((x) => `${x.n} for ${m(x.price, 0)}`).join(", ")} a month, then ${m(P.meetings.over)} an hour from credits. Or choose your own number of minutes or hours, priced between the packs. RL environments and Agents: ${P.rl.packages.map((x) => `${n(x.runs)} runs for ${m(x.price, 0)}`).join(" or ")} a month. Their model use is paid from credits.`],
       ["Is there a free trial?", `Yes. Every workspace starts with a ${P.pilotDays}-day pilot and ${m(P.credits.pilot, 0)} of credits, with your first Blueprint at the end of it.`],
       ["Can our IT partner sell Barry?", 'Yes. Partners buy at a discount on every seat and add-on, and bill their clients their way. <a href="msp-partners.html">See Barry for MSPs</a>.']

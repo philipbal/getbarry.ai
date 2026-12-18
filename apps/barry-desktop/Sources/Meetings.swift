@@ -12,6 +12,18 @@ import CoreMedia
 // goes to ElevenLabs batch speech-to-text with diarization, which separates the speakers.
 // The ElevenLabs key never reaches the web view: it gets a single-use token for the live socket.
 
+/// Reports how much of an upload has been sent (0…1), at most once per percent.
+final class UploadProgress: NSObject, URLSessionTaskDelegate {
+    private let report: (Double) -> Void
+    private var last = -1.0
+    init(_ report: @escaping (Double) -> Void) { self.report = report }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        let f = min(1, Double(totalBytesSent) / Double(totalBytesExpectedToSend))
+        if f - last >= 0.01 || f >= 1 { last = f; report(f) }
+    }
+}
+
 final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     static let shared = MeetingRecorder()
     /// Events for the web view: chunk (base64 PCM + level), warning.
@@ -25,6 +37,10 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     }
     static func safe(_ id: String) -> String { String(id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(80)) }
     static func file(_ id: String) -> URL { dir.appendingPathComponent("\(safe(id)).wav") }
+    /// Who was talking, for call recordings: one character per 100 ms. "1" the microphone was louder
+    /// (the person using Barry), "2" the call audio was (the others), "0" quiet. Used after the meeting
+    /// to tell which of the transcript's speakers is you.
+    static func whoFile(_ id: String) -> URL { dir.appendingPathComponent("\(safe(id)).who") }
 
     private let engine = AVAudioEngine()
     private var converter: AVAudioConverter?
@@ -38,6 +54,7 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private(set) var id: String?
     private var paused = false
     private var systemOn = false
+    private var who: [UInt8] = []
 
     var recording: Bool { id != nil }
     /// Seconds recorded so far (pauses don't count), for the menu bar timer.
@@ -58,7 +75,7 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         FileManager.default.createFile(atPath: url.path, contents: Self.wavHeader(dataBytes: 0))
         guard let h = try? FileHandle(forWritingTo: url) else { return ["ok": false, "message": "Couldn't create the recording file."] }
         h.seekToEndOfFile()
-        q.sync { handle = h; samples = 0; mic = []; sys = []; paused = false }
+        q.sync { handle = h; samples = 0; mic = []; sys = []; who = []; paused = false }
         self.id = id
 
         let input = engine.inputNode
@@ -101,6 +118,8 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
             let dataBytes = samples * 2
             if let h = handle { h.seek(toFileOffset: 0); h.write(Self.wavHeader(dataBytes: dataBytes)); try? h.close() }
             handle = nil
+            if who.contains(0x31) { try? Data(who).write(to: Self.whoFile(id)) }
+            who = []
             return Double(samples) / Self.rate
         }
         self.id = nil
@@ -173,20 +192,29 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         let n = mic.isEmpty ? sys.count : mic.count
         guard n > 0 else { return }
         var pcm = Data(count: n * 2)
-        var sum: Float = 0
+        var sum: Float = 0, micSum: Float = 0, sysSum: Float = 0
         pcm.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
             let p = raw.bindMemory(to: Int16.self)
             for i in 0..<n {
-                var v = (i < mic.count ? mic[i] : 0) + (i < sys.count ? sys[i] : 0)
-                v = max(-1, min(1, v))
+                let a = i < mic.count ? mic[i] : 0, b = i < sys.count ? sys[i] : 0
+                micSum += a * a; sysSum += b * b
+                let v = max(-1, min(1, a + b))
                 sum += v * v
                 p[i] = Int16(v * 32767).littleEndian
             }
         }
+        if systemOn {
+            // One mark per 100 ms of the recording: whose audio was louder in this stretch.
+            let micRms = sqrt(micSum / Float(n)), sysRms = sqrt(sysSum / Float(n))
+            let mark: UInt8 = micRms > 0.012 && micRms > sysRms * 1.3 ? 0x31 : sysRms > 0.012 ? 0x32 : 0x30
+            let due = (samples + n) / 1600
+            while who.count < due { who.append(mark) }
+        }
         mic.removeFirst(min(n, mic.count)); sys.removeFirst(min(n, sys.count))
         handle?.write(pcm)
         samples += n
-        let level = min(1, sqrt(sum / Float(n)) * 4)
+        let db = 20 * log10(max(sqrt(sum / Float(n)), 1e-6))
+        let level = max(0, min(1, (db + 52) / 40))   // about -52 dB (room noise) is 0, -12 dB (loud speech) is 1
         // Only the level and the time go to the app: the audio is transcribed from the file after the meeting.
         if !final { onEvent?(["type": "chunk", "level": level, "seconds": Double(samples) / Self.rate]) }
     }
@@ -233,7 +261,56 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         return ["ok": true, "wav": wav.base64EncodedString()]
     }
 
-    static func delete(id: String) { try? FileManager.default.removeItem(at: file(id)) }
+    static func delete(id: String) { try? FileManager.default.removeItem(at: file(id)); try? FileManager.default.removeItem(at: whoFile(id)) }
+
+    // MARK: voice samples
+    // A few seconds of a known person's speech, cut from a meeting they were named in. Sent ahead of a new
+    // meeting's audio so ElevenLabs' speaker separation can put each sample with the matching speaker.
+
+    static var voiceDir: URL {
+        let d = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Barry/Voices")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    static func voiceFile(_ vid: String) -> URL { voiceDir.appendingPathComponent("\(safe(vid)).wav") }
+    static let sampleMax = 12.0
+
+    /// Joins the given stretches of a recording (up to 12 s), evens out the loudness and saves it as this voice's sample.
+    static func saveVoiceSample(voice: String, meeting: String, ranges: [[Double]]) -> [String: Any] {
+        let v = safe(voice); guard !v.isEmpty else { return ["ok": false, "message": "Missing voice."] }
+        guard let h = try? FileHandle(forReadingFrom: file(meeting)) else { return ["ok": false, "message": "The recording isn't on this Mac."] }
+        defer { try? h.close() }
+        let total = Int(h.seekToEndOfFile())
+        var pcm: [Int16] = []
+        let gap = [Int16](repeating: 0, count: Int(rate * 0.2))
+        for r in ranges where r.count == 2 && r[1] > r[0] {
+            let room = Int(sampleMax * rate) - pcm.count; if room <= 0 { break }
+            let s0 = max(0, Int(r[0] * rate)), n = min(Int((r[1] - r[0]) * rate), room)
+            let off = 44 + s0 * 2, len = min(n * 2, max(0, total - off)); if len <= 0 { continue }
+            h.seek(toFileOffset: UInt64(off))
+            let d = h.readData(ofLength: len)
+            if !pcm.isEmpty { pcm += gap }
+            d.withUnsafeBytes { raw in pcm += raw.bindMemory(to: Int16.self).map { Int16(littleEndian: $0) } }
+        }
+        guard pcm.count >= Int(rate * 2) else { return ["ok": false, "message": "Not enough clear speech for a voice sample."] }
+        var sq = 0.0, peak = 1.0
+        for x in pcm { let f = Double(x); sq += f * f; peak = max(peak, abs(f)) }
+        let rms = sqrt(sq / Double(pcm.count)), gain = min(3200 / max(rms, 1), 30000 / peak, 8)
+        var out = wavHeader(dataBytes: pcm.count * 2)
+        out.reserveCapacity(44 + pcm.count * 2)
+        for x in pcm { var y = Int16(max(-32767, min(32767, Double(x) * gain))).littleEndian; out.append(Data(bytes: &y, count: 2)) }
+        do { try out.write(to: voiceFile(v)) } catch { return ["ok": false, "message": "Couldn't save the voice sample."] }
+        return ["ok": true, "seconds": Double(pcm.count) / rate]
+    }
+    /// The sample as a base64 WAV, to play it in Settings.
+    static func voiceSample(voice: String) -> [String: Any] {
+        guard let d = try? Data(contentsOf: voiceFile(voice)), d.count > 44 else { return ["ok": false] }
+        return ["ok": true, "wav": d.base64EncodedString(), "seconds": Double((d.count - 44) / 2) / rate]
+    }
+    static func voiceSamples() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: voiceDir.path)) ?? []).filter { $0.hasSuffix(".wav") }.map { String($0.dropLast(4)) }
+    }
+    static func deleteVoiceSample(voice: String) { try? FileManager.default.removeItem(at: voiceFile(voice)) }
 
     // MARK: ElevenLabs
 
@@ -258,39 +335,82 @@ final class MeetingRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Whole-meeting transcription with speakers (ElevenLabs batch speech-to-text, diarized, word timestamps).
     /// `language`: an ISO code ("bg", "en"…) to pin the language, or empty to let ElevenLabs detect it
     /// (it handles meetings that switch between languages).
-    static func transcribe(id: String, speakers: Int?, language: String = "") async -> [String: Any] {
+    static func transcribe(id: String, speakers: Int?, language: String = "", refs: [String] = [], keyterms: [String] = [], names: Bool = true) async -> [String: Any] {
         guard let k = key() else { return noKey }
         let url = file(id)
         guard FileManager.default.fileExists(atPath: url.path) else { return ["ok": false, "message": "The recording isn't on this Mac."] }
         let seconds = repairHeader(url)
         guard seconds >= 1 else { return ["ok": false, "message": "The recording is empty, so there's nothing to transcribe."] }
-        let boundary = "barry-\(UUID().uuidString)"
-        let body = FileManager.default.temporaryDirectory.appendingPathComponent("\(safe(id))-upload.bin")
-        FileManager.default.createFile(atPath: body.path, contents: nil)
-        guard let out = try? FileHandle(forWritingTo: body) else { return ["ok": false, "message": "Couldn't prepare the upload."] }
-        func field(_ n: String, _ v: String) { out.write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(n)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
-        field("model_id", "scribe_v2"); field("diarize", "true"); field("timestamps_granularity", "word"); field("tag_audio_events", "false")
-        if let n = speakers, n > 0 { field("num_speakers", String(min(32, n))) }
-        let lang = language.lowercased().filter { $0.isLetter }
-        if !lang.isEmpty, lang.count <= 3 { field("language_code", lang) }
-        out.write("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"meeting.wav\"\r\nContent-Type: audio/wav\r\n\r\n".data(using: .utf8)!)
-        if let inH = try? FileHandle(forReadingFrom: url) {
-            while true { let chunk = inH.readData(ofLength: 4 << 20); if chunk.isEmpty { break }; out.write(chunk) }
-            try? inH.close()
+        // The voice samples go first, each followed by a pause, then the meeting. `refs` says where each one is,
+        // so the app can see which speaker ElevenLabs put it with, and shift the meeting's times back.
+        var prefix = Data(), spans: [[String: Any]] = []
+        let pause = Data(count: Int(rate * 1.2) * 2)
+        for v in refs.prefix(10) {
+            guard let d = try? Data(contentsOf: voiceFile(v)), d.count > 44 + Int(rate) * 2 else { continue }
+            let pcm = d.subdata(in: 44..<min(d.count, 44 + Int(sampleMax * rate) * 2))
+            let start = Double(prefix.count / 2) / rate
+            prefix.append(pcm)
+            spans.append(["id": v, "start": start, "end": Double(prefix.count / 2) / rate])
+            prefix.append(pause)
         }
-        out.write("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
-        try? out.close()
-        defer { try? FileManager.default.removeItem(at: body) }
-        var r = URLRequest(url: URL(string: "\(api)/speech-to-text")!)
-        r.httpMethod = "POST"; r.timeoutInterval = 1800
-        r.setValue(k, forHTTPHeaderField: "xi-api-key")
-        r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        do {
-            let (d, resp) = try await URLSession.shared.upload(for: r, fromFile: body)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return ["ok": false, "message": "ElevenLabs sent an answer Barry couldn't read (HTTP \(code))."] }
-            if (200..<300).contains(code) { return ["ok": true, "result": o, "seconds": seconds] }
-            return ["ok": false, "code": code == 401 ? "bad_key" : "failed", "message": "ElevenLabs couldn't transcribe the meeting (HTTP \(code))."]
-        } catch { return ["ok": false, "message": "Couldn't reach ElevenLabs: \(error.localizedDescription)"] }
+        if !prefix.isEmpty { prefix.append(Data(count: Int(rate * 2.0) * 2)) }
+        let lead = Double(prefix.count / 2) / rate
+        let meetingBytes = Int(seconds * rate) * 2
+
+        func attempt(model: String, extras: Bool) async -> (Int, [String: Any]?, String?) {
+            let boundary = "barry-\(UUID().uuidString)"
+            let body = FileManager.default.temporaryDirectory.appendingPathComponent("\(safe(id))-upload.bin")
+            FileManager.default.createFile(atPath: body.path, contents: nil)
+            guard let out = try? FileHandle(forWritingTo: body) else { return (0, nil, "Couldn't prepare the upload.") }
+            defer { try? FileManager.default.removeItem(at: body) }
+            func field(_ n: String, _ v: String) { out.write("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(n)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
+            field("model_id", model); field("diarize", "true"); field("timestamps_granularity", "word"); field("tag_audio_events", "false")
+            if let n = speakers, n > 0 { field("num_speakers", String(min(32, n + spans.count))) }
+            if extras {
+                if names { field("infer_speaker_names", "true") }
+                for t in keyterms.prefix(100) where !t.isEmpty && t.count <= 50 { field("keyterms", t) }
+            }
+            let lang = language.lowercased().filter { $0.isLetter }
+            if !lang.isEmpty, lang.count <= 3 { field("language_code", lang) }
+            out.write("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"meeting.wav\"\r\nContent-Type: audio/wav\r\n\r\n".data(using: .utf8)!)
+            out.write(wavHeader(dataBytes: prefix.count + meetingBytes))
+            out.write(prefix)
+            if let inH = try? FileHandle(forReadingFrom: url) {
+                inH.seek(toFileOffset: 44)
+                var left = meetingBytes
+                while left > 0 { let chunk = inH.readData(ofLength: min(4 << 20, left)); if chunk.isEmpty { break }; out.write(chunk); left -= chunk.count }
+                try? inH.close()
+            }
+            out.write("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+            try? out.close()
+            var r = URLRequest(url: URL(string: "\(api)/speech-to-text")!)
+            r.httpMethod = "POST"; r.timeoutInterval = 1800
+            r.setValue(k, forHTTPHeaderField: "xi-api-key")
+            r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            do {
+                let progress = UploadProgress { f in MeetingRecorder.shared.onEvent?(["type": "upload", "id": id, "progress": f]) }
+                let (d, resp) = try await URLSession.shared.upload(for: r, fromFile: body, delegate: progress)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+                if o == nil { return (code, nil, "ElevenLabs sent an answer Barry couldn't read (HTTP \(code)).") }
+                return (code, o, nil)
+            } catch { return (-1, nil, "Couldn't reach ElevenLabs: \(error.localizedDescription)") }
+        }
+
+        var model = "scribe_v3"
+        var (code, o, err) = await attempt(model: model, extras: true)
+        if code >= 400, code != 401, code != 402, code != 429 {
+            // The newer model or an option isn't available on this account: the plain request still works.
+            model = "scribe_v2"; (code, o, err) = await attempt(model: model, extras: false)
+        }
+        if let err { return ["ok": false, "message": err] }
+        guard let o else { return ["ok": false, "message": "ElevenLabs didn't answer."] }
+        if (200..<300).contains(code) {
+            var res: [String: Any] = ["ok": true, "result": o, "seconds": seconds, "lead": lead, "refs": spans, "model": model]
+            if let w = try? Data(contentsOf: whoFile(id)), let t = String(data: w, encoding: .ascii) { res["who"] = t }
+            return res
+        }
+        let detail = ((o["detail"] as? [String: Any])?["message"] as? String) ?? (o["detail"] as? String) ?? ""
+        return ["ok": false, "code": code == 401 ? "bad_key" : "failed", "message": "ElevenLabs couldn't transcribe the meeting (HTTP \(code))\(detail.isEmpty ? "" : ": " + String(detail.prefix(160)))."]
     }
 }

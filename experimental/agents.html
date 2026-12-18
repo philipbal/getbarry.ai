@@ -4,39 +4,358 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barry · Agents</title>
-<meta name="description" content="Only agents that passed their RL environment go live, with the access you grant, your approval limits, every action logged and a pause button.">
+<meta name="description" content="Barry agents take on your recurring work. Give them instructions, company files and your tools; they run when you ask, after a meeting or on a schedule, and wait for your approval before they act.">
 <link rel="icon" href="assets/img/barry-monogram.png">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
 <link rel="stylesheet" href="home-v2.css?v=33">
+<style>
+  /* ── Agents page only (agents.html). Classes start with ax- so they never touch other pages.
+     Mockups recreate the Barry app's agent editor (apps/barry-desktop/web: viewAgentEditor, .itypes, .drop, .kfile). */
+  .pg .hero h1 { text-wrap: balance; }
+  .ax-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Hero stage: the editor on the left, a run on the right */
+  .ax-ed-id { display: flex; align-items: center; gap: 12px; }
+  .ax-glyph { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--tint-indigo); color: var(--indigo-700); flex: none; }
+  .ax-glyph.sage { background: var(--tint-sage); color: var(--sage-700); } .ax-glyph.coral { background: var(--tint-blush); color: var(--coral-600); }
+  .ax-glyph.sand { background: var(--tint-sand); color: var(--ember-700); } .ax-glyph.mist { background: var(--tint-mist); color: var(--ink-600); }
+  .ax-stage-chip { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px var(--mono); color: var(--sage-700); background: var(--sage-100); border-radius: 99px; padding: 4px 10px; white-space: nowrap; }
+  .ax-stage-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ax-lbl { display: block; font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 16px 0 8px; }
+  .ax-instr-mini { background: var(--surface); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.55; color: var(--ink-3); }
+  .ax-instr-mini b { color: var(--ink); font-weight: 500; }
+  .ax-caps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ax-cap { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 6px; border: 1px solid var(--line-2); border-radius: 99px; font-size: 13px; background: var(--white); }
+  .ax-cap.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .ax-cap img { width: 18px; height: 18px; padding: 2px; border-radius: 5px; background: var(--paper-000); }
+  .ax-kfiles { display: grid; gap: 6px; }
+  .ax-kfile { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font-size: 13.5px; min-width: 0; }
+  .ax-kfile .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ax-kfile small { color: var(--faint); font: 11.5px var(--mono); }
+  .ax-kfile .ax-ic { width: 16px; height: 16px; color: var(--mute); }
+
+  .ax-thread { display: grid; gap: 10px; }
+  .ax-msg-u { justify-self: end; max-width: 85%; background: var(--surface-2); border-radius: 14px 14px 4px 14px; padding: 9px 13px; font-size: 14px; }
+  .ax-msg-a { font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+  .ax-msg-a ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+  .ax-msg-a b { font-weight: 500; color: var(--ink); }
+  .ax-approve { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: var(--white); transition: border-color .3s, box-shadow .3s; }
+  .ax-approve.wait { box-shadow: 0 0 0 2px var(--coral-5); border-color: transparent; }
+  .ax-approve-top { display: flex; align-items: center; gap: 10px; }
+  .ax-approve-top img { width: 22px; height: 22px; }
+  .ax-approve-top b { font-weight: 500; font-size: 14px; display: block; }
+  .ax-approve-top small { display: block; font-size: 12.5px; color: var(--mute); }
+  .ax-approve dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+  .ax-approve dt { color: var(--mute); } .ax-approve dd { margin: 0; }
+  .ax-btns { display: flex; gap: 8px; align-items: center; }
+  .ax-btns button, .ax-btns .b { border: 0; border-radius: 99px; font-size: 12.5px; padding: 7px 14px; }
+  .ax-btns .go { background: var(--ink); color: var(--bg); } .ax-btns .soft { background: var(--surface-2); color: var(--ink); }
+  .ax-btns .note { margin-left: auto; font-size: 12px; color: var(--mute); }
+  .ax-done { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-700); }
+
+  /* "Simple to build": four tiles in the bento */
+  .ax-bento .tile { min-height: 540px; }
+  .ax-mock { padding: 32px 44px 44px; margin-top: auto; }
+  .ax-panel { background: var(--white); border-radius: 14px; padding: 18px 20px 20px; box-shadow: 0 20px 44px -26px rgba(34, 31, 29, .35); color: var(--ink); }
+  .ax-panel h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .ax-panel .help { margin: 3px 0 12px; color: var(--mute); font-size: 13px; }
+  .ax-instr { position: relative; border: 1px solid var(--line-2); border-radius: 10px; padding: 14px 16px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); max-height: 248px; overflow: hidden; }
+  .ax-instr p { margin: 0 0 10px; } .ax-instr p:last-child { margin: 0; }
+  .ax-instr b { font-weight: 600; color: var(--ink); }
+  .ax-instr::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(transparent, var(--white)); }
+  .ax-expand { position: absolute; right: 8px; bottom: 8px; z-index: 1; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--white); display: grid; place-items: center; color: var(--mute); }
+  .ax-expand .ax-ic { width: 14px; height: 14px; }
+
+  .ax-logos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 430px; }
+  .ax-logos span { aspect-ratio: 1; border-radius: 14px; background: var(--white); display: grid; place-items: center; box-shadow: 0 8px 20px -16px rgba(34, 31, 29, .4); transition: transform .35s var(--ease); }
+  .ax-logos span:hover { transform: translateY(-2px); }
+  .ax-logos img { width: 44%; height: 44%; object-fit: contain; }
+  .ax-logos .wm img { width: 74%; height: 50%; }
+  .ax-logos .mcp { font: 600 13px var(--mono); letter-spacing: .02em; background: var(--ink); color: var(--bg); }
+  .ax-ask { max-width: 430px; display: flex; align-items: center; gap: 10px; margin-top: 14px; background: rgba(255, 255, 255, .7); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; color: var(--ink-2); }
+  .ax-ask .ax-ic { color: var(--coral); }
+
+  .ax-drop { border: 1.5px dashed var(--line-2); border-radius: 14px; background: var(--surface-soft); padding: 26px 20px 20px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+  .ax-drop p { margin: 0; color: var(--mute); font-size: 13px; }
+  .ax-doc-tiles { display: flex; padding: 4px 0 2px; }
+  .ax-doc-tiles i { width: 42px; height: 50px; border-radius: 8px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 10px 22px -14px rgba(34, 31, 29, .45); display: grid; place-items: center; margin: 0 -3px; font-style: normal; }
+  .ax-doc-tiles i b { min-width: 24px; height: 24px; padding: 0 4px; border-radius: 5px; display: grid; place-items: center; color: #fff; font: 700 10.5px var(--sans); }
+  .ax-doc-tiles i:nth-child(1) { transform: rotate(-8deg) translateY(3px); } .ax-doc-tiles i:nth-child(3) { transform: rotate(8deg) translateY(3px); }
+  .ax-attach { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 99px; padding: 5px 12px; font-size: 12.5px; background: var(--white); }
+  .ax-attach .ax-ic { width: 13px; height: 13px; }
+  .ax-drop + .ax-kfiles { margin-top: 12px; }
+
+  .ax-itypes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ax-itype { min-width: 0; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); height: 156px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+  .ax-itype.on { border: 2px solid var(--ink); background: var(--white); box-shadow: 0 0 0 4px rgba(34, 31, 29, .06); padding: 13px 15px; }
+  .ax-itype span { font-size: 14px; font-weight: 500; } .ax-itype span small { color: var(--mute); font-weight: 400; margin-left: 6px; font-size: 13px; }
+  .ax-ill { align-self: center; margin-top: 12px; }
+  .ax-ill-prompt { width: 100%; max-width: 170px; height: 36px; border-radius: 99px; background: var(--white); box-shadow: 0 10px 24px -14px rgba(34, 31, 29, .45); display: flex; align-items: center; padding: 0 6px 0 14px; gap: 10px; }
+  .ax-ill-prompt i { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); max-width: 70px; }
+  .ax-ill-prompt b { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); margin-left: auto; }
+  .ax-ill-form { width: 100%; max-width: 120px; background: var(--white); border-radius: 7px; box-shadow: 0 10px 24px -14px rgba(34, 31, 29, .45); padding: 10px 11px; display: grid; gap: 5px; }
+  .ax-ill-form i { height: 6px; border-radius: 3px; background: var(--surface-2); }
+  .ax-ill-form i:nth-child(1) { width: 50%; } .ax-ill-form i:nth-child(3) { width: 40%; }
+  .ax-ill-form b { height: 10px; border-radius: 3px; background: var(--ink); margin-top: 3px; }
+  .ax-fields { margin-top: 14px; display: grid; gap: 8px; }
+  .ax-field { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; font-size: 13px; }
+  .ax-field span { color: var(--ink-3); }
+  .ax-field i { font-style: normal; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--faint); background: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* "Runs on its own" */
+  .ax-run { display: grid; grid-template-columns: 1fr 1.35fr; gap: 48px; align-items: start; }
+  .ax-run .h2 { margin-bottom: 32px; }
+  .ax-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .ax-points li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line-2); }
+  .ax-points li:last-child { border-bottom: 1px solid var(--line-2); }
+  .ax-points .ax-glyph { width: 32px; height: 32px; border-radius: 9px; }
+  .ax-points b { display: block; font-weight: 500; font-size: 17px; margin-bottom: 3px; }
+  .ax-points p { margin: 0; color: var(--ink-3); font-size: 15px; line-height: 1.5; }
+  .ax-fine { margin: 16px 0 0; font-size: 13px; color: var(--mute); line-height: 1.5; }
+  .ax-stage { border-radius: 18px; padding: 32px; background: radial-gradient(130% 140% at 0% 0%, #3A3530 0%, #221F1D 65%); display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+  .ax-card { background: var(--white); color: var(--ink); border-radius: 14px; padding: 18px 18px 16px; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6); }
+  .ax-card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .ax-card-h b { font-weight: 600; font-size: 14.5px; }
+  .ax-switch { width: 34px; height: 20px; border-radius: 99px; background: var(--ink); position: relative; flex: none; }
+  .ax-switch::after { content: ""; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); }
+  .ax-opt { border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; display: grid; grid-template-columns: 18px 1fr; gap: 10px; margin-bottom: 8px; font-size: 13.5px; }
+  .ax-opt.on { border-color: var(--ink); }
+  .ax-radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line-2); margin-top: 1px; position: relative; }
+  .ax-opt.on .ax-radio { border-color: var(--ink); } .ax-opt.on .ax-radio::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+  .ax-opt b { font-weight: 500; display: block; } .ax-opt small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 2px; }
+  .ax-kw { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .ax-kw span { font-size: 12px; background: var(--surface-2); border-radius: 99px; padding: 3px 9px; }
+  .ax-sel { display: inline-flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .ax-sel span { font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; background: var(--white); }
+  .ax-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+  .ax-prep em { font-style: normal; background: var(--tint-indigo); color: var(--indigo-700); border-radius: 99px; padding: 3px 9px; }
+  .ax-lock { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); }
+  .ax-lock .ax-ic { width: 15px; height: 15px; color: var(--coral); }
+  .ax-col { display: grid; gap: 14px; }
+  .ax-notif { background: rgba(249, 248, 244, .94); color: var(--ink); border-radius: 16px; padding: 14px 16px; box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .7); backdrop-filter: blur(10px); opacity: 0; transform: translateY(-.6rem); }
+  .play .ax-notif { animation: ask-in .6s var(--ease) .5s forwards; }
+  .ax-notif-top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mute); margin-bottom: 8px; }
+  .ax-notif-top img { width: 20px; height: 20px; border-radius: 6px; }
+  .ax-notif-top time { margin-left: auto; }
+  .ax-notif b { display: block; font-weight: 600; font-size: 14.5px; }
+  .ax-notif p { margin: 3px 0 10px; font-size: 13px; color: var(--ink-3); line-height: 1.45; }
+  .ax-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .ax-log li { display: grid; grid-template-columns: 58px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .ax-log li:first-child { border-top: 0; padding-top: 0; }
+  .ax-log time { font: 11.5px var(--mono); color: var(--mute); padding-top: 2px; }
+  .ax-log b { font-weight: 500; display: block; } .ax-log small { color: var(--mute); font-size: 12.5px; }
+  .ax-log .w { color: var(--coral); } .ax-log .k { color: var(--sage-700); }
+
+  /* "Proven before it goes live" */
+  .ax-prove { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .ax-prove-l { border-radius: var(--r); padding: 40px 44px 44px; }
+  .ax-prove-l h3, .ax-rl h3 { font-size: 23px; line-height: 1.25; font-weight: 400; letter-spacing: -.015em; margin: 0; }
+  .ax-prove-l > p, .ax-rl > p { margin: 10px 0 0; font-size: 17px; opacity: .72; max-width: 40ch; line-height: 1.45; }
+  .ax-life { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; align-items: center; margin: 30px 0 14px; }
+  .ax-step { background: var(--white); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--ink-3); border: 1.5px solid transparent; }
+  .ax-step b { display: flex; align-items: center; gap: 7px; font-weight: 500; font-size: 14.5px; color: var(--ink); }
+  .ax-step.on { border-color: var(--ink); }
+  .ax-step .tk { width: 16px; height: 16px; border-radius: 50%; background: var(--sage-700); position: relative; flex: none; }
+  .ax-step .tk::after { content: ""; position: absolute; left: 4.5px; top: 4.5px; width: 6px; height: 3.5px; border: 1.6px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg); }
+  .ax-step .dot { width: 16px; height: 16px; border-radius: 50%; border: 1.6px solid var(--ink); flex: none; }
+  .ax-life .ar { height: 2px; background: repeating-linear-gradient(90deg, var(--coral-5) 0 4px, transparent 4px 8px); margin: 0 3px; }
+  .ax-cases { background: var(--white); border-radius: 12px; padding: 6px 16px; }
+  .ax-case { display: grid; grid-template-columns: 1fr auto 56px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .ax-case:first-child { border-top: 0; }
+  .ax-case em { font: 12px var(--mono); font-style: normal; text-align: right; }
+  .ax-pass, .ax-fail { font-size: 11.5px; border-radius: 99px; padding: 3px 9px; }
+  .ax-pass { background: var(--sage-100); color: var(--sage-700); } .ax-fail { background: var(--tint-blush); color: var(--coral); }
+  .ax-score { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
+  .ax-score b { font-weight: 500; }
+  .ax-rl { border-radius: var(--r); padding: 40px 44px 40px; display: flex; flex-direction: column; transition: transform .45s var(--ease); }
+  .ax-rl:hover { transform: scale(1.01); }
+  .ax-rl .arr { margin-top: auto; }
+  .ax-rl ul { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 10px; font-size: 14.5px; }
+  .ax-rl li { display: flex; gap: 10px; align-items: baseline; opacity: .85; }
+  .ax-rl li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--coral-300); flex: none; transform: translateY(-2px); }
+
+  /* "Collaborate" */
+  .ax-share { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .ax-share-t { border-radius: var(--r); padding: 40px 44px 44px; display: flex; flex-direction: column; }
+  .ax-share-t h3 { font-size: 23px; line-height: 1.25; font-weight: 400; letter-spacing: -.015em; margin: 0; }
+  .ax-share-t > p { margin: 10px 0 28px; font-size: 17px; opacity: .72; max-width: 38ch; line-height: 1.45; }
+  .ax-share-t .ax-panel { margin-top: auto; }
+  .ax-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 10px; padding: 7px 8px; }
+  .ax-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border-radius: 7px; padding: 4px 9px; font-size: 13px; }
+  .ax-chip .ax-ic { width: 14px; height: 14px; }
+  .ax-to i { font-style: normal; color: var(--faint); font-size: 13px; padding: 0 4px; }
+  .ax-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--mute); }
+  .ax-quick span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; color: var(--ink-2); font-size: 12.5px; }
+  .ax-quick .ax-ic { width: 13px; height: 13px; }
+  .ax-row2 { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--ink-3); }
+  .ax-row2 .ax-sel span { margin: 0; }
+  .ax-check { display: inline-flex; align-items: center; gap: 7px; }
+  .ax-check::before { content: ""; width: 15px; height: 15px; border-radius: 4px; background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat; }
+  .ax-small { margin: 12px 0 0; font-size: 12px; color: var(--mute); display: flex; gap: 7px; align-items: center; }
+  .ax-small .ax-ic { width: 13px; height: 13px; }
+  .ax-bank-card { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+  .ax-bank-card .ax-glyph { width: 40px; height: 40px; border-radius: 11px; }
+  .ax-bank-card b { font-weight: 500; font-size: 15px; display: block; }
+  .ax-bank-card small { display: block; color: var(--mute); font-size: 13px; line-height: 1.45; margin-top: 2px; }
+  .ax-ro { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: var(--ink-3); }
+  .ax-ro .ax-ic { width: 16px; height: 16px; }
+  .ax-ro .ax-btns { margin-left: auto; flex: none; }
+
+  /* Templates */
+  .ax-tpl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .ax-tpl article { border: 1px solid var(--line); border-radius: 16px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 10px; background: var(--white); transition: border-color .2s, transform .35s var(--ease); }
+  .ax-tpl article:hover { border-color: var(--line-2); transform: translateY(-2px); }
+  .ax-tpl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ax-tpl-top em { font: 500 10.5px var(--mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  .ax-tpl b { font-weight: 500; font-size: 16.5px; line-height: 1.3; }
+  .ax-tpl p { margin: 0; font-size: 14px; color: var(--ink-3); line-height: 1.45; }
+  .ax-tpl .ax-tag { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 99px; padding: 3px 10px; background: var(--surface); color: var(--ink-3); }
+  .ax-tpl .ax-tag.new { background: var(--coral-100); color: var(--coral-700); }
+  .ax-tpl .ax-tag .ax-ic { width: 13px; height: 13px; }
+  .ax-tpl-foot { display: flex; justify-content: center; margin-top: 32px; }
+
+  /* "When people leave, their knowledge stays": the successor's own view in the Barry app, then four points */
+  .ax-keep-stage { border-radius: var(--r); padding: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .ax-keep-stage .ax-panel { min-width: 0; }
+  .ax-pick-h { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .ax-av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--tint-sand); color: var(--ember-700); font-weight: 600; font-size: 15px; flex: none; }
+  .ax-pick-h b { display: block; font-weight: 600; font-size: 15.5px; }
+  .ax-pick-h small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 1px; }
+  .ax-pick-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .ax-pick-n span { background: var(--surface); border-radius: 10px; padding: 10px 10px 9px; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+  .ax-pick-n b { display: block; font-size: 21px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); margin-bottom: 2px; }
+  .ax-due { list-style: none; margin: 0; padding: 0; display: grid; }
+  .ax-due li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .ax-due li:first-child { border-top: 0; padding-top: 0; }
+  .ax-due b { font-weight: 500; min-width: 0; }
+  .ax-due small { color: var(--mute); font-size: 12.5px; white-space: nowrap; }
+  .ax-due .w { color: var(--coral); }
+  .ax-consent { display: flex; align-items: flex-start; gap: 9px; margin-top: 14px; padding: 10px 12px; background: var(--sage-100); border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--sage-700); }
+  .ax-consent .ax-ic { width: 15px; height: 15px; margin-top: 1px; }
+  .ax-pick .ax-btns { margin-top: 14px; }
+  .ax-catch-h { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--mute); }
+  .ax-catch-h img { width: 22px; height: 22px; border-radius: 6px; }
+  .ax-catch-h b { font-weight: 600; color: var(--ink); font-size: 14.5px; }
+  .ax-src { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ax-src span { font-size: 12px; color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 99px; padding: 3px 9px; }
+  .ax-catch .ax-thread > * { opacity: 0; transform: translateY(.5rem); }
+  .play .ax-catch .ax-thread > * { animation: success-in .5s var(--ease) forwards; }
+  .play .ax-catch .ax-thread > :nth-child(2) { animation-delay: .5s; } .play .ax-catch .ax-thread > :nth-child(3) { animation-delay: 1.2s; }
+  .play .ax-catch .ax-thread > :nth-child(4) { animation-delay: 1.7s; } .play .ax-catch .ax-thread > :nth-child(5) { animation-delay: 2.1s; }
+  .ax-keep-pts { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+  .ax-keep-pts li { border-top: 1px solid var(--line-2); padding-top: 20px; }
+  .ax-keep-pts .ax-glyph { width: 32px; height: 32px; border-radius: 9px; margin-bottom: 14px; }
+  .ax-keep-pts b { display: block; font-weight: 500; font-size: 17px; margin-bottom: 4px; }
+  .ax-keep-pts p { margin: 0; color: var(--ink-3); font-size: 15px; line-height: 1.5; }
+
+  @media (max-width: 1080px) {
+    .ax-run, .ax-prove, .ax-share { grid-template-columns: 1fr; }
+    .ax-stage { grid-template-columns: 1fr; padding: 20px; }
+    .ax-tpl { grid-template-columns: 1fr 1fr; }
+    .ax-keep-stage { grid-template-columns: 1fr; padding: 24px; }
+    .ax-keep-pts { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    .ax-mock { padding: 0 22px 24px; }
+    .ax-logos, .ax-ask { max-width: none; }
+    .ax-bento .tile { min-height: 0; }
+    .ax-bento .tile-h { padding-bottom: 24px; }
+    .ax-prove-l, .ax-rl, .ax-share-t { padding: 30px 22px 26px; }
+    .ax-life { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ax-life .ar { display: none; }
+    .ax-step { padding: 10px; font-size: 12px; } .ax-step b { font-size: 13.5px; gap: 5px; }
+    .ax-tpl { grid-template-columns: 1fr; }
+    .ax-field { grid-template-columns: 1fr; gap: 4px; }
+    .ax-itypes { gap: 10px; } .ax-itype { height: 140px; padding: 12px; } .ax-itype.on { padding: 11px; }
+    .ax-logos { gap: 8px; }
+    .ax-ro { flex-wrap: wrap; } .ax-ro .ax-btns { margin-left: 0; }
+    .ax-keep-stage { padding: 14px; gap: 14px; }
+    .ax-keep-pts { grid-template-columns: 1fr; gap: 0; margin-top: 28px; }
+    .ax-keep-pts li { padding: 18px 0; }
+    .ax-pick-n { grid-template-columns: 1fr 1fr; }
+    .ax-due li { flex-direction: column; gap: 2px; }
+    .ax-due small { white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ax-notif, .ax-catch .ax-thread > * { opacity: 1; transform: none; animation: none !important; }
+    .ax-logos span:hover, .ax-tpl article:hover, .ax-rl:hover { transform: none; }
+  }
+</style>
 </head>
 <body data-page="agents">
+<!-- Line icons for this page (stroke = currentColor). No emojis anywhere on the page. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-life" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5L12 13l8.5-6.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8L3.5 5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4M12 8v4.5l3 1.8"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.8-3.2 3.3-4.8 6.5-4.8s5.7 1.6 6.5 4.8"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.9c1.8.6 3 2 3.5 4.6"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2.5 21h19"/><path d="M8 7h4M8 11h4M8 15h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></symbol>
+  <symbol id="i-handoff" viewBox="0 0 24 24"><circle cx="7" cy="7.5" r="3"/><circle cx="17" cy="7.5" r="3"/><path d="M2.5 19c.6-3 2.3-4.5 4.5-4.5M21.5 19c-.6-3-2.3-4.5-4.5-4.5"/><path d="M9.5 16.5h5M12.5 14.5l2 2-2 2"/></symbol>
+</svg>
 <main id="main" class="pg">
 
+  <!-- 1 · Hero -->
   <section class="hero">
     <div class="wrap hero-in">
-      <span class="eyebrow-pill fx"><i></i>Step 4 · Barry RL</span>
-      <h1 class="fx d1">Only agents that passed go live</h1>
-      <p class="hero-sub fx d2">Agents that reached the pass mark in their RL environment work in your real systems, with the access you grant, your approval limits, every action logged, and a pause button.</p>
+      <span class="eyebrow-pill fx"><i></i>Step 4 · Agents</span>
+      <h1 class="fx d1">Hand your recurring work to agents</h1>
+      <p class="hero-sub fx d2">Barry agents know your company: your instructions, your files and the tools your team already uses. They run when you ask, after a meeting or on a schedule, and check with you before they act.</p>
       <div class="hero-cta fx d3"><a class="pill pill-dark pill-lg" href="demo.html">Start a 30-day pilot</a><a class="pill pill-line pill-lg" href="dashboard.html#/agents">See agents in the dashboard</a></div>
     </div>
     <div class="wrap">
-      <figure class="pstage fx d3" data-play>
+      <figure class="pstage fx d3" data-play aria-label="An IT Help Desk agent in the Barry app: its set-up on the left, a run waiting for approval on the right">
         <div class="pwin">
-          <div class="pwin-head"><b>Entry agent · Accounts payable</b><span class="tag-live">live · owner: AP lead</span></div>
-          <ul class="pacts-list">
-            <li><span>SAP<small>post invoice drafts</small></span><em>read + write</em></li>
-            <li><span>Outlook<small>supplier inbox</small></span><em>draft only</em></li>
-            <li><span>Excel<small>tracker</small></span><em>read</em></li>
-          </ul>
-          <div class="ag-limits"><span>Asks a person above a 2% variance</span><span>Never changes vendor bank details</span><span>Stops after 3 failed tries</span></div>
-          <div class="ag-pause"><span class="ok-dot"></span>Every action logged · <b>Pause agent</b></div>
+          <div class="pwin-head">
+            <span class="ax-ed-id"><span class="ax-glyph"><svg class="ax-ic"><use href="#i-life"/></svg></span><b>IT Help Desk</b></span>
+            <span class="ax-stage-chip">Trained 94% · live</span>
+          </div>
+          <span class="ax-lbl" style="margin-top:0">Instructions</span>
+          <div class="ax-instr-mini"><b>Persona:</b> You are the IT help desk for employees. <b>Task:</b> Diagnose the problem one safe step at a time, and draft a ticket when a person is needed. <b>Format:</b> Short numbered steps, the action in bold.</div>
+          <span class="ax-lbl">Knowledge</span>
+          <div class="ax-kfiles">
+            <div class="ax-kfile"><svg class="ax-ic"><use href="#i-file"/></svg><span class="n">Help desk guidelines.docx</span><small>18k chars</small></div>
+            <div class="ax-kfile"><svg class="ax-ic"><use href="#i-file"/></svg><span class="n">Support briefing.pptx</span><small>6k chars</small></div>
+          </div>
+          <span class="ax-lbl">Tools</span>
+          <div class="ax-caps">
+            <span class="ax-cap on"><img src="assets/logos/jira.svg" alt="">Jira</span>
+            <span class="ax-cap on"><img src="assets/logos/servicenow.svg" alt="">ServiceNow</span>
+            <span class="ax-cap on"><img src="assets/logos/outlook.svg" alt="">Outlook</span>
+          </div>
         </div>
         <div class="pwin">
-          <b class="pacts-h">Waiting for a person</b>
-          <div class="mock-agents">
-            <div class="ag ask"><span class="av">E</span><div><b>Entry wants to post 3 invoices</b><small>Variance above 2% · needs your OK</small></div><span class="btns"><button type="button" data-ok>Approve</button></span></div>
-            <div class="ag"><span class="av">R</span><div><b>Refunds wants to refund 2 customers</b><small>Above €250 · service lead decides</small></div><span class="live">Waiting</span></div>
+          <b class="pacts-h">Run · IT Help Desk</b>
+          <div class="ax-thread">
+            <div class="ax-msg-u">My VPN keeps dropping every hour</div>
+            <div class="ax-msg-a">Tried the first three fixes from the guidelines with you:
+              <ol><li><b>Reconnected</b> on the office network profile</li><li><b>Updated</b> the VPN client to the current version</li><li><b>Checked</b> for a second VPN app. None found</li></ol>
+            </div>
+            <div class="ax-approve wait" id="ax-approve">
+              <div class="ax-approve-top"><img src="assets/logos/jira.svg" alt=""><span><b>Create a ticket in Jira</b><small>Waiting for your OK</small></span></div>
+              <dl><dt>Summary</dt><dd>VPN disconnects hourly</dd><dt>Steps tried</dt><dd>3, all logged</dd><dt>Urgency</dt><dd>Medium</dd></dl>
+              <div class="ax-btns"><button type="button" class="go" data-ax-approve>Approve</button><span class="b soft">Edit</span><span class="note">Nothing is sent yet</span></div>
+            </div>
           </div>
         </div>
       </figure>
@@ -47,52 +366,289 @@
   <section class="ph-band-sec">
     <figure class="wrap ph-band fx">
       <img src="assets/photos/operations-tablet.webp" alt="An operations manager walking through an office with a tablet" width="1600" height="900" loading="lazy" decoding="async">
-      <figcaption><span>Agents</span>Only agents that passed go live, and your team stays in charge.</figcaption>
+      <figcaption><span>Agents</span>The weekly work gets done. Your team keeps the decisions.</figcaption>
     </figure>
   </section>
 
-
-  <section class="sec">
+  <!-- 2 · Simple to build -->
+  <section class="sec" id="build">
     <div class="wrap">
-      <h2 class="h2 fx"><span>Live, with your controls.</span> <br class="br"><span class="soft">Nothing an agent does is hidden or out of reach.</span></h2>
-      <div class="feat4">
-        <a class="fcard c-paper fx" href="rl-environments.html"><span class="card-k">Who builds them</span><h3>Barry builds and runs them.</h3><p>From the processes you approved. Or connect your own agents over MCP and test them the same way.</p></a>
-        <a class="fcard c-indigo fx d1" href="trust.html"><span class="card-k">Access you grant</span><h3>One account per app, scoped.</h3><p>Your IT team gives each agent an API account or service user, with read or write per app.</p></a>
-        <a class="fcard c-sage fx d2" href="dashboard.html#/agents"><span class="card-k">Approvals and limits</span><h3>People keep the judgement calls.</h3><p>Above a limit, or anything new, the agent stops and asks the person you named.</p></a>
-        <a class="fcard c-sand fx d3" href="dashboard.html#/agents"><span class="card-k">Logged and stoppable</span><h3>Every action logged. Pause any time.</h3><p>Pausing stops the agent at once and hands open cases back to your team.</p></a>
+      <h2 class="h2 fx"><span>Simple to build.</span> <br class="br"><span class="soft">Four parts, written in plain language. No code.</span></h2>
+      <div class="bento ax-bento">
+
+        <article class="tile t-half c-paper fx">
+          <div class="tile-h"><span class="card-k">Custom instructions</span><h3>Tell it who it is and what good looks like.</h3><p>Persona, task and format, in your own words. The agent follows them on every run.</p></div>
+          <div class="ax-mock">
+            <div class="ax-panel">
+              <h4>Instructions</h4><p class="help">The instructions your agent will follow.</p>
+              <div class="ax-instr">
+                <p><b>Persona:</b> You are the accounts payable assistant for the finance team. You are careful with numbers and never guess a supplier's details.</p>
+                <p><b>Task:</b> For each supplier invoice, find the purchase order and goods receipt, compare amounts and quantities, and list every difference above 2%. If the PO is missing, draft a short query to the supplier.</p>
+                <p><b>Format:</b> A table with Invoice, PO, Difference and Next step. Then one line on what needs a person, and why.</p>
+                <span class="ax-expand" aria-hidden="true"><svg class="ax-ic"><use href="#i-expand"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="tile t-half c-indigo fx d1">
+          <div class="tile-h"><span class="card-k">Tools and actions</span><h3>Works in the tools your team uses.</h3><p>Connects through built-in connectors and MCP, and asks for your approval before it sends, posts, changes or deletes anything.</p></div>
+          <div class="ax-mock">
+            <div class="ax-logos">
+              <span><img src="assets/logos/gmail.svg" alt="Gmail" title="Gmail"></span>
+              <span><img src="assets/logos/outlook.svg" alt="Outlook" title="Outlook"></span>
+              <span><img src="assets/logos/slack.svg" alt="Slack" title="Slack"></span>
+              <span><img src="assets/logos/teams.svg" alt="Microsoft Teams" title="Microsoft Teams"></span>
+              <span><img src="assets/logos/zoom.svg" alt="Zoom" title="Zoom"></span>
+              <span><img src="assets/logos/hubspot.svg" alt="HubSpot" title="HubSpot"></span>
+              <span class="wm"><img src="assets/logos/salesforce.svg" alt="Salesforce" title="Salesforce"></span>
+              <span><img src="assets/logos/jira.svg" alt="Jira" title="Jira"></span>
+              <span><img src="assets/logos/notion.svg" alt="Notion" title="Notion"></span>
+              <span><img src="assets/logos/github.svg" alt="GitHub" title="GitHub"></span>
+              <span><img src="assets/logos/googledrive.svg" alt="Google Drive" title="Google Drive"></span>
+              <span><img src="assets/logos/excel.svg" alt="Excel" title="Excel"></span>
+              <span><img src="assets/logos/sap.svg" alt="SAP" title="SAP"></span>
+              <span class="wm"><img src="assets/logos/servicenow.svg" alt="ServiceNow" title="ServiceNow"></span>
+              <span><img src="assets/logos/zendesk.svg" alt="Zendesk" title="Zendesk"></span>
+              <span class="wm"><img src="assets/logos/workday.svg" alt="Workday" title="Workday"></span>
+              <span><img src="assets/logos/docusign.svg" alt="DocuSign" title="DocuSign"></span>
+              <span><img src="assets/logos/datadog.svg" alt="Datadog" title="Datadog"></span>
+              <span><img src="assets/logos/okta.svg" alt="Okta" title="Okta"></span>
+              <span class="mcp" title="Any MCP server">MCP</span>
+            </div>
+            <div class="ax-ask"><svg class="ax-ic"><use href="#i-shield"/></svg>Reads freely. Asks you before it acts.</div>
+          </div>
+        </article>
+
+        <article class="tile t-half c-sage fx">
+          <div class="tile-h"><span class="card-k">Knowledge</span><h3>Answers from your company's facts.</h3><p>Attach company files so answers are grounded in your facts. Text is extracted on the Mac.</p></div>
+          <div class="ax-mock">
+            <div class="ax-panel">
+              <h4>Knowledge</h4><p class="help">Attach files so the agent answers from your company's facts.</p>
+              <div class="ax-drop">
+                <div class="ax-doc-tiles" aria-hidden="true"><i><b style="background:#2B5FD9">W</b></i><i><b style="background:#E2483A">PDF</b></i><i><b style="background:#C8502A">P</b></i></div>
+                <p>Drop files to attach: Word, PDF, PowerPoint, Excel, text, Markdown, CSV</p>
+                <span class="ax-attach"><svg class="ax-ic"><use href="#i-plus"/></svg>Attach</span>
+              </div>
+              <div class="ax-kfiles">
+                <div class="ax-kfile"><svg class="ax-ic"><use href="#i-file"/></svg><span class="n">Help desk guidelines.docx</span><small>18k chars</small></div>
+                <div class="ax-kfile"><svg class="ax-ic"><use href="#i-file"/></svg><span class="n">Support briefing.pptx</span><small>6k chars</small></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="tile t-half c-sand fx d1">
+          <div class="tile-h"><span class="card-k">Input options</span><h3>The right context, every run.</h3><p>Let people type a free prompt, or collect the same structured inputs every time with a form.</p></div>
+          <div class="ax-mock">
+            <div class="ax-panel">
+              <h4>Input type</h4><p class="help">Let people type freely, or collect the same inputs every time.</p>
+              <div class="ax-itypes">
+                <div class="ax-itype"><div class="ax-ill ax-ill-prompt" aria-hidden="true"><i></i><b></b></div><span>Prompt<small>(Default)</small></span></div>
+                <div class="ax-itype on"><div class="ax-ill ax-ill-form" aria-hidden="true"><i></i><i></i><i></i><b></b></div><span>Form</span></div>
+              </div>
+              <div class="ax-fields">
+                <div class="ax-field"><span>Company</span><i>Company name and website</i></div>
+                <div class="ax-field"><span>Who you're meeting</span><i>Role and team</i></div>
+                <div class="ax-field"><span>Goal of the call</span><i>e.g. qualify, demo, close a pilot</i></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
       </div>
     </div>
   </section>
 
-  <!-- How it all fits together -->
-  <section class="sec" id="fit">
+  <!-- 3 · Runs on its own -->
+  <section class="sec" id="runs">
+    <div class="wrap ax-run">
+      <div>
+        <h2 class="h2 fx"><span>Runs on its own.</span> <br class="br"><span class="soft">Set it once. It starts when the work shows up.</span></h2>
+        <ul class="ax-points fx d1">
+          <li><span class="ax-glyph coral"><svg class="ax-ic"><use href="#i-mic"/></svg></span><div><b>After every recorded meeting</b><p>Or only when the meeting's keywords match, like renewal or pricing. The agent starts from the meeting's notes.</p></div></li>
+          <li><span class="ax-glyph"><svg class="ax-ic"><use href="#i-calendar"/></svg></span><div><b>On a schedule</b><p>Every weekday, daily or weekly, at the time you pick.</p></div></li>
+          <li><span class="ax-glyph sage"><svg class="ax-ic"><use href="#i-check"/></svg></span><div><b>Prepares, then waits for you</b><p>A follow-up email, a CRM update, tasks for the team. Nothing goes out until you approve it.</p></div></li>
+          <li><span class="ax-glyph sand"><svg class="ax-ic"><use href="#i-history"/></svg></span><div><b>Every run on record</b><p>An activity record shows when each run started, what it prepared and what you approved.</p></div></li>
+        </ul>
+        <p class="ax-fine fx d2">Meeting and scheduled runs happen while Barry is open on your Mac. <a href="meetings.html" style="text-decoration:underline">About Barry Meetings</a></p>
+      </div>
+      <div class="ax-stage fx d1" data-play>
+        <div class="ax-card">
+          <div class="ax-card-h"><b>Runs on its own</b><span class="ax-switch" role="img" aria-label="On"></span></div>
+          <div class="ax-opt on"><span class="ax-radio"></span><div><b>After every recorded meeting</b><small>Only when keywords match</small><div class="ax-kw"><span>renewal</span><span>pricing</span><span>onboarding</span></div></div></div>
+          <div class="ax-opt"><span class="ax-radio"></span><div><b>On a schedule</b><div class="ax-sel"><span>Every weekday</span><span>08:30</span></div></div></div>
+          <div class="ax-prep">Prepares <em>Follow-up email</em><em>CRM update</em><em>Tasks</em></div>
+          <div class="ax-lock"><svg class="ax-ic"><use href="#i-lock"/></svg>Asks you before it sends or changes anything</div>
+        </div>
+        <div class="ax-col">
+          <div class="ax-notif" role="img" aria-label="Notification: Meeting follow-up has a draft for you">
+            <div class="ax-notif-top"><img src="assets/img/barry-monogram.png" alt="">Barry<time>now</time></div>
+            <b>Meeting follow-up has a draft for you</b>
+            <p>Renewal call: a follow-up email to 4 attendees, 2 CRM updates and 3 tasks.</p>
+            <div class="ax-btns"><span class="b go">Review</span><span class="b soft">Later</span></div>
+          </div>
+          <div class="ax-card">
+            <div class="ax-card-h"><b>Activity</b><small style="font:500 11.5px var(--mono);color:var(--mute)">this week</small></div>
+            <ul class="ax-log">
+              <li><time>11:42</time><div><b>Meeting follow-up</b><small class="w">Draft ready · waiting for you</small></div></li>
+              <li><time>Mon 08:30</time><div><b>Monday pipeline review</b><small class="k">Sent after your approval</small></div></li>
+              <li><time>Fri 16:05</time><div><b>Meeting follow-up</b><small>Done · 3 tasks created after approval</small></div></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Proven before it goes live -->
+  <section class="sec" id="proven">
     <div class="wrap">
-      <h2 class="h2 fx"><span>How it all fits together.</span> <br class="br"><span class="soft">One flow from real work to proven agents, with one model that learns from every step.</span></h2>
-      <div class="fit fx" data-play>
-        <div class="fit-row"><a class="fit-node" href="data-collection.html"><span class="fit-k">Barry app · data collection</span><b>Monitor on every laptop</b><small>Records apps, windows and timing. Never content.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="blueprint.html"><span class="fit-k">1 · Blueprint</span><b>Where the hours go</b><small>What AI can take, and what it is worth.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="process-intelligence.html"><span class="fit-k">2 · Process Intelligence</span><b>How each process runs</b><small>The usual path, exceptions and workarounds.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node" href="rl-environments.html"><span class="fit-k">3 · RL environments</span><b>A safe copy to practise on</b><small>Agents graded against your team.</small></a><span class="fit-arrow" aria-hidden="true"></span><a class="fit-node on" href="agents.html"><span class="fit-k">4 · Agents</span><b>Only what passed goes live</b><small>With your approvals and limits.</small></a></div>
-        <div class="fit-links" aria-hidden="true"><span>learns from</span><span>learns from</span><span>learns from</span><span>powers</span></div>
-        <a class="fit-ember" href="ember.html">
-          <img src="assets/logos/ember.svg?v=2" alt="">
-          <div><span class="fit-k">Barry Ember · the model underneath</span><b>Trained on your process maps, approved knowledge and RL results.</b><small>It powers the agents in step 4 and every chat in the Barry app, next to Claude and GPT.</small></div>
+      <h2 class="h2 fx"><span>Proven before it goes live.</span> <br class="br"><span class="soft">Every agent is tested and scored before people rely on it.</span></h2>
+      <div class="ax-prove">
+        <div class="ax-prove-l c-paper fx">
+          <span class="card-k">Train · Results · Deploy</span>
+          <h3>Tested on test cases. Scored on every answer.</h3>
+          <p>Barry writes test cases from the agent's instructions, runs the agent on each one and grades the answers. You read the results, then deploy.</p>
+          <div class="ax-life" aria-label="Agent lifecycle">
+            <div class="ax-step"><b><span class="tk"></span>Train</b>12 test cases</div><span class="ar" aria-hidden="true"></span>
+            <div class="ax-step"><b><span class="tk"></span>Results</b>Scored 94%</div><span class="ar" aria-hidden="true"></span>
+            <div class="ax-step on"><b><span class="dot"></span>Deploy</b>Version 3</div>
+          </div>
+          <div class="ax-cases">
+            <div class="ax-case"><span>Invoice matches its PO within 2%</span><span class="ax-pass">Pass</span><em>1.00</em></div>
+            <div class="ax-case"><span>PO number missing from the PDF</span><span class="ax-pass">Pass</span><em>0.95</em></div>
+            <div class="ax-case"><span>Credit note against a paid invoice</span><span class="ax-fail">Retry</span><em>0.60</em></div>
+          </div>
+          <div class="ax-score"><span class="ok-dot"></span><span><b>11 of 12 passed.</b> <span style="color:var(--ink-3)">Edit the instructions and retrain any time.</span></span></div>
+        </div>
+        <a class="ax-rl c-ink fx d1" href="rl-environments.html">
+          <span class="card-k">RL environments</span>
+          <h3>Practise safely before touching live systems.</h3>
+          <p>For agents that work inside your apps, RL environments give them a look-alike copy of your work to practise on.</p>
+          <ul><li>Graded against your team's results on the same cases</li><li>Pass mark set by your process owner</li><li>Look-alike apps, never your live systems</li></ul>
           <i class="arr" aria-hidden="true">→</i>
         </a>
-        <div class="fit-shield"><b>Barry Shield</b> runs alongside: it checks every AI tool people use against your policy.</div>
       </div>
     </div>
   </section>
 
+  <!-- 5 · Collaborate -->
+  <section class="sec" id="share">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Build once. Share with your team.</span> <br class="br"><span class="soft">The best agent in the company shouldn't live on one laptop.</span></h2>
+      <div class="ax-share">
+        <div class="ax-share-t c-mist fx">
+          <span class="card-k">Share</span>
+          <h3>With the colleagues and teams you pick.</h3>
+          <p>They get the agent's instructions and, if you choose, its knowledge files. You decide who can only use it and who can edit it.</p>
+          <div class="ax-panel">
+            <h4>Share Invoice Matcher</h4><p class="help">Name, team or email.</p>
+            <div class="ax-to"><span class="ax-chip"><svg class="ax-ic"><use href="#i-users"/></svg>Accounts payable</span><span class="ax-chip"><svg class="ax-ic"><use href="#i-users"/></svg>Finance operations</span><i>Add more</i></div>
+            <div class="ax-quick">Quick <span><svg class="ax-ic"><use href="#i-users"/></svg>My team · Finance</span><span><svg class="ax-ic"><use href="#i-building"/></svg>Everyone (Company bank)</span></div>
+            <div class="ax-row2"><span class="ax-sel"><span>Can use</span></span><span class="ax-check">Include knowledge files</span></div>
+            <p class="ax-small"><svg class="ax-ic"><use href="#i-lock"/></svg>Shared through your company's Barry workspace.</p>
+          </div>
+        </div>
+        <div class="ax-share-t c-blush fx d1">
+          <span class="card-k">Company bank</span>
+          <h3>Or publish it for everyone.</h3>
+          <p>Agents in the Company bank are open to the whole company. Anyone can run one as it is, or add a copy and make it their own.</p>
+          <div class="ax-panel">
+            <div class="ax-bank-card"><span class="ax-glyph"><svg class="ax-ic"><use href="#i-life"/></svg></span><div><b>IT Help Desk</b><small>Answers IT questions clearly, guides people through diagnosis and resolution steps, and escalates to the right team when needed.</small></div></div>
+            <div class="ax-ro"><svg class="ax-ic"><use href="#i-building"/></svg><span>From the Company bank. Add it to your agents to customise it, or just run it.</span><span class="ax-btns"><span class="b go">Add to my agents</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · When people leave, their knowledge stays.
+       The mockup is the successor's own view in the Barry app, so it uses a fictional colleague's first name.
+       Admin views of the same handover show pseudonyms only. -->
+  <section class="sec" id="knowledge-stays">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>When people leave, their knowledge stays.</span> <br class="br"><span class="soft">Their work passes to the person who picks it up, not into an archive.</span></h2>
+      <div class="ax-keep-stage c-sage fx d1" data-play aria-label="The Barry app of the colleague taking over Maya's work: what was handed over, and a catch-up chat">
+        <div class="ax-panel ax-pick">
+          <div class="ax-pick-h"><span class="ax-av" aria-hidden="true">M</span><div><b>Pick up Maya's work</b><small>Account management · handed over to you on 2 Dec</small></div></div>
+          <div class="ax-pick-n">
+            <span><b>5</b>agents</span><span><b>12</b>meeting notes</span><span><b>3</b>projects</span><span><b>9</b>open commitments</span>
+          </div>
+          <span class="ax-lbl">Open commitments · due first</span>
+          <ul class="ax-due">
+            <li><b>Northwind renewal proposal</b><small class="w">Due Friday</small></li>
+            <li><b>Revised SLA for Contoso</b><small>Promised on the 28 Nov call</small></li>
+            <li><b>Fabrikam onboarding kickoff</b><small>Tue 10:00 · agenda drafted</small></li>
+          </ul>
+          <div class="ax-consent"><svg class="ax-ic"><use href="#i-check"/></svg><span>Maya agreed to this handover. Meeting notes come as summaries, not recordings. Her private chats and activity data stay out.</span></div>
+          <div class="ax-btns"><span class="b go">Start catching up</span><span class="b soft">See everything</span></div>
+        </div>
+        <div class="ax-panel ax-catch">
+          <div class="ax-catch-h"><img src="assets/img/barry-monogram.png" alt=""><b>Catch up</b><span>· Maya's work</span></div>
+          <div class="ax-thread">
+            <div class="ax-msg-u">What's urgent this week?</div>
+            <div class="ax-msg-a">Two things. The <b>Northwind renewal proposal</b> is due Friday, and Maya's draft is in the project chat. She also promised <b>Contoso a revised SLA</b> on the 28 Nov call.</div>
+            <div class="ax-msg-u">Who do I talk to at Contoso?</div>
+            <div class="ax-msg-a"><b>Daniel Reyes</b>, their service manager. He was on the 28 Nov call, and the SLA draft is in the Contoso project. Maya's <b>Renewal tracker</b> agent is yours now and still runs every Monday.</div>
+            <div class="ax-src"><span>Meeting notes · 28 Nov</span><span>Project · Contoso</span><span>Agent · by Maya</span></div>
+          </div>
+        </div>
+      </div>
+      <ul class="ax-keep-pts fx d2">
+        <li><span class="ax-glyph"><svg class="ax-ic"><use href="#i-handoff"/></svg></span><b>Passed on, with consent</b><p>When someone leaves or changes role, and they agree, their agents, meeting notes and action items, chosen documents and project chats, process maps and open commitments go to their successor's Barry app.</p></li>
+        <li><span class="ax-glyph sage"><svg class="ax-ic"><use href="#i-chat"/></svg></span><b>Catch up by asking</b><p>The successor gets a &ldquo;Pick up their work&rdquo; view and a catch-up chat: what's urgent, who the contacts are, and where things were left.</p></li>
+        <li><span class="ax-glyph sand"><svg class="ax-ic"><use href="#i-building"/></svg></span><b>Shared agents stay put</b><p>Agents in the Company bank and process maps stay with the company automatically. Agents shared with the company show who built them, so builders keep the credit.</p></li>
+        <li><span class="ax-glyph coral"><svg class="ax-ic"><use href="#i-lock"/></svg></span><b>Private stays private</b><p>An admin starts the handover from the dashboard and sees pseudonyms, not names. Activity data, voice profiles, recordings, private chats and scores never move.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 7 · Templates -->
+  <section class="sec" id="templates">
+    <div class="wrap">
+      <h2 class="h2 fx"><span>Start from a template.</span> <br class="br"><span class="soft">Ready-made agents from the Company bank. Run one as it is, or make it yours.</span></h2>
+      <div class="ax-tpl fx d1">
+        <article><div class="ax-tpl-top"><span class="ax-glyph coral"><svg class="ax-ic"><use href="#i-mic"/></svg></span><em>Sales</em></div><b>Meeting follow-up</b><p>Runs after a recorded meeting. Drafts the follow-up email, the CRM update and the tasks, then waits for your OK.</p><span class="ax-tag new"><svg class="ax-ic"><use href="#i-bolt"/></svg>After meetings</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph coral"><svg class="ax-ic"><use href="#i-funnel"/></svg></span><em>Sales</em></div><b>Monday pipeline review</b><p>Every Monday morning, reviews open deals, flags the ones that slipped and drafts the update for the sales lead.</p><span class="ax-tag new"><svg class="ax-ic"><use href="#i-clock"/></svg>Weekly · Mon 08:30</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph"><svg class="ax-ic"><use href="#i-users"/></svg></span><em>People</em></div><b>Onboarding Buddy</b><p>New starters ask how things are done here. It answers from your company's mapped processes and the agents your team shares.</p><span class="ax-tag new">New · by Barry</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sand"><svg class="ax-ic"><use href="#i-handoff"/></svg></span><em>Productivity</em></div><b>Handover &amp; Catch-up</b><p>Before time off, drafts your handover: open commitments, live threads, contacts and which agents keep running. After, catches you up on what happened.</p><span class="ax-tag new">New · by Barry</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph"><svg class="ax-ic"><use href="#i-life"/></svg></span><em>Support</em></div><b>IT Help Desk</b><p>Answers IT questions clearly, guides people through diagnosis and resolution steps, and escalates to the right team when needed.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sage"><svg class="ax-ic"><use href="#i-mail"/></svg></span><em>Productivity</em></div><b>Email Manager</b><p>Summarises long threads, drafts replies in your tone, and turns emails into clear next steps and owners.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sage"><svg class="ax-ic"><use href="#i-search"/></svg></span><em>Productivity</em></div><b>Use Case Finder</b><p>Share your role and tasks and get a ranked list of the most effective ways to use AI in your daily work.</p><span class="ax-tag">Form</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph mist"><svg class="ax-ic"><use href="#i-map"/></svg></span><em>Operations</em></div><b>Process Blueprint Mapper</b><p>Turns a description of how work gets done into a step-by-step blueprint and scores which steps are ready for AI agents.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph mist"><svg class="ax-ic"><use href="#i-doc"/></svg></span><em>Legal</em></div><b>Contract Reviewer</b><p>Reviews a contract against your position, flags risky clauses, and suggests redlines with plain-English explanations.</p><span class="ax-tag">Form</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph coral"><svg class="ax-ic"><use href="#i-target"/></svg></span><em>Sales</em></div><b>Sales Call Prep</b><p>Builds a one-page brief before a sales call: account context, likely pains, discovery questions and objection handling.</p><span class="ax-tag">Form</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sage"><svg class="ax-ic"><use href="#i-list"/></svg></span><em>Productivity</em></div><b>Meeting Notes → Actions</b><p>Paste a transcript or rough notes and get decisions, action items with owners and dates, and a follow-up email.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sand"><svg class="ax-ic"><use href="#i-chart"/></svg></span><em>Finance</em></div><b>Finance Variance Explainer</b><p>Explains budget-vs-actual variances in plain language and drafts commentary for management reports.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph sand"><svg class="ax-ic"><use href="#i-person"/></svg></span><em>HR</em></div><b>HR Policy Q&amp;A</b><p>Answers employee questions about leave, benefits, expenses and policies, citing the handbook, and routes sensitive cases to HR.</p><span class="ax-tag">Prompt</span></article>
+        <article><div class="ax-tpl-top"><span class="ax-glyph"><svg class="ax-ic"><use href="#i-db"/></svg></span><em>Data &amp; BI</em></div><b>Data Question Helper</b><p>Turns business questions into SQL, explains queries line by line, and suggests the right chart for the answer.</p><span class="ax-tag">Prompt</span></article>
+      </div>
+      <div class="ax-tpl-foot fx"><a class="pill pill-line pill-lg" href="dashboard.html#/agents">Browse the Company bank</a></div>
+    </div>
+  </section>
+
+  <!-- 8 · FAQ -->
   <section class="sec">
     <div class="wrap faq-in">
       <h2 class="h2 fx">Questions? Answers.</h2>
-      <div class="faq fx d1"><details open><summary>How do agents reach our live systems?</summary><p>Through access your IT team grants: an API account or service user per app, with read or write scopes you choose. Nothing else.</p></details><details><summary>Who is accountable for what an agent does?</summary><p>Every agent has a named owner in your company, usually the process owner. Every action is logged with the agent, the case and the approval behind it.</p></details><details><summary>Can we stop an agent?</summary><p>Yes. Pause any agent from the dashboard. It stops at once and open cases go back to your team.</p></details><details><summary>How do we know it is still working well?</summary><p>Hours saved are measured against the 30-day baseline, and live results are compared with the pass mark it reached in its RL environment.</p></details></div>
+      <div class="faq fx d1">
+        <details open><summary>When should I use chat, and when an agent?</summary><p>Use chat for one-off questions. Build an agent for work you do again and again: it keeps its instructions, knowledge and tools, so every run starts with the right context and nobody has to explain the job twice.</p></details>
+        <details><summary>Which tools can agents use?</summary><p>The tools your team already works in, through Barry's built-in connectors: email, calendars, chat, CRM, ticketing, documents and finance systems. Anything else can be connected over MCP. Your IT team decides which tools are switched on.</p></details>
+        <details><summary>Will an agent act without asking?</summary><p>No. Agents can read and prepare on their own, but they ask for your approval before they send, post, change or delete anything. Every run and every approval is on record.</p></details>
+        <details><summary>What happens to an agent when its builder leaves?</summary><p>Agents in the Company bank stay with the company automatically and still show who built them. The builder&rsquo;s own agents go to their successor if the builder agrees, along with chosen documents, meeting notes and open commitments. An admin starts the handover from the dashboard and sees pseudonyms, not names. Activity data, voice profiles, recordings and private chats never move. <a href="#knowledge-stays" style="text-decoration:underline">How handovers work</a></p></details>
+        <details><summary>Where does our data go?</summary><p>Knowledge files are read on your Mac, and the agent uses only their text. Barry's analytics stay team-level, for groups of 10 or more people, with no individual scores, and admin views are pseudonymised. Names from your analytics never go to a hosted model: only pseudonyms, roles and teams.</p></details>
+        <details><summary>What does it cost?</summary><p id="ax-faq-price">Agents are built in the Barry app, which comes with Barry Plus. Agents that run at scale use the RL environments and Agents add-on, and model use is paid from credits at each model's API price. Nothing is unlimited. <a href="pricing.html" style="text-decoration:underline">See pricing</a></p></details>
+      </div>
     </div>
   </section>
 
+  <!-- 9 · Closing CTA -->
   <section class="sec">
     <div class="wrap">
       <div class="cta c-ink fx">
-        <h2>Put proven agents to work.</h2>
-        <p>With your access, your limits and your people in charge.</p>
+        <h2>Give the weekly work to an agent.</h2>
+        <p>Built from your instructions, tested before it goes live, and waiting for your OK.</p>
         <div class="hero-cta"><a class="pill pill-light pill-lg" href="demo.html">Start a 30-day pilot</a><a class="pill pill-ghost pill-lg" href="dashboard.html">Open the live dashboard</a></div>
       </div>
     </div>
@@ -106,10 +662,32 @@
     <nav aria-label="Products"><b>Products</b><a href="home-v2.html#app">Barry app</a><a href="ember.html">Barry Ember</a><a href="trust.html">Barry Shield</a><a href="packages.html">Pricing</a></nav>
     <nav aria-label="Company"><b>Company</b><a href="how-it-works.html">How it works</a><a href="msp-partners.html">For MSPs</a><a href="trust.html">Trust</a><a href="dashboard.html">Live dashboard</a></nav>
   </div>
-  <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Figures are demonstration data for a sample company.</span></div>
+  <div class="wrap foot-base"><span>© 2026 Barry AI Inc. · Experimental concept</span><span>Names and figures are demonstration data for a sample company.</span></div>
 </footer>
 
 <script src="nav2.js?v=8"></script>
 <script src="home-v2.js?v=1"></script>
+<script src="price-list.js?v=14"></script>
+<script>
+/* Agents page. Pricing comes from price-list.js (window.BARRY_PLANS); nothing is hard-coded here.
+   If the price list doesn't load, the FAQ keeps its plain text without figures. */
+(() => {
+  const P = window.BARRY_PLANS, el = document.getElementById("ax-faq-price");
+  if (P && el && P.plus && P.rl && P.credits) {
+    const m = P.money, from = P.rl.packages.reduce((a, x) => (x.price < a.price ? x : a), P.rl.packages[0]);
+    el.innerHTML = `Agents are built and run in the Barry app, which comes with ${P.plus.n} at ${m(P.plus.monthly)} per seat a month. ` +
+      `Agents that run at scale use the ${P.rl.n} add-on, from ${m(from.price, 0)} a month for ${from.runs.toLocaleString("en-US")} runs. ` +
+      `Model use is paid from credits at each model's API price, with automatic top-up below ${Math.round(P.credits.lowAt * 100)}% and monthly limits you set. Nothing is unlimited. ` +
+      `<a href="pricing.html" style="text-decoration:underline">See pricing</a>`;
+  }
+  // The approval in the hero run can be approved. Demo only: nothing is sent anywhere.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ax-approve]"); if (!b) return;
+    const card = document.getElementById("ax-approve"); card.classList.remove("wait");
+    card.querySelector(".ax-approve-top small").textContent = "Approved by you · on the record";
+    b.parentElement.outerHTML = '<div class="ax-done"><span class="ok-dot"></span>Ticket created in Jira</div>';
+  });
+})();
+</script>
 </body>
 </html>

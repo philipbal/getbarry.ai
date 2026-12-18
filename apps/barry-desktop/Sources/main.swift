@@ -948,10 +948,20 @@ final class LoopbackCallback: @unchecked Sendable {
 
 // MARK: - Window drag strip (lets the transparent title area move the window)
 
+// A click on the top bar of a background Barry window moves it straight away, like a normal title bar.
+final class BarryWebView: WKWebView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        guard let e = event else { return false }
+        let p = convert(e.locationInWindow, from: nil)
+        return (isFlipped ? p.y : bounds.height - p.y) < 60
+    }
+}
+
 final class DragStrip: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { true }
-    override func mouseUp(with event: NSEvent) {
-        if event.clickCount == 2 { window?.zoom(nil) }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { window?.zoom(nil) } else { window?.performDrag(with: event) }
     }
 }
 
@@ -961,6 +971,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                          WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     var window: NSWindow!
     var webView: WKWebView!
+    // The last mouse-down, so the page can ask to drag the window from its top bar.
+    var lastMouseDown: NSEvent?
+    var mouseDownMonitor: Any?
     var streams: [String: Task<Void, Never>] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -1038,7 +1051,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.setFrameAutosaveName("BarryMainWindow")
         if !window.setFrameUsingName("BarryMainWindow") { window.center() }
 
-        webView = WKWebView(frame: .zero, configuration: config)
+        webView = BarryWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
@@ -1061,6 +1074,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             strip.heightAnchor.constraint(equalToConstant: 14),
         ])
         window.contentView = container
+        mouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in self?.lastMouseDown = e; return e }
 
         let web = Bundle.main.resourceURL!.appendingPathComponent("web")
         webView.loadFileURL(web.appendingPathComponent("index.html"), allowingReadAccessTo: web)
@@ -1312,6 +1326,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         let p = body["payload"] as? [String: Any] ?? [:]
         switch type {
+        case "windowDrag":
+            replyHandler(true, nil)
+            if let e = lastMouseDown, NSEvent.pressedMouseButtons & 1 == 1 { window.performDrag(with: e) }
+
+        case "windowZoom":
+            replyHandler(true, nil)
+            window.zoom(nil)
+
         case "save":
             if let json = p["json"] as? String { Store.save(json) }
             replyHandler(true, nil)
@@ -1334,7 +1356,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         // Barry Meetings (Meetings.swift): capture, live-transcript tokens, speaker transcription, clips.
         case "meetingStart":
-            Task { @MainActor in let r = await MeetingRecorder.shared.start(id: p["id"] as? String ?? "", system: p["system"] as? Bool ?? true); meetingTrayChanged(); replyHandler(r, nil) }
+            let sample = p["sample"] as? Bool ?? false   // a voice sample from Settings: no menu bar timer or island
+            Task { @MainActor in let r = await MeetingRecorder.shared.start(id: p["id"] as? String ?? "", system: sample ? false : p["system"] as? Bool ?? true); if !sample { meetingTrayChanged() }; replyHandler(r, nil) }
         case "meetingPause":
             MeetingRecorder.shared.setPaused(p["paused"] as? Bool ?? true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.meetingTrayChanged() }   // after the recorder's queue applies it
@@ -1359,7 +1382,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "meetingToken":
             Task { replyHandler(await MeetingRecorder.token(), nil) }
         case "meetingTranscribe":
-            Task { replyHandler(await MeetingRecorder.transcribe(id: p["id"] as? String ?? "", speakers: p["speakers"] as? Int, language: p["language"] as? String ?? ""), nil) }
+            Task { replyHandler(await MeetingRecorder.transcribe(id: p["id"] as? String ?? "", speakers: p["speakers"] as? Int, language: p["language"] as? String ?? "",
+                                                                refs: p["refs"] as? [String] ?? [], keyterms: p["keyterms"] as? [String] ?? [], names: p["names"] as? Bool ?? true), nil) }
+        case "voiceSampleSave":
+            let ranges = (p["ranges"] as? [[Any]] ?? []).map { $0.compactMap { ($0 as? NSNumber)?.doubleValue } }
+            replyHandler(MeetingRecorder.saveVoiceSample(voice: p["voice"] as? String ?? "", meeting: p["meeting"] as? String ?? "", ranges: ranges), nil)
+        case "voiceSampleGet":
+            replyHandler(MeetingRecorder.voiceSample(voice: p["voice"] as? String ?? ""), nil)
+        case "voiceSampleList":
+            replyHandler(MeetingRecorder.voiceSamples(), nil)
+        case "voiceSampleDelete":
+            MeetingRecorder.deleteVoiceSample(voice: p["voice"] as? String ?? ""); replyHandler(true, nil)
         case "meetingAudio":
             replyHandler(MeetingRecorder.clip(id: p["id"] as? String ?? "", start: p["start"] as? Double ?? 0, end: p["end"] as? Double ?? 0), nil)
         case "directorySearch":
@@ -1530,6 +1563,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "monitorToday":
             replyHandler(BarryMonitor.shared.today(), nil)
+        case "monitorPatterns":
+            DispatchQueue.global(qos: .utility).async {
+                let r = BarryMonitor.shared.patterns()
+                DispatchQueue.main.async { replyHandler(r, nil) }
+            }
 
         case "monitorAllowAccessibility":
             BarryMonitor.shared.requestAccessibility()

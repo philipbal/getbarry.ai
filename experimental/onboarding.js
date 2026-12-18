@@ -2,8 +2,8 @@
  *
  * One question per screen, with a live preview of the client's workspace that fills in as the partner
  * answers: name → employees → teams → services (the plan and add-ons: Monitor, the Barry app, Voice, Meetings,
- * RL and Agents, Shield) → Max seats → extra usage → admins → review. Plans come from window.BARRY_PLANS (price-list.js), modelled on Langdock:
- * a price per seat with AI models included, Standard or Max seats, volume bands, annual billing at 20% off,
+ * RL and Agents, Shield) → your people → extra usage → admins → review. Plans come from window.BARRY_PLANS (price-list.js), modelled on Langdock:
+ * a price per seat with AI models included, one seat type per plan, annual billing at 20% off,
  * or the company's own model keys.
  *
  * Two ways in, one flow:
@@ -55,7 +55,16 @@
       const pr = c.products || [];
       return fromPlan(c.plan || { k: pr.includes("m") ? (pr.includes("r") ? "plus" : "core") : "shield", rl: pr.includes("r"), shield: pr.includes("s") });
     };
-    const codeOf = (c) => (c && c.code) || String((c && c.id) || "").toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+    // The company code people type in the Barry app at sign-in. The app only takes a UUID
+    // (xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx), so each workspace gets a fixed one made from its id.
+    const uuidOf = (s) => {
+      let h = "";
+      for (let k = 0; h.length < 32; k++) { let x = 2166136261 ^ k; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); h += (x >>> 0).toString(16).padStart(8, "0"); }
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${"89ab"[parseInt(h[16], 16) & 3]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    };
+    // Workspaces that also exist as organisations in the live Barry backend use that organisation's real code.
+    const LIVE_CODES = { "company-test": "7607ddb9-1840-49fe-ac8c-94e0d387278e" };
+    const codeOf = (c) => (c && c.code) || (c && LIVE_CODES[c.id]) || (c && c.id ? uuidOf("barry-org:" + c.id) : "");
     // The file the company installer writes. Exactly this shape: the Mac app reads it.
     const provisioning = (c) => { const sv = of(c); return JSON.stringify({ HubUrl: "https://getbarry.ai", OrganisationCode: codeOf(c), Plan: sv.includes("app") ? "plus" : "core", Services: sv }); };
     // What employees get in the Barry app on their Mac, from the services.
@@ -99,6 +108,15 @@
     });
   } catch { /* nothing saved */ }
 
+  // Onboarding run again from Settings (barry.setup.v1): what it changed on an existing workspace.
+  const SETUP_KEY = "barry.setup.v1";
+  try {
+    const su = JSON.parse(localStorage.getItem(SETUP_KEY)) || {};
+    Object.entries(su).forEach(([id, x]) => { const c = D.clients.find((y) => y.id === id); if (!c || !x) return;
+      ["name", "domain", "seats", "teams", "teamKeys", "appSetup", "logo"].forEach((k) => { if (x[k] != null && x[k] !== "") c[k] = x[k]; });
+      if (x.logo === "") delete c.logo; }); // a removed logo is saved as ""
+  } catch { /* nothing saved */ }
+
   /* The plan the current workspace is on, and whether it includes a feature (read live, so a plan
      change on the Billing page applies straight away). */
   const planKeyOf = (c) => {
@@ -110,6 +128,13 @@
   };
   const currentClient = () => { const W = window.BARRY_WS, id = W ? W.dataWs() : "acme"; return D.clients.find((c) => c.id === id) || D.clients[0]; };
   window.BARRY_PLAN = () => planKeyOf(currentClient());
+  // The company logo set in onboarding (a PNG data URL on the client), and a mark to show beside the company's
+  // name: the logo when there is one, else the initials. Used by the sidebar, the workspace menu and the chat.
+  window.BARRY_LOGO = {
+    url: (c = currentClient()) => (c && c.logo) || "",
+    mark: (cls = "", c = currentClient()) => { const u = c && c.logo, n = c ? c.name : "";
+      return u ? `<span class="org-mark has-logo ${cls}"><img src="${u}" alt="${String(n).replace(/"/g, "&quot;")} logo"></span>` : `<span class="org-mark ${cls}">${c ? c.initials : ""}</span>`; }
+  };
   // Features follow the plan; Voice calls and meeting transcription follow the company's services.
   window.BARRY_FEATURE = (f) => {
     if (f === "calls") return SV.has(currentClient(), "voice");
@@ -131,18 +156,18 @@
   let s = null; // the form while open
 
   function fresh() {
-    return { step: 0, dir: 1, done: false, name: "", domain: "", seats: 120, teams: [], invites: [{ name: "", email: "", tier: "admin" }], contact: "", email: "", plan: "plus", yearly: false,
+    return { step: 0, dir: 1, done: false, name: "", domain: "", logo: "", seats: 120, teams: [], invites: [{ name: "", email: "", tier: "admin" }], contact: "", email: "", plan: "plus", yearly: false,
       byok: false, max: 0, shield: false, rlOn: false, pkg: "business", voice: "off", meetings: "off", api: false, extra: true, cap: 500,
       // What employees get in the Barry app (Barry Plus): the features they see, the models they can pick, the default model,
       // and an extra-usage budget per person (0: only the seat's limit). Saved on the client as appSetup.
       app: { tasks: true, calls: true, meetings: true, agents: true, models: ["ember-1", "claude-sonnet-5-5", "gpt-6.2-sol"], model: "ember-1", budget: 0 } };
   }
 
-  /* ── Sums (window.BARRY_PLANS: seats with AI included, Max seats, volume bands, add-ons) ── */
+  /* ── Sums (window.BARRY_PLANS: seats with AI included, add-ons) ── */
   const plan = () => P.plan(s.plan);
   const seats = () => Math.max(P.minSeats, Math.round(+s.seats || 0));
   const isPlus = () => s.plan === "plus";
-  const opts = () => ({ seats: seats(), max: isPlus() ? s.max : 0, annual: s.yearly, byok: isPlus() && s.byok, shield: s.shield, rlOn: isPlus() && s.rlOn, pkg: s.pkg, voice: isPlus() ? s.voice : "off", meetings: isPlus() ? s.meetings : "off" });
+  const opts = () => ({ seats: seats(), max: 0, annual: s.yearly, byok: isPlus() && s.byok, shield: s.shield, rlOn: isPlus() && s.rlOn, pkg: s.pkg, voice: isPlus() ? s.voice : "off", meetings: isPlus() ? s.meetings : "off" });
   const Q = () => P.quote(s.plan, opts());
   const monthly = () => Q().total;
   const runs = () => (s.rlOn ? P.pkg(s.pkg).runs : 0);
@@ -167,7 +192,7 @@
   }
 
   /* ── The screens ── */
-  const FLOW = () => ["name", "seats", "teams", "plan", "addons", "people", "max", "usage", "admin", "review"];
+  const FLOW = () => ["name", "seats", "teams", "plan", "addons", "people", "usage", "admin", "review"];
   // What employees see in the Barry app, from the plan, the add-ons and the people step.
   const appFeatures = () => { const sv = services(), A = s.app, plus = isPlus();
     return { chat: plus, tasks: plus && A.tasks, calls: plus && sv.includes("voice") && A.calls, meetings: plus && sv.includes("meetings") && A.meetings, agents: plus && sv.includes("rl") && A.agents, kb: plus }; };
@@ -201,7 +226,7 @@
     const q = Q(), sv = services(), adds = [sv.includes("voice") ? "Voice" : "", sv.includes("meetings") ? "Meetings" : "", sv.includes("rl") ? "RL and Agents" : "", isPlus() && s.api ? "API" : "", sv.includes("shield") ? "Shield" : ""].filter(Boolean);
     return [
       ["Per seat", $$m(q.perSeat), "average a month"],
-      ["Seats", num(q.seats), q.max ? `${num(q.max)} Max, ${num(q.seats - q.max)} ${esc(plan().n.replace("Barry ", ""))}` : `all ${esc(plan().n)}`],
+      ["Seats", num(q.seats), `all ${esc(plan().n)}`],
       [s.yearly ? "A month, billed annually" : "A month", $$m(q.total, 0), s.yearly ? `${$$m(q.total * 12, 0)} a year` : "billed monthly"],
       ["AI models", !isPlus() ? "Not included" : s.byok ? "Your keys" : "Included", !isPlus() ? "Barry Core is headless analytics" : s.byok ? "billed by your provider" : "with fair-use limits"],
       ["Add-ons", adds.length ? $$m(q.sh + q.pk + q.vp + (q.mp || 0), 0) : "None", adds.length ? adds.join(" + ") : "Voice, Meetings, RL and Shield are optional"],
@@ -267,10 +292,41 @@
   // Save an amount: a pack key when it matches a pack, else your own amount.
   const setAmount = (k, q) => { const B = BLD[k], u = B.def().custom.unit, x = B.own(q), p = B.def().packs.find((y) => y[u] === x[u]); s[k] = p ? p.k : x.k; };
 
+  /* Company logo: uploaded on the first step, shrunk to fit 256 px and saved on the workspace (client.logo, a PNG
+     data URL). The dashboard shows it beside the company name and in the chat; the Barry app shows it once it is
+     linked to the company (Barry Monitor sign-in), where the Barry hub sends it with the organisation's name. */
+  const LOGO_MAX = 256, LOGO_BYTES = 2 * 1024 * 1024;
+  const logoField = () => `<div class="ob-f ob-logo-f"><span>Company logo <em>Optional</em></span>
+      <div class="ob-logo" id="ob-logo">${s.logo ? `<img src="${s.logo}" alt="Company logo">` : `<span class="ob-logo-ph">${icon("upload", 16)}</span>`}
+        <div><div class="ob-logo-acts"><label class="ob-logo-btn">${s.logo ? "Replace" : "Upload a logo"}<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-ob-logo hidden></label>${s.logo ? '<button type="button" class="ob-logo-rm" data-ob="logo-rm">Remove</button>' : ""}</div>
+          <small>${s.logoErr ? `<b class="ob-logo-err">${esc(s.logoErr)}</b>` : "PNG, JPG or SVG. It appears in the chat on the web and in the Barry app."}</small></div></div></div>`;
+  const paintLogo = () => { const el = $("#co-layer .ob-logo-f"); if (el) el.outerHTML = logoField(); preview(); };
+  function readLogo(file) {
+    s.logoErr = "";
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|svg\+xml|webp)$/.test(file.type)) { s.logoErr = "Use a PNG, JPG, SVG or WebP image."; return paintLogo(); }
+    if (file.size > LOGO_BYTES) { s.logoErr = "That image is over 2 MB. Use a smaller one."; return paintLogo(); }
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || LOGO_MAX, h = img.naturalHeight || LOGO_MAX, k = Math.min(1, LOGO_MAX / Math.max(w, h));
+        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        try { s.logo = c.toDataURL("image/png"); } catch { s.logoErr = "That image couldn't be read."; }
+        paintLogo();
+      };
+      img.onerror = () => { s.logoErr = "That image couldn't be read."; paintLogo(); };
+      img.src = String(rd.result);
+    };
+    rd.readAsDataURL(file);
+  }
+
   const SCREENS = {
     name: () => q(self() ? "What&rsquo;s your company called?" : "What&rsquo;s the client called?", self() ? "We&rsquo;ll set up your Barry workspace. You can change this later in Settings." : "We&rsquo;ll set up a Barry workspace for them. You can change this later in Settings.",
       `<label class="ob-f"><span>Company name</span><input data-cf="name" value="${esc(s.name)}" placeholder="e.g. Harbour Freight Ltd" autocomplete="off" autofocus></label>
-       <label class="ob-f"><span>Email domain <em>Optional</em></span><input data-cf="domain" value="${esc(s.domain)}" placeholder="harbourfreight.com" autocomplete="off"></label>`),
+       <label class="ob-f"><span>Email domain <em>Optional</em></span><input data-cf="domain" value="${esc(s.domain)}" placeholder="harbourfreight.com" autocomplete="off"></label>
+       ${logoField()}`),
 
     seats: () => q(`How many people work at ${clientName()}?`, "Barry Monitor goes on every laptop, and the plan is priced per employee.",
       `<div class="ob-count"><button type="button" class="ob-step" data-ob="seatsby" data-v="-1" aria-label="Fewer">&minus;</button>
@@ -285,23 +341,35 @@
        <p class="ob-note">Barry only shows team results for groups of 10 or more.</p>`,
       { skip: "Skip for now" }),
 
-    // The plan: Barry Core or Barry Plus. The preview on the right shows what employees get on each.
+    // The plan, drawn like the pricing page: Barry Core and Barry Plus side by side, the billing toggles on top,
+    // Enterprise below. The preview on the right shows what employees get on each.
     plan: () => {
-      const card = (pp) => { const on = s.plan === pp.k, oo = { annual: s.yearly, byok: pp.ai && s.byok };
-        const f = pp.ai ? ["The Barry app on every Mac", "Barry Ember and AI models", "Blueprint and Process Intelligence", "5x the credits and MCP limit"] : ["Headless Barry Monitor", "Analytics over MCP", "No app for employees", "No AI models"];
-        return `<div class="ob-svc ob-pick${on ? " on" : ""}" role="radio" tabindex="0" aria-checked="${on}" data-ob="pick" data-v="${pp.k}">
-          <span class="ob-radio" aria-hidden="true"></span>
-          <span class="ob-row-t"><b>${esc(pp.n)}${pp.popular ? ' <em class="ob-tag">Recommended</em>' : ""}</b><small>${esc(pp.d)}</small>
-            <span class="ob-pick-f">${f.map((x) => `<i>${x}</i>`).join("")}</span></span>
-          <span class="ob-row-r">${$$m(P.bandPrice(pp.k, 0, oo))}<small>per seat a month</small><small>${num(seats())} seats: ${$$m(P.standardTotal(pp.k, seats(), oo), 0)}</small></span></div>`; };
+      const tick = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>';
+      const FEATS = {
+        core: ["Analytics, without an app:", ["Barry Monitor on every laptop, headless", "Analytics over MCP in Claude, ChatGPT or Copilot", `${$$m(P.core.credits, 0)} of credits per seat a month`, `MCP: ${num(P.core.mcpRate)} requests a minute`, "No app or AI models for your people"]],
+        plus: ["Everything in Core, plus:", ["The Barry app on every Mac", "Barry Ember and AI models, trained on your company", "Blueprint and Process Intelligence", `5x the credits: ${$$m(P.plus.credits, 0)} per seat a month`, `5x the MCP limit: ${num(P.plus.mcpRate)} requests a minute`]]
+      };
+      const card = (pp) => {
+        const on = s.plan === pp.k, oo = { annual: s.yearly, byok: pp.ai && s.byok }, [head, f] = FEATS[pp.k] || FEATS.core;
+        return `<div class="ob-plan${on ? " on" : ""}" role="radio" tabindex="0" aria-checked="${on}" data-ob="pick" data-v="${pp.k}">
+          ${pp.popular ? '<span class="ob-plan-tag">Recommended</span>' : ""}
+          <div class="ob-plan-h">${orb(pp.tone, 32, true, `pl-${pp.k}`)}<b>${esc(pp.n)}</b></div>
+          <p class="ob-plan-d">${esc(pp.d)}</p>
+          <div class="ob-plan-price"><b>${$$m(P.bandPrice(pp.k, 0, oo))}</b><span>per seat a month${s.yearly ? ", billed annually" : ""}</span></div>
+          <p class="ob-plan-max">${pp.ai ? (s.byok ? "With your own keys, model use is billed by your provider" : "Past a seat&rsquo;s allowance, people can keep going: <b>paid per use</b>") : "Usage on top is paid from credits"}</p>
+          <p class="ob-plan-for">${num(seats())} seats: <b>${$$m(P.standardTotal(pp.k, seats(), oo), 0)}</b> a month<br>${$$m(P.includedCredits(pp.k, seats()), 0)} of credits included</p>
+          <span class="ob-plan-go">${on ? `${icon("check", 14)} Selected` : `Choose ${esc(pp.n.replace("Barry ", ""))}`}</span>
+          <div class="ob-plan-f"><b>${head}</b><ul>${f.map((x) => `<li>${tick}<span>${x}</span></li>`).join("")}</ul></div></div>`;
+      };
       return q(self() ? "Choose your plan" : `Choose a plan for ${clientName()}`,
         "Barry Monitor is in both. With Barry Plus your people get the Barry app: the preview shows what they&rsquo;ll see on their Mac.",
-        `<div class="ob-svcs" role="radiogroup" aria-label="Plan">${P.plans.map(card).join("")}</div>
-        <div class="ob-segs">
+        `<div class="ob-segs ob-plan-segs">
           <div class="ob-seg" role="radiogroup" aria-label="Billing"><button type="button" role="radio" aria-checked="${!s.yearly}" class="${s.yearly ? "" : "on"}" data-ob="yearly" data-v="0">Monthly</button><button type="button" role="radio" aria-checked="${s.yearly}" class="${s.yearly ? "on" : ""}" data-ob="yearly" data-v="1">Annual <em>Save 20%</em></button></div>
           ${isPlus() ? `<div class="ob-seg" role="radiogroup" aria-label="AI models"><button type="button" role="radio" aria-checked="${!s.byok}" class="${s.byok ? "" : "on"}" data-ob="byok" data-v="0">AI models included</button><button type="button" role="radio" aria-checked="${s.byok}" class="${s.byok ? "on" : ""}" data-ob="byok" data-v="1">Bring your own keys</button></div>` : ""}
         </div>
-        <p class="ob-note">${$$m(P.includedCredits(s.plan, seats()), 0)} of credits included each month. ${seats() >= P.enterpriseFrom ? `${num(seats())} seats qualifies for Enterprise: custom pricing and a dedicated deployment. <a href="demo.html">Talk to us</a>.` : "You can change plan any time in Billing."}</p>`);
+        <div class="ob-plans" role="radiogroup" aria-label="Plan">${P.plans.map(card).join("")}</div>
+        <div class="ob-ent">${orb("violet", 28, true, "pl-ent")}<span class="ob-ent-t"><b>Enterprise</b><small>${seats() >= P.enterpriseFrom ? `${num(seats())} seats qualifies: volume pricing, your own cloud and SLAs` : `From ${num(P.enterpriseFrom)} seats: volume pricing, your own cloud and SLAs`}</small></span><a class="ob-ent-go" href="demo.html" target="_blank" rel="noopener">Talk to us</a></div>
+        <p class="ob-note">Prices exclude VAT. You can change plan any time in Billing.</p>`);
     },
 
     // Add-ons, drawn like the pricing page: an orb, the price, an ⓘ that explains it, and for Voice and Meetings
@@ -345,8 +413,8 @@
           ${open ? `<p class="ob-info">${x.info}</p>` : ""}
           ${on ? body(x.k) : ""}</div>`;
       };
-      const lines = [[`${num(q2.seats - q2.max)} ${esc(plan().n)} seats × ${$$m(P.bandPrice(s.plan, 0, { annual: s.yearly, byok: isPlus() && s.byok }))}`, q2.std],
-        ...(q2.max ? [[`${num(q2.max)} Max seats`, q2.mx]] : []), ...(q2.vp ? [[`Voice Agent · ${esc(P.vpack(s.voice).n)}`, q2.vp]] : []), ...(q2.mp ? [[`Meetings · ${esc(P.mpack(s.meetings).n)}`, q2.mp]] : []),
+      const lines = [[`${num(q2.seats)} ${esc(plan().n)} seats × ${$$m(P.bandPrice(s.plan, 0, { annual: s.yearly, byok: isPlus() && s.byok }))}`, q2.std],
+        ...(q2.vp ? [[`Voice Agent · ${esc(P.vpack(s.voice).n)}`, q2.vp]] : []), ...(q2.mp ? [[`Meetings · ${esc(P.mpack(s.meetings).n)}`, q2.mp]] : []),
         ...(q2.pk ? [[`RL and Agents · ${num(P.pkg(s.pkg).runs)} runs`, q2.pk]] : []), ...(q2.sh ? [["Barry Shield", q2.sh]] : [])];
       return q(self() ? "Add what you need" : `Add-ons for ${clientName()}`,
         `Pick a pack or slide to your own amount. Tap <span class="ob-i ob-i-in" aria-hidden="true">i</span> to see how each one works. Everything is optional, and you can change it later in Billing.${isPlus() ? "" : " Voice, Meetings, RL and the API come with Barry Plus."}`,
@@ -379,7 +447,7 @@
         </div>
         <p class="ob-sub">AI models they can choose</p>
         <div class="ob-chips ob-mdl" role="group" aria-label="AI models">${P.models.map((x) => { const on = A.models.includes(x.id);
-          return `<button type="button" class="${on ? "on" : ""}${x.own ? " fixed" : ""}" data-ob="mdl" data-v="${x.id}" aria-pressed="${on}"${x.own ? ' title="Barry Ember is always available"' : ""}>${esc(x.n)}</button>`; }).join("")}</div>
+          return `<button type="button" class="${on ? "on" : ""}${x.own ? " fixed" : ""}" data-ob="mdl" data-v="${x.id}" aria-pressed="${on}"${x.own ? ' title="Barry Ember is always available"' : ""}>${mLogo(x.id)}${esc(x.n)}</button>`; }).join("")}</div>
         <div class="ob-two">
           <label class="ob-f"><span>Default model</span><select data-app="model">${A.models.map((id) => `<option value="${id}"${A.model === id ? " selected" : ""}>${esc((P.model(id) || {}).n || id)}</option>`).join("")}</select></label>
           ${s.byok ? "" : `<label class="ob-f"><span>Extra usage per person</span><select data-app="budget">${[[0, "Seat limit only"], [10, "Up to €10 a month"], [25, "Up to €25 a month"], [50, "Up to €50 a month"], [100, "Up to €100 a month"]].map(([v, l]) => `<option value="${v}"${+A.budget === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`}
@@ -388,26 +456,25 @@
         { skip: "Use the defaults" });
     },
 
-    max: () => {
-      const p = plan();
-      if (!isPlus()) return q("Who needs more usage?", "Max seats come with Barry Plus. Barry Core has no AI models, so every seat is a Core seat: usage on top is paid from credits.", `<div class="ob-opt on"><span class="ob-box" aria-hidden="true"></span><span>Everyone gets a Core seat <small>Move to Barry Plus any time in Billing</small></span></div>`);
-      if (s.byok) return q("Who needs more usage?", "With your own model keys, model use is billed by your provider, so every seat is a Core seat.", `<div class="ob-opt on"><span class="ob-box" aria-hidden="true"></span><span>Everyone gets a Core seat <small>You can switch back to included AI models in Billing</small></span></div>`);
-      return q("Who needs more usage?", `A Max seat gives one person 5x the usage of a Core seat, for ${$$m(P.maxPrice(p.k, s.yearly))} a month. Most teams start with a few for their heaviest AI users. You can change seats any time in People.`,
-        `<div class="ob-count"><button type="button" class="ob-step" data-ob="maxby" data-v="-1" aria-label="Fewer">&minus;</button>
-           <input data-cf="max" type="number" min="0" max="${seats()}" step="1" value="${esc(s.max)}" aria-label="Max seats" autofocus>
-           <button type="button" class="ob-step" data-ob="maxby" data-v="1" aria-label="More">+</button></div>
-         <div class="ob-chips">${[0, 5, 10, 25, 50].filter((n) => n <= seats()).map((n) => `<button type="button" class="${+s.max === n ? "on" : ""}" data-ob="maxset" data-v="${n}">${n ? num(n) + " Max" : "None"}</button>`).join("")}</div>
-         <p class="ob-note" id="ob-maxnote">${num(seats() - Math.min(seats(), +s.max || 0))} Core seats and ${num(Math.min(seats(), +s.max || 0))} Max seats.</p>`, { skip: "Skip for now" });
-    },
-
+    // Extra usage: each Plus seat has a monthly allowance; past it people can extend their usage, paid per use from
+    // credits at the model's API price, up to a monthly cap. The examples are BARRY_PLANS.tokenCost() for typical sizes.
     usage: () => {
-      if (!isPlus()) return q("Usage on top", "MCP calls use credits. Barry Core includes " + $$m(P.includedCredits("core", seats()), 0) + " a month for " + num(seats()) + " seats; past that, credits you buy pay for it, at each model's API price.", `<div class="ob-opt on"><span class="ob-box" aria-hidden="true"></span><span>Top up automatically below 20% <small>Set the top-up amount and a monthly limit in Billing</small></span></div>`);
+      if (!isPlus()) return q("Usage on top, paid per use", "MCP calls use credits. Barry Core includes " + $$m(P.includedCredits("core", seats()), 0) + " a month for " + num(seats()) + " seats; past that, each call is paid per use from credits you buy, at the model's API price.", `<div class="ob-opt on"><span class="ob-box" aria-hidden="true"></span><span>Top up automatically below 20% <small>Set the top-up amount and a monthly limit in Billing</small></span></div>`);
       if (s.byok) return q("When someone reaches their limit", "With your own keys, model costs are billed by your provider, and Barry adds no usage charges for chat.", `<div class="ob-opt on"><span class="ob-box" aria-hidden="true"></span><span>Nothing to manage <small>Set budgets per member later in Billing</small></span></div>`);
-      return q("When someone reaches their limit", "Extra usage lets people keep working after their seat's limit. It's paid from credits at the model's API price, and you choose the monthly cap.",
-        `<div class="ob-list">${row({ k: "extra", v: "on", on: s.extra, title: "Allow extra usage", sub: "Billed by usage, never above your cap. Admins get an alert at 75% and 100%.",
-            extra: `Never more than <span class="ob-money">€<input type="number" min="0" step="50" data-cf="cap" value="${esc(s.cap)}"></span> a month` })}
-          ${row({ k: "extra", v: "off", on: !s.extra, title: "Stop at the limit", sub: "People wait for next month, or an admin gives them a Max seat." })}</div>
-        <p class="ob-note">Credits are a prepaid balance: 1 credit = €1 of usage at the model's API price. ${self() ? "You start" : "New workspaces start"} with ${$$m(P.credits.pilot, 0)} of credits for the ${P.pilotDays}-day pilot.</p>`);
+      const cost = (id, i, o) => { const x = P.model(id) || P.models[0]; return x.in * i + x.out * o; }; // unrounded: one use is a fraction of a cent
+      const chat = (id) => cost(id, 0.006, 0.0008), rep2 = cost("claude-sonnet-5-5", 0.04, 0.004);
+      const per = (v) => (v < 0.01 ? `${(v * 100).toFixed(1)}¢` : $$m(v, 2));
+      const uses = [["A chat message on Barry Ember", per(chat("ember-1"))], ["A chat message on Claude Sonnet 5.5", per(chat("claude-sonnet-5-5"))], ["A chat message on Claude Opus 5.5", per(chat("claude-opus-5-5"))], ["A report or long answer", per(rep2)]];
+      const cap = +s.cap || 0;
+      return q("Let people keep going past their limit",
+        "Every Plus seat includes a monthly allowance of AI use. When someone uses it up, extra usage lets them extend it and carry on. It&rsquo;s <b>paid per use</b>: each message or report is billed from credits at the model&rsquo;s API price, never above the cap you set.",
+        `<div class="ob-list">${row({ k: "extra", v: "on", on: s.extra, title: "Allow extra usage, paid per use", sub: "People extend their usage when they need it. You only pay for what they use. Admins get an alert at 75% and 100% of the cap.",
+            extra: `Never more than <span class="ob-money">€<input type="number" min="0" step="50" data-cf="cap" value="${esc(s.cap)}"></span> a month for the whole workspace` })}
+          ${row({ k: "extra", v: "off", on: !s.extra, title: "Stop at the limit", sub: "People wait for next month&rsquo;s allowance, or an admin turns extra usage on." })}</div>
+        <div class="ob-peruse"><p class="ob-sub">What one use costs</p>
+          <ul>${uses.map(([l, v]) => `<li><span>${l}</span><b>about ${v}</b></li>`).join("")}</ul>
+          <small id="ob-capnote">${s.extra && cap ? `A ${$$m(cap, 0)} cap covers about ${num(cap / chat("claude-sonnet-5-5"))} extra chat messages on Claude Sonnet 5.5.` : "Typical sizes. The exact cost depends on how much each message reads and writes."}</small></div>
+        <p class="ob-note">Credits are a prepaid balance: 1 credit = €1 of usage at the model's API price. ${self() ? "You start" : "New workspaces start"} with ${$$m(P.credits.pilot, 0)} of credits.</p>`);
     },
 
     admin: () => {
@@ -430,35 +497,38 @@
     review: () => {
       const p = plan(), margin = D.partner && D.partner.margin, q2 = Q();
       const r = (l, v) => `<div class="ob-rv"><span>${l}</span><b>${v}</b></div>`;
-      return q(`Ready to set up ${clientName()}`, "",
-        `${boxesHtml(chargeBoxes().slice(0, 4), "ob-boxes-rv")}
+      return q(s.rerun ? `Ready to save ${clientName()}&rsquo;s setup` : `Ready to set up ${clientName()}`, s.rerun ? "Check the changes, then save." : "",
+        `<div class="ob-billnote">${icon("clock", 16)}<span><b>Billing starts when your data does</b>Nothing is charged until you deploy Barry Monitor to your people and their first data reaches Barry. Then billing starts, monthly${s.yearly ? " or annually" : ""} as chosen.</span></div>
+        ${boxesHtml(chargeBoxes().slice(0, 4), "ob-boxes-rv")}
         <div class="ob-review">
           ${r("Plan", `${esc(P.plan(s.plan).n)} · ${s.yearly ? "annual" : "monthly"} · ${$$m(P.includedCredits(s.plan, seats()), 0)} of credits a month`)}
           ${r("Services", esc(SV.names(services()).join(" · ")))}
           ${r("Barry app", isPlus() ? `${Object.entries(appFeatures()).filter(([k, v]) => v && FEAT_N[k]).map(([k]) => FEAT_N[k]).join(", ")} · ${s.app.models.length} models · default ${esc((P.model(s.app.model) || {}).n || "")}` : "Not on Barry Core: Monitor only")}
           ${r("Add-ons", [services().includes("voice") ? `Voice ${esc(P.vpack(s.voice).n)}` : "", services().includes("meetings") && P.mpack && P.mpack(s.meetings) ? `Meetings ${esc(P.mpack(s.meetings).n)}` : "", services().includes("rl") ? `RL ${num(P.pkg(s.pkg).runs)} runs` : "", isPlus() && s.api ? "API and MCP" : ""].filter(Boolean).join(" · ") || "None yet")}
-          ${r("Seats", `${num(q2.seats)}${q2.max ? ` · ${num(q2.max)} Max` : ""}`)}
+          ${r("Seats", num(q2.seats))}
           ${r("Teams", s.teams.length ? esc(s.teams.join(", ")) : "Set up later")}
           ${r("AI models", !isPlus() ? "Not included in Barry Core" : s.byok ? "Your own keys" : "Included, with fair-use limits")}
           ${s.byok || !isPlus() ? "" : r("Extra usage", s.extra ? `On, up to ${$$m(+s.cap || 0, 0)} a month` : "Off")}
 
           ${r("Invites", invites().length ? (invites().length === 1 ? esc(invites()[0].email.trim()) : `${invites().length} people`) : "Not yet")}
           <div class="ob-total"><span>${s.yearly ? "A month, billed annually" : "A month"}</span><b>${$$m(q2.total)}</b></div>
-          <p class="ob-fine">Excluding VAT. Includes a ${P.pilotDays}-day pilot before the first bill.</p>
+          <p class="ob-fine">Excluding VAT.</p>
           ${margin && !isClientView() && !self() ? `<p class="ob-fine">You pay Barry ${$$m(q2.total * (1 - margin))} at your ${esc(D.partner.tier)} discount (${Math.round(margin * 100)}%).</p>` : ""}
-        </div>`, { go: "create", cta: invites().length ? `Create workspace and send ${invites().length === 1 ? "the invite" : invites().length + " invites"}` : "Create workspace" });
+        </div>`, { go: "create", cta: s.rerun ? `Save setup${invites().length ? ` and send ${invites().length === 1 ? "the invite" : invites().length + " invites"}` : ""}` : invites().length ? `Create workspace and send ${invites().length === 1 ? "the invite" : invites().length + " invites"}` : "Create workspace" });
     },
 
     done: () => `<div class="ob-done-orb">${orb(plan().tone, 72, true, "done")}</div>
-      <h1>${self() ? "Your workspace is ready" : `${clientName()} is set up`}</h1>
+      <h1>${s.rerun ? "Setup saved" : self() ? "Your workspace is ready" : `${clientName()} is set up`}</h1>
       <p class="ob-lede">${esc(plan().n)} for ${num(seats())} seats. ${invites().length > 1 ? `${invites().length} people get an invite.` : s.contact.trim() ? `${esc(s.contact.trim())} gets an invite to finish setting up.` : (self() ? "Invite more admins from Settings › People." : "Invite their admin from Settings › People.")}</p>
-      <ol class="ob-next"><li><b>Roll out the Barry app</b><span>One silent install from ${self() ? "your device management tool" : "your RMM"} to every laptop. Company code <code>${esc(SV.codeOf({ id: s.newId || "" }))}</code>; the installer config is in Settings › Barry Monitor</span></li><li><b>People sign in and pick their team</b><span>With ${self() ? "your" : "their"} company sign-in. Names come from SSO where it has them</span></li><li><b>The Blueprint starts</b><span>Where the hours go in each team, after a few days of data</span></li></ol>
-      <div class="ob-acts"><button type="button" class="ob-go" data-ob="open">${self() ? "Open your workspace" : `Open ${clientName()}`}</button>${self() ? "" : `<button type="button" class="ob-skip" data-ob="close">Stay here</button>`}</div>`
+      ${s.rerun ? `<ol class="ob-next"><li><b>${esc(plan().n)} for ${num(seats())} seats</b><span>${$$m(Q().total)} a month${s.yearly ? ", billed annually" : ""}</span></li><li><b>Services</b><span>${esc(SV.names(services()).join(", "))}</span></li>${isPlus() ? `<li><b>The Barry app for your people</b><span>${Object.entries(appFeatures()).filter(([k, v]) => v && FEAT_N[k]).map(([k]) => FEAT_N[k]).join(", ")} · default ${esc((P.model(s.app.model) || {}).n || "")}</span></li>` : ""}</ol>` : `<ol class="ob-next"><li><b>Roll out the Barry app</b><span>One silent install from ${self() ? "your device management tool" : "your RMM"} to every laptop. Company code <code>${esc(SV.codeOf({ id: s.newId || "" }))}</code>; the installer config is in Settings › Barry Monitor</span></li><li><b>People sign in and pick their team</b><span>With ${self() ? "your" : "their"} company sign-in. Names come from SSO where it has them</span></li><li><b>The Blueprint starts</b><span>Where the hours go in each team, after a few days of data</span></li></ol>`}
+      <div class="ob-acts"><button type="button" class="ob-go" data-ob="open">${s.rerun ? "Back to your workspace" : self() ? "Open your workspace" : `Open ${clientName()}`}</button>${self() || s.rerun ? "" : `<button type="button" class="ob-skip" data-ob="close">Stay here</button>`}</div>`
   };
 
   /* ── The live preview: one workspace mock, kept on screen and updated in place ── */
-  const NAV = [["home", "Home", "home"], ["app", "Blueprint", "blueprint"], ["app", "Process Intelligence", "map"], ["voice", "Tasks and calls", "help"], ["meetings", "Meetings", "people"],
+  const NAV = [["home", "Home", "home"], ["app", "Blueprint", "blueprint"], ["app", "Process Intelligence", "map"], ["voice", "Tasks and calls", "help"],
     ["rl", "RL environments", "cube"], ["rl", "Agents", "agent"], ["shield", "Barry Shield", "shield"]];
+  // A model's logo: Claude, OpenAI, or Barry Ember's own.
+  const mLogo = (id) => { const x = P.model(id) || {}; return `<img class="ob-mlogo" src="assets/logos/${x.p === "anthropic" ? "claude.svg" : x.p === "openai" ? "openai.svg" : "ember.svg?v=2"}" alt="" aria-hidden="true">`; };
   const APPNAV = [["chat", "Chat", "spark"], ["tasks", "Tasks", "check"], ["calls", "Calls", "help"], ["meetings", "Meetings", "people"], ["agents", "Agents", "agent"], ["kb", "Knowledge", "book"]];
   const empHtml = () => `<div class="ob-emp">
       <div class="ob-mbar"><b></b><span>Finder</span><span>File</span><span>Edit</span><span>View</span><i class="ob-mbar-r">${orb("sky", 14, true, "mbar")}<em>Barry</em><em>9:41</em></i></div>
@@ -522,6 +592,7 @@
     const p = plan(), name = s.name.trim(), words = name.split(/\s+/).filter(Boolean);
     pv.dataset.scene = screen();
     set("ini", name ? (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase() : "?");
+    const ini = $("#co-layer [data-pv=\"ini\"]"); if (ini) { ini.classList.toggle("has-logo", !!s.logo); ini.style.backgroundImage = s.logo ? `url("${s.logo}")` : ""; }
     set("name", name || "New client");
     const admin = s.contact.trim();
     set("admin", admin || "Their admin"); set("adminIni", (admin[0] || "A").toUpperCase());
@@ -532,7 +603,7 @@
     pv.querySelectorAll(".ob-dots i").forEach((d, i) => d.classList.toggle("on", i < lit));
     set("poolK", "AI models");
     set("pool", s.byok ? "Your keys" : "Included");
-    set("poolSub", s.byok ? "No usage limits, billed by your provider" : `${s.max ? `${num(Math.min(s.max, seats()))} Max seats · ` : ""}fair-use limits per seat`);
+    set("poolSub", s.byok ? "No usage limits, billed by your provider" : "A fair-use allowance per seat");
     set("run", s.byok ? "No extra usage needed" : s.extra ? `Extra usage on, up to ${$$m(+s.cap || 0, 0)} a month` : "Stops at the limit");
     set("planN", `${p.n}${services().includes("rl") ? " + RL" : ""}${s.shield ? " + Shield" : ""}`);
     const bx = pv.querySelector("[data-pv-boxes]"), bh = boxesHtml(chargeBoxes());
@@ -561,9 +632,10 @@
       emp.classList.toggle("core", !isPlus());
       emp.querySelectorAll("[data-feat]").forEach((el) => el.classList.toggle("off", !has[el.dataset.feat]));
       set("empMe", `Sam · ${s.teams[0] || "Finance"}`);
-      set("empModel", s.byok ? `${(P.model(A.model) || P.models[0]).n} · your key` : (P.model(A.model) || P.models[0]).n);
+      const em = emp.querySelector("[data-pv=empModel]"), eh = `${mLogo(A.model)}${esc((P.model(A.model) || P.models[0]).n)}${s.byok ? " · your key" : ""}`;
+      if (em && em.dataset.h !== eh) { em.dataset.h = eh; em.innerHTML = eh; }
       set("empCap", isPlus() ? "What your people see in the Barry app" : "What your people see on Barry Core: Monitor in the menu bar");
-      const ml = emp.querySelector("[data-pv-models]"), mh = A.models.map((id) => `<i class="${id === A.model ? "on" : ""}">${esc((P.model(id) || {}).n || id)}</i>`).join("");
+      const ml = emp.querySelector("[data-pv-models]"), mh = A.models.map((id) => `<i class="${id === A.model ? "on" : ""}">${mLogo(id)}${esc((P.model(id) || {}).n || id)}</i>`).join("");
       if (ml.dataset.h !== mh) { ml.dataset.h = mh; ml.innerHTML = mh; }
     }
   }
@@ -577,7 +649,7 @@
     const layer = $("#co-layer");
     layer.innerHTML = `<div class="ob-card">
         <div class="ob-left">
-          <div class="ob-top"><button type="button" class="ob-back" data-ob="back">${icon("back", 15)} Back</button><span class="ob-brand">${orb("barry", 20, true, "brand")}${self() ? "Set up your workspace" : "Add a client"}</span></div>
+          <div class="ob-top"><button type="button" class="ob-back" data-ob="back">${icon("back", 15)} Back</button><span class="ob-brand">${orb("barry", 20, true, "brand")}${s.rerun ? "Onboarding again" : self() ? "Set up your workspace" : "Add a client"}</span></div>
           <div class="ob-q"></div>
         </div>
         <div class="ob-right">${previewHtml()}</div>
@@ -588,9 +660,13 @@
   // Re-draw the question. animate: slide in from the direction of travel; otherwise swap in place.
   function paintQ(animate) {
     const box = $("#co-layer .ob-q"); if (!box) return;
-    const keep = {}; box.querySelectorAll("[data-orb-key]").forEach((o) => { keep[o.dataset.orbKey] = o; });
-    box.innerHTML = SCREENS[screen()]();
-    adopt(box, keep);
+    const html = SCREENS[screen()]();
+    // Same question, redrawn after a click: update what changed in place, so cards, orbs and sliders stay put
+    // and only the parts that newly appear animate in. A new question is drawn fresh.
+    if (!animate && box.dataset.screen === screen()) { const t = document.createElement("div"); t.innerHTML = html; morphKids(box, t); }
+    else { const keep = {}; box.querySelectorAll("[data-orb-key]").forEach((o) => { keep[o.dataset.orbKey] = o; }); box.innerHTML = html; adopt(box, keep); }
+    box.dataset.screen = screen();
+    box.classList.toggle("wide", screen() === "plan");
     if (animate) { box.classList.remove("in-up", "in-down"); void box.offsetWidth; box.classList.add(s.dir > 0 ? "in-up" : "in-down"); }
     const layer = $("#co-layer");
     layer.classList.toggle("first", s.step === 0 && !s.done);
@@ -598,6 +674,34 @@
     $(".ob-dotsnav", layer).innerHTML = dots();
     preview();
     if (animate) { const f = box.querySelector("[autofocus]"); if (f) setTimeout(() => { f.focus(); if (f.select && f.type === "number") f.select(); }, 60); }
+  }
+  // Update a live element to match a freshly drawn one: attributes, then children by position. Elements that
+  // swap identity (another card, chip or orb) are replaced; orbs keep their running canvas; inputs take the new value.
+  const STATE_CLS = ["on", "off", "dim", "fixed", "shown", "wide", "bad"];
+  const keyOf = (el) => { if (el.nodeType !== 1) return `#${el.nodeType}`;
+    const cls = (el.getAttribute("class") || "").split(/\s+/).find((c) => c && !STATE_CLS.includes(c)) || "";
+    return `${el.nodeName}.${cls}|${el.getAttribute("data-v") || el.getAttribute("data-bld") || el.getAttribute("data-orb-key") || el.getAttribute("data-k") || ""}`; };
+  function morphKids(a, b) {
+    const next = [...b.childNodes], want = {};
+    next.forEach((y) => { const k = keyOf(y); want[k] = (want[k] || 0) + 1; });
+    // Drop what the new drawing no longer has first, so what stays never has to move (moving restarts animations).
+    const pool = [...a.childNodes].filter((x) => { const k = keyOf(x); if (want[k] > 0) { want[k] -= 1; return true; } x.remove(); return false; });
+    next.forEach((y, i) => {
+      const k = keyOf(y), j = pool.findIndex((x) => keyOf(x) === k), ref = a.childNodes[i] || null;
+      if (j < 0) { a.insertBefore(y, ref); return; }
+      const x = pool.splice(j, 1)[0];
+      if (x !== ref) a.insertBefore(x, ref);
+      if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; } else morphEl(x, y);
+    });
+    pool.forEach((x) => x.remove());
+  }
+  function morphEl(a, b) {
+    [...a.attributes].forEach(({ name }) => { if (!b.hasAttribute(name)) a.removeAttribute(name); });
+    [...b.attributes].forEach(({ name, value }) => { if (a.getAttribute(name) !== value) a.setAttribute(name, value); });
+    if (a.hasAttribute("data-orb")) return;
+    if (a.tagName === "INPUT") { if (a.type === "checkbox" || a.type === "radio") a.checked = b.hasAttribute("checked"); else if (a.value !== b.getAttribute("value")) a.value = b.getAttribute("value") || ""; return; }
+    morphKids(a, b);
+    if (a.tagName === "SELECT") a.value = b.value;
   }
   // Leave the current question, then show the next one.
   function go(to) {
@@ -619,19 +723,37 @@
   function refresh() {
     const b = $("#co-layer .ob-go"); if (b && !s.done) b.disabled = !ready();
     const msg = $("#ob-msg"); if (msg) msg.textContent = "";
+    if ($("#ob-capnote") && !refresh.busy) { refresh.busy = true; paintQ(false); refresh.busy = false; return; }
     const size = $("#ob-size"); if (size) size.textContent = `That's ${sizeOf()}. Minimum ${P.minSeats}.`;
-    const mn = $("#ob-maxnote"); if (mn) { const m = Math.min(seats(), Math.max(0, +s.max || 0)); mn.textContent = `${num(seats() - m)} Standard seats and ${num(m)} Max seats.`; }
-    document.querySelectorAll("#co-layer [data-ob=maxset]").forEach((x) => x.classList.toggle("on", +x.dataset.v === +s.max));
     document.querySelectorAll("#co-layer [data-ob=seats]").forEach((x) => x.classList.toggle("on", +x.dataset.v === seats()));
     preview();
   }
 
+  // A re-run saves onto the workspace it was started from: the plan in Billing (barry.billing.v1) and the rest
+  // (name, domain, seats, teams, app setup) in barry.setup.v1, applied on load above.
+  function saveRerun() {
+    const id = s.rerun, c = D.clients.find((x) => x.id === id), q2 = Q(), plus = isPlus();
+    const pl = { k: s.plan, yearly: s.yearly, byok: plus && s.byok, max: plus && !s.byok ? q2.max : 0, shield: s.shield, rl: plus && s.rlOn, pkg: s.pkg, voice: plus && P.vpack(s.voice) ? s.voice : "off",
+      meetings: plus ? SV.normMeetings(s.meetings) : "off", api: plus && !!s.api, extra: plus && !s.byok && s.extra, cap: +s.cap || 0, services: services() };
+    const up = { name: s.name.trim(), domain: s.domain.trim(), logo: s.logo || "", seats: seats(), teams: s.teams.slice(), teamKeys: s.teams.map((t) => (TEAMS.find((x) => x[1] === t) || [])[0]).filter(Boolean),
+      appSetup: plus ? { features: Object.entries(appFeatures()).filter(([, v]) => v).map(([k]) => k), models: s.app.models.slice(), model: s.app.model, budget: s.byok ? 0 : +s.app.budget || 0 } : null };
+    try {
+      const bill = JSON.parse(localStorage.getItem("barry.billing.v1")) || {};
+      bill[id] = Object.assign({}, bill[id], { plan: Object.assign({}, (bill[id] || {}).plan, pl) });
+      localStorage.setItem("barry.billing.v1", JSON.stringify(bill));
+      const su = JSON.parse(localStorage.getItem(SETUP_KEY)) || {}; su[id] = up; localStorage.setItem(SETUP_KEY, JSON.stringify(su));
+    } catch { /* private mode: applies for this visit only */ }
+    if (c) Object.assign(c, up, { products: P.productsFor(s.plan, { rlOn: plus && s.rlOn, shield: s.shield }), services: services() });
+    const own = saved.find((x) => x.id === id); if (own) { Object.assign(own, up, { plan: Object.assign({}, own.plan, pl, { n: P.plan(s.plan).n, monthly: q2.total }) }); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private mode */ } }
+    s.done = true; s.dir = 1; paintQ(true);
+  }
   function create() {
+    if (s.rerun) return saveRerun();
     const base = s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "client";
     let id = base, n = 2; while (D.clients.some((c) => c.id === id)) id = `${base}-${n++}`;
     const p = plan(), words = s.name.trim().split(/\s+/);
     const q2 = Q();
-    const client = { id, name: s.name.trim(), initials: (words.length > 1 ? words[0][0] + words[1][0] : s.name.trim().slice(0, 2)).toUpperCase(),
+    const client = { id, name: s.name.trim(), ...(s.logo ? { logo: s.logo } : {}), initials: (words.length > 1 ? words[0][0] + words[1][0] : s.name.trim().slice(0, 2)).toUpperCase(),
       seats: seats(), products: P.productsFor(s.plan, { rlOn: isPlus() && s.rlOn, shield: s.shield }), services: services(), code: id.toUpperCase(), hours: 0, alerts: 0, agents: 0, health: "ok",
       stage: "Onboarding · invite sent", qbr: "Kick-off this week", credits: 0, cap: 0,
       plan: { k: s.plan, n: P.plan(s.plan).n, seats: q2.seats, max: q2.max, yearly: s.yearly, byok: s.byok, shield: s.shield, rl: s.rlOn, pkg: s.pkg, voice: isPlus() && P.vpack(s.voice) ? s.voice : "off", meetings: isPlus() ? SV.normMeetings(s.meetings) : "off", services: services(), api: isPlus() && !!s.api,
@@ -649,13 +771,13 @@
     const layer = $("#co-layer"), box = $("#co-layer .ob-q"); if (!layer || !box || s.building) return;
     s.building = true; layer.classList.add("building");
     const p = plan(), n = invites().length, nt = s.teams.length;
-    const steps = [`Creating the ${clientName()} workspace`, `Applying ${esc(p.n)} to ${num(seats())} seats${Q().max ? ` (${num(Q().max)} Max)` : ""}: ${esc(SV.names(services()).join(", "))}`,
+    const steps = [`Creating the ${clientName()} workspace`, `Applying ${esc(p.n)} to ${num(seats())} seats: ${esc(SV.names(services()).join(", "))}`,
       nt ? `Adding ${nt} ${nt === 1 ? "team" : "teams"} for analytics` : "Setting up analytics by team",
       s.rlOn ? `Turning on RL and Agents (${esc(P.pkg(s.pkg).n)})` : s.byok ? "Connecting your own model keys" : "Setting up AI models with fair-use limits",
       ...(isPlus() ? [`Setting up the Barry app for your people: ${Object.entries(appFeatures()).filter(([k, v]) => v && FEAT_N[k]).map(([k]) => FEAT_N[k]).join(", ")}`] : []),
       n ? `Sending ${n} ${n === 1 ? "invite" : "invites"}` : "Preparing the Barry app rollout"];
-    box.innerHTML = `<div class="ob-build"><div class="ob-fill" style="--p:0"><i class="ob-liq"></i><i class="ob-liq b"></i>${orb(p.tone, 132, true, "fill")}<b class="ob-pct">0%</b></div>
-      <h1>Setting up ${clientName()}</h1><ul class="ob-bsteps">${steps.map((t) => `<li><span class="ob-bdot"></span>${t}</li>`).join("")}</ul></div>`;
+    box.innerHTML = `<div class="ob-build"><h1>${s.rerun ? "Updating" : "Setting up"} ${clientName()}</h1>
+      <div class="ob-prog"><div class="ob-fill" style="--p:0"><i></i></div><b class="ob-pct">0%</b></div><ul class="ob-bsteps">${steps.map((t) => `<li><span class="ob-bdot"></span>${t}</li>`).join("")}</ul></div>`;
     box.classList.remove("in-up", "in-down"); void box.offsetWidth; box.classList.add("in-up");
     const pv = $("#co-layer .ob-pv"); if (pv) pv.dataset.scene = "build";
     const fill = box.querySelector(".ob-fill"), pct = box.querySelector(".ob-pct"), lis = [...box.querySelectorAll(".ob-bsteps li")];
@@ -673,9 +795,18 @@
   }
 
   /* ── Open and close ── */
+  // Run onboarding again for the open workspace: every answer starts as what the workspace has now.
+  function prefill(c) {
+    const B = window.BARRY_BILLING, pl = B ? B.planNow(c) : Object.assign({ k: "core" }, c.plan), A = c.appSetup;
+    Object.assign(s, { rerun: c.id, name: c.name || "", domain: c.domain || "", logo: c.logo || "", seats: c.seats || 120, teams: (c.teams || []).filter((t) => TEAMS.some((x) => x[1] === t)),
+      plan: pl.k === "plus" ? "plus" : "core", yearly: !!pl.yearly, byok: !!pl.byok, max: 0, shield: !!pl.shield, rlOn: !!(pl.rlOn || pl.rl), pkg: pl.pkg || "business",
+      voice: P.vpack(pl.voice) ? pl.voice : "off", meetings: SV.normMeetings(pl.meetings), api: !!pl.api, extra: pl.extra !== false, cap: pl.cap || 500 });
+    if (A) Object.assign(s.app, { tasks: A.features.includes("tasks"), calls: A.features.includes("calls"), meetings: A.features.includes("meetings"), agents: A.features.includes("agents"), models: A.models.slice(), model: A.model, budget: A.budget || 0 });
+  }
   function open(mode) {
     if ($("#co-layer")) return;
-    s = fresh(); s.mode = mode === "company" ? "company" : "partner";
+    s = fresh(); s.mode = mode === "company" || mode === "rerun" ? "company" : "partner";
+    if (mode === "rerun") prefill(currentClient());
     document.body.insertAdjacentHTML("beforeend", `<div class="ob-layer" id="co-layer" role="dialog" aria-modal="true" aria-label="${self() ? "Set up your workspace" : "Add a client"}"></div>`);
     document.body.classList.add("co-open");
     frame(); paintQ(true);
@@ -702,11 +833,13 @@
     const k = el.dataset.ob, v = el.dataset.v;
     if (s.building) return;
     if (k === "close") return close();
+    if (k === "open" && s.rerun) { const id = s.rerun; close(); if (window.BARRY_WS) window.BARRY_WS.switchTo(id, "#/settings/general"); else location.reload(); return; }
     if (k === "open") { const id = s.newId; if (self()) { try { localStorage.setItem("barry.view.v1", "client"); } catch { /* private mode */ } } close(); if (window.BARRY_WS) window.BARRY_WS.switchTo(id, "#/home"); return; }
+    if (k === "logo-rm") { s.logo = ""; s.logoErr = ""; return paintLogo(); }
     if (k === "next") return next();
     if (k === "back") return go(s.step - 1);
     if (k === "goto") return go(+el.dataset.i);
-    if (k === "skip") { if (screen() === "admin") { s.invites = [{ name: "", email: "", tier: "admin" }]; syncInv(); } if (screen() === "teams") s.teams = []; if (screen() === "max") s.max = 0;
+    if (k === "skip") { if (screen() === "admin") { s.invites = [{ name: "", email: "", tier: "admin" }]; syncInv(); } if (screen() === "teams") s.teams = [];
       if (screen() === "addons") Object.assign(s, { voice: "off", meetings: "off", rlOn: false, api: false, shield: false });
       if (screen() === "people") s.app = fresh().app;
       return go(s.step + 1); }
@@ -725,7 +858,6 @@
     if (k === "mdl") { if ((P.model(v) || {}).own) return; const A = s.app; A.models = A.models.includes(v) ? A.models.filter((x) => x !== v) : P.models.map((x) => x.id).filter((x) => x === v || A.models.includes(x)); if (!A.models.includes(A.model)) A.model = A.models[0]; return paintQ(false); }
     if (k === "byok") { s.byok = v === "1"; return paintQ(false); }
     if (k === "extra") { s.extra = v === "on"; return paintQ(false); }
-    if (k === "maxset" || k === "maxby") { s.max = Math.min(seats(), Math.max(0, k === "maxset" ? +v : (+s.max || 0) + +v)); const i = $('#co-layer [data-cf="max"]'); if (i) i.value = s.max; return refresh(); }
     if (k === "yearly") { s.yearly = v === "1"; return paintQ(false); }
     if (k === "seats") { s.seats = +v; const i = $('#co-layer [data-cf="seats"]'); if (i) i.value = v; return refresh(); }
     if (k === "seatsby") { const st = seats() >= 1000 ? 50 : seats() >= 200 ? 10 : 1; s.seats = Math.max(P.minSeats, seats() + st * +v); const i = $('#co-layer [data-cf="seats"]'); if (i) i.value = s.seats; return refresh(); }
@@ -733,6 +865,7 @@
   document.addEventListener("change", (ev) => {
     if (!s || !ev.target.closest("#co-layer")) return;
     const t = ev.target;
+    if (t.hasAttribute("data-ob-logo")) { readLogo(t.files && t.files[0]); t.value = ""; return; }
     if (t.dataset.obC === "api") { s.api = t.checked; const o = t.closest(".ob-opt"); if (o) o.classList.toggle("on", s.api); return preview(); }
     if (t.dataset.svcopt) { const k = t.dataset.svcopt; s[k] = t.value !== "custom" ? t.value : (k === "voice" ? P.voiceCustom(3000) : P.meetCustom(300)).k; return paintQ(false); }
     if (t.dataset.cust) { setAmount(t.dataset.cust, +t.value || BLD[t.dataset.cust].def().custom.min); return paintQ(false); }
@@ -764,7 +897,7 @@
     if (!s || !$("#co-layer")) return;
     if (s.building) return;
     if (ev.key === "Escape") return close();
-    const row = ev.target.closest && ev.target.closest("#co-layer .ob-row, #co-layer .ob-svc");
+    const row = ev.target.closest && ev.target.closest("#co-layer .ob-row, #co-layer .ob-svc, #co-layer .ob-plan");
     if (row && (ev.key === " " || ev.key === "Enter") && ev.target === row) { ev.preventDefault(); row.click(); return; }
     if (ev.key === "Enter" && ev.target.matches && ev.target.matches("#co-layer input:not([type=checkbox])")) {
       ev.preventDefault(); const b = $("#co-layer .ob-go"); if (b) b.click();

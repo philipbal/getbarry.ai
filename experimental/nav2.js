@@ -13,7 +13,7 @@
     ]],
     ["Prove and run", [
       ["environments", "rl-environments.html", "RL environments", "A safe copy of your work for agents to practise on."],
-      ["agents", "agents.html", "Agents", "Only agents that passed go live."],
+      ["agents", "agents.html", "Agents", "Proven agents your team builds, shares and keeps."],
       ["app", "home-v2.html#app", "Barry app", "Barry Ember and every leading AI model, in one app."]
     ]],
     ["Foundations", [

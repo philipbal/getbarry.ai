@@ -9,6 +9,30 @@
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=1">
 <link rel="stylesheet" href="home-v2.css?v=33">
+<style>
+  /* Home only: the full-width "knowledge stays" tile at the end of the bento. Classes start with ks-. */
+  .tile.ks-tile { grid-column: span 12; min-height: 0; display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; }
+  .ks-tile .tile-h { padding: 44px 44px 44px; }
+  .ks-tile .tile-h p { max-width: 38ch; }
+  .ks-card { margin: 40px 44px 40px 0; background: var(--white); color: var(--ink); border-radius: 14px; padding: 18px 20px 16px; box-shadow: 0 20px 44px -26px rgba(34, 31, 29, .35); }
+  .ks-h { display: flex; align-items: center; gap: 12px; }
+  .ks-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--tint-sand); color: var(--ember-700); font-weight: 600; flex: none; }
+  .ks-h b { display: block; font-weight: 600; font-size: 15px; } .ks-h small { display: block; font-size: 12.5px; color: var(--mute); }
+  .ks-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .ks-n span { background: var(--surface); border-radius: 10px; padding: 10px; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+  .ks-n b { display: block; font-size: 21px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); }
+  .ks-ok { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 12.5px; color: var(--ink-3); }
+  @media (max-width: 860px) {
+    .tile.ks-tile { grid-template-columns: 1fr; }
+    .ks-tile .tile-h { padding-bottom: 0; }
+    .ks-card { margin: 28px 44px 44px; }
+  }
+  @media (max-width: 640px) {
+    .ks-tile .tile-h { padding: 30px 28px 0; }
+    .ks-card { margin: 24px 22px 22px; }
+    .ks-n { grid-template-columns: 1fr 1fr; }
+  }
+</style>
 </head>
 <body data-page="home-v2">
 
@@ -106,7 +130,7 @@
               <li><span>Operations</span><i style="--w:50%"></i><em>1,940 h</em></li>
               <li><span>HR</span><i style="--w:38%"></i><em>1,460 h</em></li>
             </ul>
-            <div class="mb-foot"><span class="ok-dot"></span>4,200 h a week AI can take · €9.3M a year</div>
+            <div class="mb-foot"><span class="ok-dot"></span>4,200 h a week ready for AI · 829 h realistic in year 1</div>
           </div>
         </article>
 
@@ -299,6 +323,15 @@
           <div class="mock mock-hours">
             <div><span>Invoice entry, before</span><i style="--w:100%"></i><em>42 h</em></div>
             <div><span>With AI agents</span><i class="lo" style="--w:14%"></i><em>6 h</em></div>
+          </div>
+        </a>
+
+        <a class="tile ks-tile c-blush fx" href="agents.html#knowledge-stays">
+          <div class="tile-h"><span class="card-k">New · Handovers</span><h3>When people leave, their knowledge stays.</h3><p>With their consent, their agents, meeting notes and open commitments pass to whoever picks up the work. Private chats and activity data never move.</p><i class="arr" aria-hidden="true">→</i></div>
+          <div class="ks-card" aria-label="The successor's view in the Barry app: Pick up Maya's work">
+            <div class="ks-h"><span class="ks-av" aria-hidden="true">M</span><div><b>Pick up Maya&rsquo;s work</b><small>Handed over to you with Maya&rsquo;s consent</small></div></div>
+            <div class="ks-n"><span><b>5</b>agents</span><span><b>12</b>meeting notes</span><span><b>3</b>projects</span><span><b>9</b>open commitments</span></div>
+            <div class="ks-ok"><span class="ok-dot"></span>Meeting notes as summaries, never recordings</div>
           </div>
         </a>
 

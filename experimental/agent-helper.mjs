@@ -180,4 +180,7 @@ http.createServer(async (req, res) => {
   } catch (err) {
     send(res, origin, err.code === "no_key" ? 503 : 502, { error: err.message, code: err.code || "error" });
   }
+}).on("error", (err) => {
+  if (err.code === "EADDRINUSE") { console.log(`Barry agent helper is already running on http://127.0.0.1:${PORT}. Nothing to do: the dashboard uses that one.`); process.exit(0); }
+  throw err;
 }).listen(PORT, "127.0.0.1", () => console.log(`Barry agent helper on http://127.0.0.1:${PORT}`));

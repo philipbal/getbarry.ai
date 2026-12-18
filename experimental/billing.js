@@ -1,6 +1,6 @@
 /* Barry — partner pricing for one client (#/billing, partner view only).
    Since 12 Dec 2026 Barry is priced per seat with AI models included (price-list.js, window.BARRY_PLANS,
-   modelled on Langdock): Standard or Max seats priced in volume bands, the RL and Agents package, Barry Shield
+   modelled on Langdock): one seat price per plan, the RL and Agents package, Barry Shield
    per seat, and usage-based charges (extra usage, Voice Agent minutes over the limit, RL tokens, API and MCP).
    This page shows, for the open client: what they pay, what the partner pays Barry (list price minus the
    partner discount) and the partner's margin, line by line; the products to switch on or off; and this
@@ -24,7 +24,6 @@
     const pl = B().planNow(), u = B().usage(), q = pl.q, std = pl.seats - pl.max;
     if (pl.k === "shield") return [{ k: "shield", n: "Barry Shield", glyph: "security", d: "Protects how people use AI. Sold on its own.", qty: pl.seats, unit: "seat", list: P.shieldPrice(false) }];
     const L = [{ k: "std", n: `${pl.n} seats`, glyph: "blueprint", d: pl.k === "core" ? "Headless Monitor, analytics over MCP" : pl.byok ? "Their own model keys" : "AI models and Barry Ember included, with fair-use limits", qty: std, unit: "seat", list: std ? q.std / std : 0 }];
-    if (pl.max) L.push({ k: "max", n: "Max seats", glyph: "blueprint", d: "5x the usage of a Core seat", qty: pl.max, unit: "seat", list: P.maxPrice(pl.k, pl.yearly) });
     if (P.vpack(pl.voice)) L.push({ k: "voice", n: `Voice Agent · ${P.vpack(pl.voice).n}`, glyph: "agents", d: "Minutes for the whole workspace, each month", qty: 1, unit: "workspace", list: P.vpack(pl.voice).price });
     if (pl.rlOn) L.push({ k: "rl", n: `RL and Agents · ${P.pkg(pl.pkg).n}`, glyph: "environment", d: `${fmt(B().runsIncluded(pl))} runs a month`, qty: 1, unit: "workspace", list: P.pkg(pl.pkg).price });
     if (pl.shield) L.push({ k: "shield", n: "Barry Shield", glyph: "security", d: "Protects how people use AI", qty: pl.seats, unit: "seat", list: P.shieldPrice(pl.yearly) });
@@ -47,7 +46,7 @@
     return `${ctx.topbar([["Home", "#/home"], ["Partner pricing"]])}
     <div class="page bl">
       <div class="bl-head"><div><span class="eyebrow">Visible to ${esc(D.partner.name)} only</span><h1>Partner pricing</h1><p>What ${esc(D.org.name)} pays each month, what you pay Barry, and your margin. Barry Core (headless analytics) and Barry Plus (the app, advanced monitoring and AI) are priced per seat, with add-ons and credits on top; you buy everything at your ${esc(D.partner.tier)} discount of ${Math.round(MARGIN * 100)}%. Prices in euros, excluding VAT.</p></div>
-        <span class="bl-seats">${icon("people", 15)} <b class="num">${fmt(pl.seats)}</b> seats${pl.max ? ` · ${fmt(pl.max)} Max` : ""}</span></div>
+        <span class="bl-seats">${icon("people", 15)} <b class="num">${fmt(pl.seats)}</b> seats</span></div>
       <section class="bl-sec" style="margin-top:0">
         <div class="card"><table class="table bl-bill"><thead><tr><th>Product</th><th class="right">Quantity</th><th class="right">List price</th><th class="right">Your price</th><th class="right">${esc(D.org.name)} pays</th><th class="right">You pay Barry</th><th class="right">Your margin</th></tr></thead><tbody>
           ${L.map(row).join("")}

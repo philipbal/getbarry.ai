@@ -44,6 +44,8 @@
     stop: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>',
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    sideMini: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/>',
+    sideFull: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
@@ -57,6 +59,8 @@
     expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+    bulb: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 9"/>',
@@ -106,9 +110,29 @@
     compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
     wrench: '<path d="M14.5 5.5a4.5 4.5 0 0 0 5.6 5.6L11 20.2a2.3 2.3 0 0 1-3.2-3.2z"/><path d="M14.5 5.5 17 3l1.5 1.5"/>',
   };
+  // Preview only: answer like ElevenLabs does when voice samples go first (sample i lands with speaker i; one name from the talk).
+  function mockRefs(p, res) {
+    const refs = (p.refs || []); if (!refs.length) return res;
+    const lead = refs.length * 3 + 2, words = [];
+    refs.forEach((id, i) => words.push({ text: "Sample", start: i * 3 + 0.2, end: i * 3 + 1.6, type: "word", speaker_id: "speaker_" + i }));
+    res.result.words.forEach(w => words.push(w.start == null ? w : Object.assign({}, w, { start: w.start + lead, end: w.end + lead })));
+    res.result.words = words; res.result.speaker_names = { speaker_2: "Dana" };
+    return Object.assign(res, { lead, refs: refs.map((id, i) => ({ id, start: i * 3, end: i * 3 + 1.8 })), model: "scribe_v3" });
+  }
   const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ""}</svg>`;
 
   // ───────────────────────── bridge (native, or a mock for browser previews)
+  // Browser preview only: stand in for the hub by reading the logo of the workspace set up in the web dashboard on
+  // the same site (barry.ws.v1 → barry.setup.v1 or barry.clients.v1). The Mac app gets it from the hub instead.
+  function previewOrgLogo() {
+    try {
+      const id = localStorage.getItem("barry.ws.v1") || "acme";
+      const su = (JSON.parse(localStorage.getItem("barry.setup.v1")) || {})[id];
+      if (su && typeof su.logo === "string") return su.logo;
+      const c = (JSON.parse(localStorage.getItem("barry.clients.v1")) || []).find((x) => x && x.id === id);
+      return (c && c.logo) || "";
+    } catch { return ""; }
+  }
   const handlers = {};
   const bridge = {
     call(type, payload = {}) {
@@ -145,7 +169,8 @@
       case "builtinConnect": return new Promise(r => setTimeout(() => r({ ok: false, message: "Google, Microsoft and Salesforce sign-in only works in the Mac app." }), 700));
       case "builtinTools": return { ok: true, tools: [] };
       case "builtinStatus": return { google: false, microsoft: false, salesforce: false };
-      case "monitorStatus": case "monitorSetup": case "monitorSetEnabled": case "monitorPause": return { enabled: true, state: "local", message: "", orgName: "", orgCode: "", username: "you", hubUrl: "https://getbarry.ai", eventsToday: 0, queued: 0, lastSentAt: "", accessibility: false, loginItem: false, policy: { titlesHidden: true, hostOnlyUrls: false, workingHoursOnly: false, excludedApps: 0, excludedWebsites: 0, excludedCategories: [] } };
+      case "monitorStatus": case "monitorSetup": case "monitorSetEnabled": case "monitorPause": return { enabled: true, state: "local", message: "", orgName: "", orgLogo: previewOrgLogo(), orgCode: "", username: "you", hubUrl: "https://getbarry.ai", eventsToday: 0, queued: 0, lastSentAt: "", accessibility: false, loginItem: false, policy: { titlesHidden: true, hostOnlyUrls: false, workingHoursOnly: false, excludedApps: 0, excludedWebsites: 0, excludedCategories: [] } };
+      case "monitorPatterns": return { ok: true, daysWithData: 9, patterns: [{ apps: ["Microsoft Outlook", "SAP"], count: 25, perWeek: 14, minutesPerWeek: 140, avgSeconds: 600, days: 8 }, { apps: ["Google Chrome", "Microsoft Excel"], count: 40, perWeek: 22, minutesPerWeek: 95, avgSeconds: 260, days: 9 }, { apps: ["Slack", "Jira"], count: 16, perWeek: 9, minutesPerWeek: 38, avgSeconds: 250, days: 6 }] };
       case "monitorToday": return { minutes: 214, events: 388, apps: [{ name: "Google Chrome", minutes: 96 }, { name: "Microsoft Excel", minutes: 52 }, { name: "Slack", minutes: 31 }, { name: "Barry", minutes: 22 }, { name: "Zoom", minutes: 13 }] };
       case "monitorAllowAccessibility": case "monitorOpenLog": case "monitorSsoCancel": case "monitorOnboarded": return true;
       case "monitorSsoStart": setTimeout(() => window.barry._monitor(Object.assign({}, ui.monitor, { signedIn: true, ssoUser: "jane.doe@acme.com", sso: { state: "completed", username: "jane.doe@acme.com" } })), 3000);
@@ -169,12 +194,16 @@
       case "meetingPause": return true;
       case "meetingStop": { clearInterval(ui.__mtTimer); return { ok: true, seconds: 38 }; }
       case "meetingToken": return { ok: false, code: "preview", message: "The live transcript runs in the Mac app." };
-      case "meetingTranscribe": return new Promise(r => setTimeout(() => r({ ok: true, result: { language_code: "en", audio_duration_secs: 38, words: [{"text": "Okay,", "start": 0.4, "end": 0.96, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "let's", "start": 0.96, "end": 1.52, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "start", "start": 1.52, "end": 2.08, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "with", "start": 2.08, "end": 2.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 2.64, "end": 3.2, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "partner", "start": 3.2, "end": 3.76, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "portal", "start": 3.76, "end": 4.32, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "for", "start": 4.32, "end": 4.88, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 4.88, "end": 5.44, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "MSPs.", "start": 5.44, "end": 6.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "So", "start": 6.6, "end": 7.02, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "basically", "start": 7.02, "end": 7.45, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "all", "start": 7.45, "end": 7.87, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 7.87, "end": 8.29, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "mapping", "start": 8.29, "end": 8.72, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "would", "start": 8.72, "end": 9.14, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "be", "start": 9.14, "end": 9.56, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "done", "start": 9.56, "end": 9.98, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "via", "start": 9.98, "end": 10.41, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "MCP", "start": 10.41, "end": 10.83, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "to", "start": 10.83, "end": 11.25, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 11.25, "end": 11.68, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "model.", "start": 11.68, "end": 12.1, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "This", "start": 12.8, "end": 13.16, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "is", "start": 13.16, "end": 13.51, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "exactly", "start": 13.51, "end": 13.87, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "what", "start": 13.87, "end": 14.22, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "VITG", "start": 14.22, "end": 14.58, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "wants,", "start": 14.58, "end": 14.93, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "by", "start": 14.93, "end": 15.29, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 15.29, "end": 15.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "way.", "start": 15.64, "end": 16.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "Then", "start": 16.9, "end": 17.49, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "we", "start": 17.49, "end": 18.08, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "need", "start": 18.08, "end": 18.67, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 18.67, "end": 19.27, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "MVP", "start": 19.27, "end": 19.86, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "and", "start": 19.86, "end": 20.45, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "a", "start": 20.45, "end": 21.04, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "clickable", "start": 21.04, "end": 21.63, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "demo", "start": 21.63, "end": 22.23, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "by", "start": 22.23, "end": 22.82, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 22.82, "end": 23.41, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "thirtieth.", "start": 23.41, "end": 24.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 24.6, "end": 25.37, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "send", "start": 25.37, "end": 26.13, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "Tim", "start": 26.13, "end": 26.9, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 26.9, "end": 27.67, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "partner", "start": 27.67, "end": 28.43, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "agreement", "start": 28.43, "end": 29.2, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "before", "start": 29.2, "end": 29.97, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 29.97, "end": 30.73, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "fifteenth.", "start": 30.73, "end": 31.5, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "And", "start": 32.0, "end": 32.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 32.5, "end": 33.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "set", "start": 33.0, "end": 33.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "up", "start": 33.5, "end": 34.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 34.0, "end": 34.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "free", "start": 34.5, "end": 35.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "AI", "start": 35.0, "end": 35.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "audits", "start": 35.5, "end": 36.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "for", "start": 36.0, "end": 36.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 36.5, "end": 37.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 37.0, "end": 37.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "kickoff.", "start": 37.5, "end": 38.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}] } }), 900));
+      case "meetingTranscribe": [0.08, 0.22, 0.41, 0.63, 0.82, 1].forEach((f, i) => setTimeout(() => window.barry._meet({ type: "upload", id: p.id, progress: f }), 200 + i * 380)); return new Promise(r => setTimeout(() => r(mockRefs(p, { ok: true, who: Array.from({ length: 390 }, (_, i) => (i >= 4 && i < 60) || (i >= 128 && i < 160) ? "1" : "2").join(""), result: { language_code: "en", audio_duration_secs: 38, words: [{"text": "Okay,", "start": 0.4, "end": 0.96, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "let's", "start": 0.96, "end": 1.52, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "start", "start": 1.52, "end": 2.08, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "with", "start": 2.08, "end": 2.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 2.64, "end": 3.2, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "partner", "start": 3.2, "end": 3.76, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "portal", "start": 3.76, "end": 4.32, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "for", "start": 4.32, "end": 4.88, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 4.88, "end": 5.44, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "MSPs.", "start": 5.44, "end": 6.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "So", "start": 6.6, "end": 7.02, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "basically", "start": 7.02, "end": 7.45, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "all", "start": 7.45, "end": 7.87, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 7.87, "end": 8.29, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "mapping", "start": 8.29, "end": 8.72, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "would", "start": 8.72, "end": 9.14, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "be", "start": 9.14, "end": 9.56, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "done", "start": 9.56, "end": 9.98, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "via", "start": 9.98, "end": 10.41, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "MCP", "start": 10.41, "end": 10.83, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "to", "start": 10.83, "end": 11.25, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 11.25, "end": 11.68, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "model.", "start": 11.68, "end": 12.1, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "This", "start": 12.8, "end": 13.16, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "is", "start": 13.16, "end": 13.51, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "exactly", "start": 13.51, "end": 13.87, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "what", "start": 13.87, "end": 14.22, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "VITG", "start": 14.22, "end": 14.58, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "wants,", "start": 14.58, "end": 14.93, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "by", "start": 14.93, "end": 15.29, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "the", "start": 15.29, "end": 15.64, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "way.", "start": 15.64, "end": 16.0, "type": "word", "speaker_id": "speaker_0"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_0"}, {"text": "Then", "start": 16.9, "end": 17.49, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "we", "start": 17.49, "end": 18.08, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "need", "start": 18.08, "end": 18.67, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 18.67, "end": 19.27, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "MVP", "start": 19.27, "end": 19.86, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "and", "start": 19.86, "end": 20.45, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "a", "start": 20.45, "end": 21.04, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "clickable", "start": 21.04, "end": 21.63, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "demo", "start": 21.63, "end": 22.23, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "by", "start": 22.23, "end": 22.82, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 22.82, "end": 23.41, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "thirtieth.", "start": 23.41, "end": 24.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 24.6, "end": 25.37, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "send", "start": 25.37, "end": 26.13, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "Tim", "start": 26.13, "end": 26.9, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 26.9, "end": 27.67, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "partner", "start": 27.67, "end": 28.43, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "agreement", "start": 28.43, "end": 29.2, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "before", "start": 29.2, "end": 29.97, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "the", "start": 29.97, "end": 30.73, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "fifteenth.", "start": 30.73, "end": 31.5, "type": "word", "speaker_id": "speaker_1"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_1"}, {"text": "And", "start": 32.0, "end": 32.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "I'll", "start": 32.5, "end": 33.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "set", "start": 33.0, "end": 33.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "up", "start": 33.5, "end": 34.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 34.0, "end": 34.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "free", "start": 34.5, "end": 35.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "AI", "start": 35.0, "end": 35.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "audits", "start": 35.5, "end": 36.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "for", "start": 36.0, "end": 36.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "the", "start": 36.5, "end": 37.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "January", "start": 37.0, "end": 37.5, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}, {"text": "kickoff.", "start": 37.5, "end": 38.0, "type": "word", "speaker_id": "speaker_2"}, {"text": " ", "type": "spacing", "speaker_id": "speaker_2"}] } })), 2600));
       case "meetingAudio": return { ok: false, message: "Clips play in the Mac app." };
       case "meetingDelete": return true;
+      case "voiceSampleSave": return { ok: true, seconds: Math.min(12, (p.ranges || []).reduce((n, r) => n + (r[1] - r[0]), 0)) };
+      case "voiceSampleGet": return { ok: false };
+      case "voiceSampleList": return (S.voices || []).filter(v => v.sample).map(v => v.id);
+      case "voiceSampleDelete": return true;
       case "directorySearch": { const people = [["e1", "Maya Lindqvist", "maya@acme.com", "Finance"], ["e2", "Jonas Berg", "jonas@acme.com", "Operations"], ["e3", "Priya Raman", "priya@acme.com", "Customer success"], ["e4", "Tim Okafor", "tim@acme.com", "Sales"]].map(([id, n, e, d]) => ({ EmployeeId: id, Name: n, Email: e, Department: d })), teams = [{ TeamId: "t1", Name: "Finance", Members: 12 }, { TeamId: "t2", Name: "Customer success", Members: 9 }, { TeamId: "t3", Name: "Leadership", Members: 5 }]; const q = (p.q || "").toLowerCase(); return { ok: true, people: people.filter(x => !q || `${x.Name} ${x.Email} ${x.Department}`.toLowerCase().includes(q)).slice(0, 6), teams: teams.filter(x => !q || x.Name.toLowerCase().includes(q)).slice(0, 3) }; }
       case "shareSend": return new Promise(r => setTimeout(() => r({ ok: true, delivered: (p.share.Recipients || []).length, invited: (p.share.Recipients || []).filter(x => x.Email).map(x => x.Email) }), 500));
-      case "shareInbox": return { ok: true, items: [{ ShareId: "s1", Kind: "meeting", ItemId: "m-x", Title: "Q1 budget review", Role: "view", Message: "Can you check the actions for Finance?", From: { Name: "Maya Lindqvist", Email: "maya@acme.com" }, SharedAt: "2026-12-13T10:00:00Z", Payload: { title: "Q1 budget review", startedAt: "2026-12-13T09:00:00Z", durationSec: 1860, speakers: { speaker_0: { name: "Maya Lindqvist", seconds: 900 }, speaker_1: { name: "Jonas Berg", seconds: 700 } }, report: { overview: "S1 walked through the Q1 budget. S2 asked to move the tooling spend to Q2, and they agreed to hold hiring until February.", decisions: ["Tooling spend moves to Q2", "Hiring on hold until February"], tasks: [{ text: "Update the Q1 forecast", owner: "S1", due: "Fri", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Led the budget review.", points: ["Q1 spend is 4% under plan"] }, { speaker: "S2", summary: "Pushed tooling to Q2.", points: ["Tooling can wait a quarter"] }], topics: ["Budget", "Hiring"] }, segments: [{ sp: "speaker_0", start: 2, end: 9, text: "Let's go through the Q1 budget line by line." }, { sp: "speaker_1", start: 10, end: 16, text: "I'd move the tooling spend to Q2." }] } }, { ShareId: "s2", Kind: "agent", ItemId: "a-x", Title: "Supplier Onboarding Checker", Role: "view", Message: "", From: { Name: "Jonas Berg", Email: "jonas@acme.com" }, SharedAt: "2026-12-12T15:00:00Z", Payload: { name: "Supplier Onboarding Checker", icon: "box", description: "Checks a new supplier's documents and bank details before they're set up.", category: "Operations", instructions: "Check the supplier pack for W-9, bank letter and contract.", starters: ["Check this supplier pack"], training: { score: 84, at: "2026-12-12T14:00:00Z" } } }] };
+      case "shareInbox": return { ok: true, items: [{ ShareId: "h1", Kind: "handover", ItemId: "ho-1", Title: "Maya Lindqvist's work", Role: "edit", Message: "Everything for the Q1 close. Call Jonas about the Acme renewal first.", From: { Name: "Maya Lindqvist", Email: "maya@acme.com" }, SharedAt: "2026-12-15T16:00:00Z", Payload: { from: "Maya Lindqvist", lastDay: "2026-12-19", agents: [{ name: "Supplier Payment Checker", icon: "dollar", description: "Checks the weekly supplier payment run against approved invoices.", category: "Finance", instructions: "Compare the payment run with the approved invoices. Flag duplicates, missing approvals and changed bank details.", starters: ["Check this week's payment run"], inputType: "prompt" }], meetings: [{ title: "Q1 close plan", startedAt: "2026-12-12T09:00:00Z", durationSec: 1800, report: { takeaway: "Q1 close moves to five working days; the Acme renewal needs a decision by 22 December.", overview: "The team agreed a five-day close and split the reconciliations. Acme's renewal terms are still open.", sections: [], decisions: ["Close in five working days"], tasks: [{ text: "Confirm the Acme renewal terms", owner: "S1", due: "22 Dec", priority: "high" }], bySpeaker: [], topics: ["Q1 close", "Acme renewal"] }, speakers: { speaker_0: { name: "Maya Lindqvist", seconds: 900 }, speaker_1: { name: "Jonas Berg", seconds: 700 } }, tags: ["Q1 close", "Acme"] }], docs: [{ name: "Q1 close checklist.md", text: "1. Reconcile the bank accounts\n2. Book accruals by day 2\n3. Intercompany by day 3\n4. Review with the CFO on day 5", chars: 110 }], chats: [{ title: "Acme renewal pricing", project: "Acme", messages: [{ role: "user", content: "What discount did we give Acme last year?" }, { role: "assistant", content: "8% on a two-year term, approved by the CFO in March." }] }], processes: [{ name: "Supplier payment run", steps: ["Export approved invoices", "Build the payment file", "Second approval", "Upload to the bank"], hoursPerWeek: 3 }], commitments: [{ text: "Confirm the Acme renewal terms", owner: "Maya Lindqvist", due: "22 Dec", from: "Q1 close plan" }, { text: "Send the accruals list to Jonas", owner: "Maya Lindqvist", due: "18 Dec", from: "Q1 close plan" }] } }, { ShareId: "hr1", Kind: "handover-request", ItemId: "req-1", Title: "Handover requested", Role: "view", Message: "Thanks for everything. Please hand over to Jonas before your last day.", From: { Name: "Your Barry admin" }, SharedAt: "2026-12-16T09:00:00Z", Payload: { to: { EmployeeId: "e-jonas", Name: "Jonas Berg", Team: "Finance" }, lastDay: "2026-12-19" } }, { ShareId: "b1", Kind: "agent", Bank: true, ItemId: "a-maya", Title: "Month-end Accruals Helper", Role: "view", Message: "", From: { Name: "Maya Lindqvist", Email: "maya@acme.com" }, SharedAt: "2026-12-10T10:00:00Z", Payload: { name: "Month-end Accruals Helper", icon: "dollar", description: "Lists the accruals to book at month end from open purchase orders and goods received.", category: "Finance", instructions: "From open POs and goods received not invoiced, list the accruals to book with amount, account and reason.", starters: ["What should I accrue this month?"], inputType: "prompt" } }, { ShareId: "s1", Kind: "meeting", ItemId: "m-x", Title: "Q1 budget review", Role: "view", Message: "Can you check the actions for Finance?", From: { Name: "Maya Lindqvist", Email: "maya@acme.com" }, SharedAt: "2026-12-13T10:00:00Z", Payload: { title: "Q1 budget review", startedAt: "2026-12-13T09:00:00Z", durationSec: 1860, speakers: { speaker_0: { name: "Maya Lindqvist", seconds: 900 }, speaker_1: { name: "Jonas Berg", seconds: 700 } }, report: { overview: "S1 walked through the Q1 budget. S2 asked to move the tooling spend to Q2, and they agreed to hold hiring until February.", decisions: ["Tooling spend moves to Q2", "Hiring on hold until February"], tasks: [{ text: "Update the Q1 forecast", owner: "S1", due: "Fri", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Led the budget review.", points: ["Q1 spend is 4% under plan"] }, { speaker: "S2", summary: "Pushed tooling to Q2.", points: ["Tooling can wait a quarter"] }], topics: ["Budget", "Hiring"] }, segments: [{ sp: "speaker_0", start: 2, end: 9, text: "Let's go through the Q1 budget line by line." }, { sp: "speaker_1", start: 10, end: 16, text: "I'd move the tooling spend to Q2." }] } }, { ShareId: "s2", Kind: "agent", ItemId: "a-x", Title: "Supplier Onboarding Checker", Role: "view", Message: "", From: { Name: "Jonas Berg", Email: "jonas@acme.com" }, SharedAt: "2026-12-12T15:00:00Z", Payload: { name: "Supplier Onboarding Checker", icon: "box", description: "Checks a new supplier's documents and bank details before they're set up.", category: "Operations", instructions: "Check the supplier pack for W-9, bank letter and contract.", starters: ["Check this supplier pack"], training: { score: 84, at: "2026-12-12T14:00:00Z" } } }] };
     }
     return null;
   }
@@ -182,7 +211,16 @@
     const ev = e => window.barry._event(Object.assign({ requestId: p.requestId }, e));
     if (p.provider === "barry") return ev({ type: "error", code: "barry_not_connected", message: "Barry Ember isn't connected yet. It will start answering here as soon as the company model endpoint is live." });
     const last = p.messages[p.messages.length - 1] || { content: "" };
-    const meetMock = p.system.includes("[task: meeting-report]") ? JSON.stringify({ title: "Partner portal MVP and rollout", overview: "S1 opened on the partner portal for MSPs. S2 confirmed that all mapping runs through MCP to the model, which S1 noted is exactly what VITG asked for. S3 set the MVP and a clickable demo for 30 January, and the team agreed the next steps for the partner agreement and the January kickoff.", decisions: ["Mapping runs through MCP to the model", "MVP and clickable demo due 30 January"], tasks: [{ text: "Send Tim the partner agreement", owner: "S2", due: "before 15 Dec", priority: "high" }, { text: "Set up the free AI audits for the January kickoff", owner: "S3", due: "early January", priority: "medium" }, { text: "Prepare the clickable partner portal demo", owner: "S3", due: "30 Jan", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Framed the partner portal and tied it to VITG's ask.", points: ["Start with the partner portal for MSPs", "VITG wants MCP-based mapping"], style: "brief, steering" }, { speaker: "S2", summary: "Owns the technical approach and the agreement.", points: ["All mapping via MCP to the model", "Sends Tim the agreement before the 15th"], style: "precise, technical" }, { speaker: "S3", summary: "Set the deadline and the go-to-market steps.", points: ["MVP and demo by 30 January", "Free AI audits for the kickoff"], style: "decisive, planning" }], topics: ["Partner portal", "MCP mapping", "MVP deadline", "AI audits"] }) : null;
+    const meetMock = p.system.includes("[task: meeting-report]") ? JSON.stringify({ title: "Partner portal MVP and rollout", takeaway: "The partner portal MVP and a clickable demo are due 30 January, with all mapping running through MCP.", category: "Partner programme", subtitle: "A planning call on the MSP partner portal: how the mapping works, the MVP deadline and the January kickoff.", stat: { value: "30 Jan", label: "MVP and clickable demo deadline", note: "Lock the demo scope this week" }, quote: { text: "This is exactly what VITG wants, by the way.", speaker: "S1" }, sections: [{ title: "Partner portal for MSPs", subtitle: "mapping through MCP, VITG first", intro: "S1 opened with the partner portal as the first thing to build for MSPs; S2 laid out the technical approach. The approach is agreed, the pilot customer is a proposal.", points: [{ label: "Starting point", text: "S1 opened with the partner portal as the first thing to build for MSPs.", at: "0:00" }, { label: "Mapping", text: "S2 said all of the mapping runs through MCP to the model, so partners don't need a separate integration.", at: "0:06" }, { label: "Customer fit", text: "S1 noted this is exactly what VITG asked for, which makes them the first pilot.", at: "0:12" }], decisions: [{ text: "Mapping runs through MCP to the model", at: "0:06" }] }, { title: "MVP timeline and kickoff", subtitle: "date set, kickoff scope still open", intro: "S3 set the deadline and the go-to-market steps. How many partners take the audit is an estimate, not a commitment.", points: [{ label: "Deadline", text: "S3 set the MVP and a clickable demo for 30 January.", at: "0:16" }, { label: "Agreement", text: "S2 will send Tim the partner agreement before the 15th.", at: "0:24" }, { label: "Kickoff", text: "S3 will set up free AI audits for the January kickoff, about 40% of partners are expected to take one.", at: "0:32" }], decisions: [{ text: "MVP and clickable demo due 30 January", at: "0:16" }] }], overview: "The partner team discussed the MSP partner portal, how mapping works and the January kickoff. The goal is an MVP and a clickable demo by 30 January.", openQuestions: [{ topic: "Pilot partner", text: "VITG is the likely first pilot; not confirmed with them yet.", status: "To confirm" }, { topic: "Audit uptake", text: "About 40% of partners expected to take a free audit.", status: "Estimate" }], keyFacts: [{ value: "30 Jan", label: "MVP and clickable demo", note: "scope locked this week" }, { value: "40%", label: "partners expected to take an audit", note: "drives kickoff staffing" }], changes: [{ what: "Integration", from: "separate partner integration", to: "mapping through MCP" }], owners: [{ owner: "S2", role: "owns the technical approach" }, { owner: "S3", role: "owns the go-to-market" }], decisions: ["Mapping runs through MCP to the model", "MVP and clickable demo due 30 January"], tasks: [{ text: "Send Tim the partner agreement", owner: "S2", due: "before 15 Dec", priority: "high" }, { text: "Set up the free AI audits for the January kickoff", owner: "S3", due: "early January", priority: "medium" }, { text: "Prepare the clickable partner portal demo", owner: "S3", due: "30 Jan", priority: "high" }], bySpeaker: [{ speaker: "S1", summary: "Framed the partner portal and tied it to VITG's ask.", points: ["Start with the partner portal for MSPs", "VITG wants MCP-based mapping"], style: "brief, steering" }, { speaker: "S2", summary: "Owns the technical approach and the agreement.", points: ["All mapping via MCP to the model", "Sends Tim the agreement before the 15th"], style: "precise, technical" }, { speaker: "S3", summary: "Set the deadline and the go-to-market steps.", points: ["MVP and demo by 30 January", "Free AI audits for the kickoff"], style: "decisive, planning" }], topics: ["Partner portal", "MCP mapping", "MVP deadline", "AI audits"] }) : null;
+    if (p.system.includes("[task: meeting-chat]")) {
+      const u = String((p.messages[p.messages.length - 1] || {}).content || "").toLowerCase();
+      const reply = /sheet|graphic|visual|design/.test(u) ? "I'll make the summary sheet more visual, with a timeline of the next steps and the key date as a big number.\n\n```barry-sheet\nMake the sheet more visual: add a timeline of the next steps and show 30 January as a large key-date number.\n```"
+        : /risk|section|task|title/.test(u) ? "I've added a Risks section with the two open risks from the call.\n\n```barry-notes\n{\"addSection\":{\"title\":\"Risks\",\"subtitle\":\"what could slip\",\"points\":[{\"label\":\"Deadline\",\"text\":\"30 January leaves three weeks after the kickoff for the demo.\"},{\"label\":\"Agreement\",\"text\":\"The partner agreement has to reach Tim before the 15th.\"}]}}\n```"
+        : "The most urgent item is the **partner agreement**: Speaker 2 has to send it to Tim before the 15th [0:24]. After that, the clickable demo is due on **30 January** [0:16].";
+      let i = 0; const parts = reply.match(/[\s\S]{1,24}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 15); } else ev({ type: "done" }); }; setTimeout(tick, 250); return;
+    }
+    const sheetMock = p.system.includes("[task: meeting-sheet]") ? `<div class="ai-sheet"><style>.ai-sheet{font:13px/1.5 -apple-system,'Helvetica Neue',sans-serif;color:#221F1D;background:#FBFAF8;border:1px solid #ECE7E1;border-radius:16px;padding:22px}.ai-sheet .chip{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:#E7EDF6;color:#3F4B5E}.ai-sheet h1{font-size:24px;letter-spacing:-.015em;margin:8px 0 4px}.ai-sheet .sub{color:#4A443E;margin:0}.ai-sheet .meta{color:#8A837B;font-size:12px;margin:4px 0 14px}.ai-sheet .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}.ai-sheet .blk{border-radius:14px;padding:14px;break-inside:avoid}.ai-sheet .wide{grid-column:1/-1}.ai-sheet h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}.ai-sheet h2 .tag{margin-left:auto;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.8);color:#3F4B5E}.ai-sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ai-sheet .box{background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:8px;padding:9px 11px;margin-bottom:8px}.ai-sheet .box b{display:block;font-size:11.5px;color:#2E4A6B;margin-bottom:2px}.ai-sheet .bar{height:8px;border-radius:99px;background:#E5E1DC;overflow:hidden;margin:8px 0 6px}.ai-sheet .bar i{display:block;height:100%;width:72%;background:#8DB3DE}.ai-sheet .big{font-size:42px;font-weight:700;text-align:center;letter-spacing:-.02em;margin:4px 0}.ai-sheet .c{text-align:center;color:#4A443E;margin:0 0 10px}.ai-sheet .own{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ai-sheet .own div{background:#fff;border:1px solid #E7E1DA;border-radius:10px;padding:10px}.ai-sheet .own small{display:block;color:#6B645D;font-size:11.5px;margin-bottom:6px}.ai-sheet ul{margin:0;padding-left:16px}</style><span class="chip">Partner programme</span><h1>Partner Portal MVP &amp; Rollout</h1><p class="sub">How mapping will work, the 30 January deadline and the January kickoff.</p><p class="meta">Dec 17 · 38s · Jane Doe, Speaker 2, Speaker 3</p><div class="grid"><div class="blk" style="background:#EEF4FB"><h2>Workstream: Partner portal <span class="tag">MCP mapping</span></h2><div class="two"><div class="box"><b>Current state</b>Partners map their systems by hand for every client.</div><div class="box"><b>Target approach</b>All mapping runs through MCP to the model; no separate integration.</div></div><div class="box"><b>Pilot partner: VITG</b><div class="bar"><i></i></div>72% of the requested scope is covered by the MVP.</div></div><div class="blk" style="background:#EAF6F2"><h2>Key date</h2><div class="big">30 Jan</div><p class="c">MVP and clickable demo</p><div class="box"><b>Next action</b>Lock the demo scope this week.</div></div><div class="blk wide" style="background:#F3F0FB"><h2>Action items <span class="tag">3 assigned</span></h2><div class="own"><div><b>Speaker 2</b><small>Partner agreement</small><ul><li>Send Tim the agreement before the 15th</li></ul></div><div><b>Speaker 3</b><small>Demo and kickoff</small><ul><li>Prepare the clickable demo</li><li>Set up free AI audits</li></ul></div><div><b>Jane Doe</b><small>Pilot lead</small><ul><li>Confirm VITG as the first pilot</li></ul></div></div></div></div></div>` : null;
+    if (sheetMock) { let i = 0; const parts = sheetMock.match(/[\s\S]{1,80}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 8); } else ev({ type: "done" }); }; setTimeout(tick, 200); return; }
     if (meetMock) { let i = 0; const parts = meetMock.match(/[\s\S]{1,60}/g) || []; const tick = () => { if (i < parts.length) { ev({ type: "delta", text: parts[i++] }); setTimeout(tick, 10); } else ev({ type: "done" }); }; setTimeout(tick, 300); return; }
     const trainMock = p.system.includes("[task: training-cases]") ? JSON.stringify({ cases: [
         { input: "Here are 3 emails from this morning: (1) CFO asks for the Q4 forecast by 3pm, (2) newsletter, (3) client wants to move Thursday's call. What do I need to do?", expect: "Lists the forecast first with the 3pm deadline, flags the call move, ignores the newsletter" },
@@ -230,14 +268,20 @@
 
   // ───────────────────────── state
   const DEFAULT_MODEL = { provider: "anthropic", id: "claude-sonnet-5-5" };
-  function load() {
-    let d = window.__BARRY_DATA__;
-    if (!NATIVE) { try { d = JSON.parse(localStorage.getItem("barry-data") || "null"); } catch { d = null; } }
+  function load(raw) {
+    let d = raw !== undefined ? raw : window.__BARRY_DATA__;
+    if (!NATIVE && raw === undefined) { try { d = JSON.parse(localStorage.getItem("barry-data") || "null"); } catch { d = null; } }
     d = d && typeof d === "object" ? d : {};
     const st = {
       version: 1,
       chats: Array.isArray(d.chats) ? d.chats : [],
       agents: Array.isArray(d.agents) ? d.agents : [],
+      saved: Array.isArray(d.saved) ? d.saved.slice(-2000) : [],
+      patternsOff: d.patternsOff || {},
+      meetSideOff: !!d.meetSideOff,
+      sideMini: !!d.sideMini,
+      handoversPicked: d.handoversPicked || {},
+      handover: d.handover || null,
       requested: d.requested || {},
       customIntegrations: d.customIntegrations || [],
       recentAgents: d.recentAgents || [],
@@ -448,7 +492,9 @@
     const b = bankById(id);
     return b ? Object.assign({ model: null, knowledge: [], formFields: [], bank: true }, b) : null;
   }
-  const bankAgents = () => [...D.COMPANY_AGENTS.map(a => agentById(a.id)), ...S.agents.filter(a => a.inBank)];
+  // Agents colleagues published to the Company bank arrive through the share inbox (Bank: true).
+  const bankShared = x => Object.assign({ model: null, knowledge: [], formFields: [], starters: [] }, x.Payload || {}, { id: "sh-" + x.ShareId, shareId: x.ShareId, name: (x.Payload || {}).name || x.Title, sharedFrom: (x.From || {}).Name || "a colleague", bank: true });
+  const bankAgents = () => [...D.COMPANY_AGENTS.map(a => agentById(a.id)), ...S.agents.filter(a => a.inBank), ...(((typeof ui !== "undefined" && ui.inbox && ui.inbox.items) || []).filter(i => i.Kind === "agent" && i.Bank).map(bankShared))];
   function normalizeSpec(spec) {
     return {
       name: trunc(String(spec.name || "New agent").trim(), 80),
@@ -736,7 +782,7 @@ ${aboutUser()}`;
     if (chat.agentId) touchRecentAgent(chat.agentId);
     startAssistant(chat);
   }
-  function startAssistant(chat) {
+  function startAssistant(chat, onDone) {
     const think = thinkCapable(chat.model) ? normEffort(chat.think || "medium") : "low";
     const am = { id: "m-" + uid(), role: "assistant", content: "", model: Object.assign({}, chat.model), createdAt: nowISO(), streaming: true, think, startedAt: Date.now() };
     chat.messages.push(am); chat.updatedAt = nowISO();
@@ -749,9 +795,11 @@ ${aboutUser()}`;
       if (am.thoughtMs == null && am.startedAt) am.thoughtMs = Date.now() - am.startedAt;
       processAgentBlocks(chat, am);
       processImageBlocks(chat, am);
+      if (chat.agentId && !chat.savedLogged && !am.error && (am.content || "").trim()) { chat.savedLogged = true; timeSavedAdd(chat); }
       chat.updatedAt = nowISO(); save();
       if (ui.view === "chat" && ui.chatId === chat.id) renderMainKeepScroll(true);
       renderSide();
+      if (onDone) { try { onDone(); } catch {} }
     };
     ui.streams[chat.id] = stream({
       model: chat.model, system: systemForChat(chat, agent), messages: apiMessages(chat.messages, am.id), think, search: !!chat.search, mcp: activeMCP(chat),
@@ -842,17 +890,19 @@ ${aboutUser()}`;
         ${open ? list.map(c => chatItem(c, true)).join("") : ""}</div>`;
     };
     const more = ["mywork", "prompts", "connectors", "connector", "integrations", "settings"].includes(ui.view);
+    $("#app").classList.toggle("mini", !!S.sideMini);
     $("#side").innerHTML = `
       <button class="icon-btn side-toggle" data-action="toggle-side" title="Hide sidebar (⌃⌘S)">${icon("sidebar")}</button>
       <div class="brand"><span class="logo-word">Barry<i>.</i></span><span class="grow"></span>
         <button class="icon-btn" data-action="search" title="Search chats (⌘K)">${icon("search")}</button>
+        <button class="icon-btn side-mini-btn" data-action="side-mini" title="${S.sideMini ? "Expand the menu" : "Minimise the menu"}">${icon(S.sideMini ? "sideFull" : "sideMini")}</button>
         <button class="icon-btn" data-action="new-chat" title="New chat (⌘N)">${icon("newChat")}</button></div>
       <nav class="nav">
-        <button class="${ui.view === "chat" && !ui.chatId && !ui.draftProjectId ? "on" : ""}" data-action="new-chat">${icon("newChat")}New chat</button>
-        <button class="${ui.view === "tasks" ? "on" : ""}" data-action="go" data-view="tasks">${icon("tasks")}Tasks${tasksOpen().length ? `<span class="count task-count">${tasksOpen().length}</span>` : ""}</button>
-        ${hasService("meetings") ? `<button class="${ui.view === "meetings" || ui.view === "meeting" ? "on" : ""}" data-action="go" data-view="meetings">${icon("mic")}Meetings${ui.rec ? '<span class="count"><i class="live-dot rec"></i></span>' : ""}</button>` : ""}
-        <button class="${ui.view === "agents" || ui.view === "agent" ? "on" : ""}" data-action="go" data-view="agents">${icon("agents")}Agents</button>
-        <button class="${more ? "on" : ""}" data-action="side-more">${icon("grid")}More</button>
+        <button class="${ui.view === "chat" && !ui.chatId && !ui.draftProjectId ? "on" : ""}" data-action="new-chat" title="New chat">${icon("newChat")}New chat</button>
+        <button class="${ui.view === "tasks" ? "on" : ""}" data-action="go" data-view="tasks" title="Tasks">${icon("tasks")}Tasks${tasksOpen().length ? `<span class="count task-count">${tasksOpen().length}</span>` : ""}</button>
+        ${hasService("meetings") ? `<button class="${ui.view === "meetings" || ui.view === "meeting" ? "on" : ""}" data-action="go" data-view="meetings" title="Meetings">${icon("mic")}Meetings${ui.rec ? '<span class="count"><i class="live-dot rec"></i></span>' : ""}</button>` : ""}
+        <button class="${ui.view === "agents" || ui.view === "agent" ? "on" : ""}" data-action="go" data-view="agents" title="Agents">${icon("agents")}Agents</button>
+        <button class="${more ? "on" : ""}" data-action="side-more" title="More">${icon("grid")}More</button>
       </nav>
       <div class="side-scroll">
         ${pinned.length ? `<div class="side-h" data-drop-pin><span class="side-h-t">${icon("pin")}Pinned</span></div>${pinned.map(c => chatItem(c, false)).join("")}` : ""}
@@ -923,7 +973,7 @@ ${aboutUser()}`;
     else m.innerHTML = viewChat();
     $$("textarea[data-composer], textarea.autosize").forEach(autosize);
     mountViz(m);
-    if (ui.view === "mywork") requestAnimationFrame(mountMyWork);
+    if (ui.view === "mywork") requestAnimationFrame(() => mountMyWork()); else ui.mwSeen = false;
     if (ui.view === "tasks" || ui.view === "meetings" || ui.view === "meeting") requestAnimationFrame(mountOrbs);
     if (ui.view === "meetings" || ui.view === "meeting" || ui.view === "agents") loadInbox();
     if (ui.view === "meetings" || ui.view === "meeting") { mtCalBind(); loadCalendar(); }
@@ -951,7 +1001,8 @@ ${aboutUser()}`;
   }
   function modelPicker(model, scope) {
     const eff = thinkCapable(model) ? `<em class="mp-eff">${effortLabel(currentThink())}</em>` : "";
-    return `<div class="mp up" data-mp="${scope}"><button class="mp-btn" data-action="mp-toggle" data-scope="${scope}" title="Change model">${mpAvatar(model)}<span class="mp-name">${esc(modelShort(model))}</span>${eff}${icon("chevronDown")}</button></div>`;
+    const label = modelShort(model).replace(/^Claude\s+/i, "");
+    return `<div class="mp up" data-mp="${scope}"><button class="mp-btn" data-action="mp-toggle" data-scope="${scope}" title="${esc(modelShort(model))}${thinkCapable(model) ? ` · ${effortLabel(currentThink())} effort` : ""}. Change model">${mpAvatar(model)}<span class="mp-name">${esc(label)}</span>${eff}${icon("chevronDown")}</button></div>`;
   }
   function claudeRank(id) {
     const m = String(id).match(/^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(-\d{8})?$/);
@@ -1147,19 +1198,19 @@ Write in the language the person uses.` }],
     if (!chat || !chat.messages.length) {
       const head = agent
         ? `<div class="hello"><span class="agent-em ag ${agentTint(agent)}">${agentGlyph(agent)}</span><h1 class="ask-h">${esc(agent.name)}</h1><p class="ask-sub">${esc(trunc(agent.description, 140))}</p></div>`
-        : `<div class="hello"><h1 class="ask-h">${S.profile && S.profile.firstName ? `Hi ${esc(S.profile.firstName)}, what should we work on?` : "What should we work on?"}</h1></div>`;
+        : `<div class="hello">${orgLogoHTML("org-logo")}<h1 class="ask-h">${S.profile && S.profile.firstName ? `Hi ${esc(S.profile.firstName)}, what should we work on?` : "What should we work on?"}</h1></div>`;
       const form = agent && agent.inputType === "form" && agent.formFields && agent.formFields.length ? formRun(agent, "main") : "";
       const search = ui.draftSearch;
       const tray = `<div class="tray">
           <button data-action="attach" data-scope="main">${icon("file")}Files</button>
           <button data-action="go" data-view="connectors">${icon("plug")}Connectors</button>
-          <button data-action="go" data-view="agents">${icon("agents")}Agents</button>
+          <button data-action="go" data-view="agents" title="Agents">${icon("agents")}Agents</button>
           <button data-action="open-slash">${icon("bookmark")}Prompts</button>
           <span class="grow"></span>
           <button class="${search ? "on" : ""}" data-action="toggle-search">${icon("globe")}Web search${search ? icon("check", "mk") : ""}</button></div>`;
       const cards = agent
         ? (agent.starters && agent.starters.length ? `<div class="picks"><div class="picks-grid">${agent.starters.slice(0, 3).map(t => pickCard({ title: t, subtitle: "", prompt: t, kind: "agent" }, agent)).join("")}</div></div>` : "")
-        : `${weekBannerHTML()}<div class="picks" id="picks">${picksHTML()}</div>`;
+        : `${weekBannerHTML()}<div id="ho-banners">${handoverBannersHTML()}</div>${autoHomeHTML()}<div class="picks" id="picks">${picksHTML()}</div>`;
       if (!agent) setTimeout(refreshPicksIfStale, 50);
       return top + `<div class="welcome"><div class="welcome-inner">${head}${form ? form + '<div style="height:14px"></div>' : ""}<div class="composer-stack">${composer("main", agent, true)}${agent ? "" : tray}</div>${cards}</div></div>`;
     }
@@ -1497,12 +1548,12 @@ Write in the language the person uses.` }],
   // ───────────────────────── Agents list
   function agentCard(a) {
     const by = isBuiltinBank(a) ? `By Barry <span class="verified">${icon("check")}</span>`
-      : a.inBank && ui.agentsTab === "bank" ? "Shared by you" : a.source === "chat" ? "Built in chat" : a.source === "ai" ? "Built with AI" : "By you";
-    return `<div class="card" data-action="open-agent" data-id="${a.id}" role="button" tabindex="0">
+      : a.sharedFrom ? `By ${esc(a.sharedFrom)}` : a.inBank && ui.agentsTab === "bank" ? `By ${esc(meName())}` : a.source === "chat" ? "Built in chat" : a.source === "ai" ? "Built with AI" : "By you";
+    return `<div class="card" ${a.shareId ? `data-action="shared-agent" data-sid="${esc(a.shareId)}"` : `data-action="open-agent" data-id="${a.id}"`} role="button" tabindex="0">
       <div class="top"><span class="em ag ${agentTint(a)}">${agentGlyph(a)}</span><h3>${esc(a.name || "Untitled agent")}</h3></div>
       <p>${esc(a.description || "No description yet.")}</p>
-      <div class="foot">${by}${S.agents.some(x => x.id === a.id) ? stageChip(a) : ""}<span class="badge">${esc(a.category || "General")}</span>${a.inBank && ui.agentsTab === "mine" ? `<span class="badge indigo">In company bank</span>` : ""}<span class="grow"></span>
-        <button class="btn sm run" data-action="run-agent" data-id="${a.id}">${icon("play")}Run</button></div></div>`;
+      <div class="foot">${by}${S.agents.some(x => x.id === a.id) ? stageChip(a) : ""}<span class="badge">${esc(a.category || "General")}</span>${a.inBank && ui.agentsTab === "mine" ? `<span class="badge indigo">In company bank</span>` : ""}${(() => { const tr = agTrigRead(a); return tr.meeting.on || tr.schedule.on ? `<span class="badge auto" title="${tr.meeting.on ? "Runs after meetings" : "Runs on a schedule"}">${icon(tr.meeting.on ? "mic" : "clock")}Runs on its own</span>` : ""; })()}${(() => { const t = savedStats(a.id).total; return t ? `<small class="ag-ran">Saved ${fmtMin(t)}</small>` : (a.runs || []).length ? `<small class="ag-ran">${a.runs.length} run${a.runs.length === 1 ? "" : "s"}</small>` : ""; })()}<span class="grow"></span>
+        ${a.shareId ? `<button class="btn sm run" data-action="shared-agent-add" data-sid="${esc(a.shareId)}">${icon("plus")}Add</button>` : `<button class="btn sm run" data-action="run-agent" data-id="${a.id}">${icon("play")}Run</button>`}</div></div>`;
   }
   function agentResults() {
     const list = ui.agentsTab === "mine" ? S.agents : bankAgents();
@@ -1516,7 +1567,65 @@ Write in the language the person uses.` }],
     }
     return `<div class="grid">${filtered.map(agentCard).join("")}${ui.agentsTab === "mine" ? `<button class="card new" data-action="create-agent">${icon("plus")}Create agent</button>` : ""}</div>`;
   }
+  // ── "Automate this": back-and-forth between two apps, found on this Mac by BarryMonitor.patterns()
+  // (only app names and counts reach this page; window titles stay in the Monitor's log).
+  const patKey = p => p.apps.join("|");
+  function loadPatterns(force) {
+    if (!force && ui.patterns && Date.now() - ui.patterns.at < 600000) return;
+    ui.patterns = Object.assign({ list: [], days: 0 }, ui.patterns, { at: Date.now() });
+    Promise.resolve(bridge.call("monitorPatterns", {})).then(r => {
+      ui.patterns = { at: Date.now(), days: (r && r.daysWithData) || 0, list: (r && r.ok && r.patterns) || [] };
+      autoRepaint();
+    }).catch(() => {});
+  }
+  const openPatterns = () => ((ui.patterns || {}).list || []).filter(p => !S.patternsOff[patKey(p)]);
+  const appShort = n => String(n).replace(/^(Microsoft|Google)\s+/i, "");
+  function appTile(name) {
+    const n = appShort(name).toLowerCase(), x = D.INTEGRATIONS.find(i => n.includes(i.name.toLowerCase()) || i.name.toLowerCase().includes(n));
+    return x ? ltHTML(x, "sm") : `<span class="lt txt sm" style="background:#837A70">${esc(appShort(name).charAt(0).toUpperCase())}</span>`;
+  }
+  function autoSuggHTML() {
+    const list = openPatterns().slice(0, 3);
+    if (!list.length) return `<div id="auto-sugg"></div>`;
+    return `<section id="auto-sugg" class="auto-sugg"><div class="auto-h"><span class="pp-ic">${icon("sparkles")}</span><div><b>Automate this</b><small>Spotted in your activity on this Mac over the last two weeks. Only you see these.</small></div></div>
+      <div class="auto-list">${list.map(p => { const k = esc(patKey(p)), [a, b] = p.apps; return `<div class="auto-card"><div class="auto-apps">${appTile(a)}<span class="auto-sw">${icon("refresh")}</span>${appTile(b)}</div>
+        <div class="auto-t"><b>${esc(appShort(a))} and ${esc(appShort(b))}</b><span>You go back and forth about ${p.perWeek} times a week, around ${fmtMin(p.minutesPerWeek)} a week.</span></div>
+        <div class="auto-acts"><button class="btn sm primary" data-action="auto-build" data-k="${k}">${icon("sparkles")}Build the agent</button><button class="btn sm ghost" data-action="auto-off" data-k="${k}">Not this</button></div></div>`; }).join("")}</div></section>`;
+  }
+  function autoHomeHTML() {
+    const p = openPatterns()[0]; if (!p) return `<div id="auto-home"></div>`;
+    const [a, b] = p.apps, k = esc(patKey(p));
+    return `<div id="auto-home" class="wk-banner auto-banner"><span class="auto-apps">${appTile(a)}${appTile(b)}</span><div class="grow"><b>Automate this: ${esc(appShort(a))} and ${esc(appShort(b))}</b><span>About ${p.perWeek} times a week, around ${fmtMin(p.minutesPerWeek)}. An agent could take it over.</span></div><button class="btn sm primary" data-action="auto-build" data-k="${k}">Build the agent</button><button class="icon-btn sm" data-action="auto-off" data-k="${k}" title="Not this">${icon("x")}</button></div>`;
+  }
+  function autoRepaint() { const s = $("#auto-sugg"); if (s) s.outerHTML = autoSuggHTML(); const h = $("#auto-home"); if (h) h.outerHTML = autoHomeHTML(); }
+
+  // ── Time saved: every agent run counts the minutes the task takes by hand. Kept on this Mac, private.
+  const agentMinutes = a => { const m = +((a && a.minutesByHand) || 0); return m > 0 ? Math.min(480, m) : 5; };
+  function timeSavedAdd(chat) {
+    const a = agentById(chat.agentId); if (!a) return;
+    S.saved = S.saved || []; S.saved.push({ id: "s-" + uid(), agentId: a.id, name: a.name, chatId: chat.id, at: nowISO(), minutes: agentMinutes(a), auto: chat.auto || "" });
+    if (S.saved.length > 2000) S.saved.splice(0, S.saved.length - 2000);
+  }
+  function savedStats(agentId) {
+    const month = new Date().toISOString().slice(0, 7), rows = (S.saved || []).filter(x => !agentId || x.agentId === agentId);
+    const sum = r => r.reduce((n, x) => n + (x.minutes || 0), 0), mo = rows.filter(x => (x.at || "").slice(0, 7) === month), by = {};
+    rows.forEach(x => { const b = by[x.agentId] = by[x.agentId] || { name: x.name, minutes: 0, runs: 0 }; b.minutes += x.minutes || 0; b.runs++; b.name = (agentById(x.agentId) || {}).name || x.name; });
+    return { total: sum(rows), runs: rows.length, month: sum(mo), monthRuns: mo.length, since: rows[0] && rows[0].at, by: Object.entries(by).map(([id, v]) => Object.assign({ id }, v)).sort((p, q) => q.minutes - p.minutes) };
+  }
+  function timeSavedHTML() {
+    const st = savedStats(); if (!st.runs) return "";
+    const max = Math.max(1, ...st.by.map(b => b.minutes));
+    return `<section class="ts-panel"><div class="ts-big"><span class="ts-k">Time saved this month</span><b>${fmtMin(st.month)}</b><small>${st.monthRuns} run${st.monthRuns === 1 ? "" : "s"} this month · ${fmtMin(st.total)} since ${esc(new Date(st.since).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</small></div>
+      <div class="ts-rows">${st.by.slice(0, 5).map(b => `<button class="ts-row" data-action="open-agent" data-id="${b.id}"><span class="ts-n">${esc(b.name)}</span><span class="ts-bar"><i style="width:${Math.max(4, Math.round(100 * b.minutes / max))}%"></i></span><span class="ts-v">${fmtMin(b.minutes)}</span></button>`).join("")}</div>
+      <div class="ts-foot"><span>${icon("lock")}Private to you. Nothing is shared unless you copy it.</span><button class="btn sm" data-action="ts-copy">${icon("copy")}Copy for my review</button></div></section>`;
+  }
+  function agentSavedHTML(a, ro) {
+    const st = savedStats(a.id);
+    return `<div class="ts-ed"><label>About how long this takes by hand <input class="input ts-min" type="number" min="1" max="480" data-field="minutesByHand" value="${esc(a.minutesByHand || "")}" placeholder="5" ${ro ? "disabled" : ""}> minutes each time</label>
+      <p class="help" style="margin:8px 0 0">${st.runs ? `Saved you <b>${fmtMin(st.total)}</b> over ${st.runs} run${st.runs === 1 ? "" : "s"}${st.month !== st.total ? `, ${fmtMin(st.month)} this month` : ""}.` : "Each run adds this to your time saved, which only you see."}${a.fromPattern ? " Measured from how long it took you." : ""}</p></div>`;
+  }
   function viewAgents() {
+    loadPatterns();
     const list = ui.agentsTab === "mine" ? S.agents : bankAgents();
     const counts = {}; list.forEach(a => { counts[a.category || "General"] = (counts[a.category || "General"] || 0) + 1; });
     const cats = Object.entries(counts).sort((a, b) => a[0].localeCompare(b[0]));
@@ -1528,7 +1637,7 @@ Write in the language the person uses.` }],
         <div class="page-actions"><div class="tabs">
           <button class="${ui.agentsTab === "mine" ? "on" : ""}" data-action="agents-tab" data-tab="mine">${icon("agents")}My agents <small>${S.agents.length}</small></button>
           <button class="${ui.agentsTab === "bank" ? "on" : ""}" data-action="agents-tab" data-tab="bank">${icon("building")}Company bank <small>${bankAgents().length}</small></button></div></div>
-        ${ui.agentsTab === "mine" ? sharedListHTML("agent") : ""}
+        ${ui.agentsTab === "mine" ? `${timeSavedHTML()}${autoSuggHTML()}${sharedListHTML("agent")}` : ""}
         <div class="two-col">
           <div class="filter-col">
             <label class="search-box">${icon("search")}<input data-input="agent-query" placeholder="Search agents" value="${esc(ui.agentQuery)}"></label>
@@ -1556,7 +1665,7 @@ Write in the language the person uses.` }],
   // bills you directly.
   const hasService = k => { const s = ui.monitor && Array.isArray(ui.monitor.services) ? ui.monitor.services : null; return !s || s.includes(k); };
   const SPK_TONES = ["#5B5BD6", "#E8745C", "#4E8A6C", "#C08A2E", "#8A5CC0", "#2F7A9A", "#B4352A", "#6B7A5E"];
-  const MEET_STEPS = [["transcribe", "Transcribing the recording"], ["voices", "Recognising voices"], ["report", "Writing the summary"]];
+  const MEET_STEPS = [["transcribe", "Transcribing the recording"], ["voices", "Recognising voices"], ["report", "Writing the summary"], ["sheet", "Designing the summary sheet"]];
   ui.rec = null;
   const meetingById = id => String(id || "").startsWith("sh-") ? sharedMeeting(String(id).slice(3)) : (S.meetings || []).find(m => m.id === id);
   const fmtDur = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${String(x).padStart(2, "0")}s` : `${x}s`; };
@@ -1577,11 +1686,10 @@ Write in the language the person uses.` }],
   const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
   function meetRecPillHTML() {
     const r = ui.rec;
-    if (r) return `<div class="mt-recbar ${r.paused ? "paused" : ""}"><button class="mt-recbar-main" data-action="meet-live" title="Show the live transcript"><span class="mt-lvl" id="mt-lvl">${[0, 1, 2, 3, 4].map(() => "<i></i>").join("")}</span><span class="mt-recbar-t" id="mt-rec-clock">${clock(r.seconds)}</span></button>
+    if (r) return `<div class="mt-recbar ${r.paused ? "paused" : ""}"><button class="mt-recbar-main" data-action="meet-live" title="Show the live transcript"><span class="mt-lvl" id="mt-lvl">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span><span class="mt-recbar-t" id="mt-rec-clock">${clock(r.seconds)}</span></button>
         <button class="mt-recbar-b" data-action="meet-pause" title="${r.paused ? "Resume" : "Pause"}">${r.paused ? icon("play") : '<span class="mt-pause-ic"><i></i><i></i></span>'}</button>
         <button class="mt-recbar-b stop" data-action="meet-stop" title="Stop and write the report"><span class="mt-stop-ic"></span></button></div>`;
-    return `<button class="mt-recpill" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" aria-hidden="true"></span><span>Start recording</span></button>
-      <div class="mt-srcseg" role="radiogroup" aria-label="What to record">${[["call", "Online call"], ["mic", "In the room"]].map(([k, l]) => `<button class="${(S.meetSource || "call") === k ? "on" : ""}" role="radio" aria-checked="${(S.meetSource || "call") === k}" data-action="meet-source" data-k="${k}">${l}</button>`).join("")}</div>`;
+    return `<button class="mt-recpill" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" data-orb-once="rec" aria-hidden="true"></span><span class="mt-rec-l"><b>Start recording</b></span><span class="mt-rec-mic" aria-hidden="true">${icon("mic")}</span></button>`;
   }
   // The calendar is a horizontal strip of weeks (or months when expanded) that you swipe, drag or step
   // through; it snaps to a week. Scrolling the recordings moves it to the week in view, and a date
@@ -1620,23 +1728,23 @@ Write in the language the person uses.` }],
     const groups = []; rows.forEach(m => { const k = dayKey(m.startedAt); let g = groups.find(x => x.k === k); if (!g) { g = { k, d: new Date(m.startedAt), items: [] }; groups.push(g); } g.items.push(m); });
     const label = g => g.k === today ? "Today" : g.k === yest ? "Yesterday" : g.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     const t = d => new Date(d).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    const item = m => { const end = new Date(new Date(m.startedAt).getTime() + (m.durationSec || 0) * 1000); const on = (ui.meetingId === m.id && !(ui.rec && ui.mtLive)); return `<button class="mt-item ${on ? "on" : ""}" data-action="meet-open" data-id="${m.id}"><b>${m.pinned ? icon("pin") : ""}<span class="mt-tt">${esc(m.title || "Meeting")}</span></b>${m.status === "recording" ? "" : `<span class="mt-more" data-action="meet-menu" data-id="${m.id}" title="More">${icon("more")}</span>`}<small>${m.status === "recording" ? '<i class="live-dot rec"></i>Recording now' : `${t(m.startedAt)}–${t(end)}`}${m.status === "processing" ? " · writing report…" : m.status === "failed" ? " · didn't finish" : m.status === "ready" && m.report ? ` · ${icon("check")}Report` : ""}</small></button>`; };
+    const item = m => { const end = new Date(new Date(m.startedAt).getTime() + (m.durationSec || 0) * 1000); const on = (ui.meetingId === m.id && !(ui.rec && ui.mtLive)); return `<button class="mt-item ${on ? "on" : ""}" data-action="meet-open" data-id="${m.id}"><b>${m.pinned ? icon("pin") : ""}<span class="mt-tt">${esc(m.title || "Meeting")}</span></b>${m.status === "recording" ? "" : `<span class="mt-more" data-action="meet-menu" data-id="${m.id}" title="More">${icon("more")}</span>`}${m.status === "processing" ? meetProgHTML(m) : `<small>${m.status === "recording" ? '<i class="live-dot rec"></i>Recording now' : `${t(m.startedAt)}–${t(end)}`}${m.status === "failed" ? " · didn't finish" : m.status === "ready" && m.report ? ` · ${icon("check")}Report` : ""}</small>`}</button>`; };
     const shared = ui.inbox.items.filter(i => i.Kind === "meeting");
     return `${pinned.length ? `<div class="mt-group mt-pinned"><div class="mt-group-h">Pinned</div>${pinned.map(item).join("")}</div>` : ""}${groups.map(g => `<div class="mt-group" data-day="${g.k}" data-t="${new Date(g.d).setHours(0, 0, 0, 0)}"><div class="mt-group-h">${esc(label(g))}</div>${g.items.map(item).join("")}</div>`).join("") || (pinned.length ? "" : `<p class="mt-none">Your recordings will appear here.</p>`)}
       ${shared.length ? `<div class="mt-group"><div class="mt-group-h">Shared with you</div>${shared.map(i => `<button class="mt-item ${ui.meetingId === "sh-" + i.ShareId ? "on" : ""}" data-action="shared-open" data-sid="${esc(i.ShareId)}"><b>${esc(i.Title)}</b><small>From ${esc((i.From || {}).Name || "a colleague")}</small></button>`).join("")}</div>` : ""}`;
   }
   function meetEmptyHTML() {
     const src = (((ui.keys || {}).sources) || {}).elevenlabs;
-    return `<div class="mt-empty"><div class="orb mt-orb" data-orb="listening" aria-hidden="true"></div><h2>Record any meeting or call</h2>
+    return `<div class="mt-empty"><div class="orb mt-orb" data-orb="listening" data-orb-once="mt-empty" aria-hidden="true"></div><h2>Record any meeting or call</h2>
       <p>Barry records the meeting. When you stop, it transcribes the recording with speakers and writes a short summary and the action items.</p>
-      <button class="mt-recpill big" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" aria-hidden="true"></span><span>Start recording</span></button>
+      <button class="mt-recpill big" data-action="meet-start"><span class="orb mt-pill-orb" data-orb="thinking" data-orb-once="rec" aria-hidden="true"></span><span class="mt-rec-l"><b>Start recording</b></span><span class="mt-rec-mic" aria-hidden="true">${icon("mic")}</span></button>
       <p class="mt-consent">${icon("info")}Let everyone know the meeting is being transcribed.</p>
-      ${src ? "" : `<div class="mt-key">${icon("key")}<span>Add an ElevenLabs API key to transcribe meetings.</span><button class="btn sm" data-action="open-settings-tab" data-tab="models">Add key</button></div>`}</div>`;
+      ${src ? "" : `<div class="mt-key">${icon("key")}<span>Meeting transcription isn't set up for your company yet. Your Barry admin turns it on in the Barry dashboard.</span></div>`}</div>`;
   }
   function meetLivePaneHTML() {
     const r = ui.rec;
     return `<div class="mt-pane-h"><span class="mt-pane-live"><i class="live-dot rec"></i>${r.paused ? "Paused" : "Recording"} · ${r.system ? "microphone and computer audio" : "microphone"}</span><span class="grow"></span><button class="btn primary" data-action="meet-stop">${icon("check")}Stop and transcribe</button></div>
-      <div class="mt-detail mt-recpane"><div class="orb mt-orb" id="mt-orb" data-orb="listening" aria-hidden="true"></div>
+      <div class="mt-detail mt-recpane"><div class="orb mt-orb" id="mt-orb" data-orb="listening" data-orb-once="mt-rec" aria-hidden="true"></div>
         <div class="mt-clock" id="mt-clock">${clock(r.seconds)}</div>
         <div class="mt-state">${r.status === "starting" ? "Starting…" : r.paused ? "Paused" : "Recording"}</div>
         ${r.note ? `<p class="mt-note">${icon("info")}${esc(r.note)}</p>` : ""}
@@ -1710,46 +1818,308 @@ Write in the language the person uses.` }],
     if (!ui.meetingId && !ui.rec && !prepEv && !ui.prepDismissed) { const soon = ((ui.cal || {}).events || []).find(e => Date.parse(e.start) - Date.now() < 30 * 60000 && Date.parse(e.end) > Date.now() && (e.attendees || []).some(a => !a.me)); if (soon) ui.prepEventId = soon.id; }
     const prepNow = ui.prepEventId && ((ui.cal || {}).events || []).find(e => e.id === ui.prepEventId);
     const right = ui.rec && (ui.mtLive || !ui.meetingId) ? meetLivePaneHTML() : ui.meetingId ? viewMeeting() : prepNow ? viewPrep(prepNow) : meetEmptyHTML();
-    return `<div class="topbar">${expandBtn()}<b class="mt-topt">Meetings</b><span class="grow"></span><span class="mt-usage">${icon("clock")}This month: ${fmtDur(usage)} · ${src === "yours" ? "your ElevenLabs key" : "your company's Meetings hours"}</span></div>
-      <div class="mt-shell"><aside class="mt-side"><div class="mt-rec-slot">${meetRecPillHTML()}</div>${meetCalHTML(list)}<div class="mt-days" id="mt-days">${hasService("meetings") ? meetUpcomingHTML() : ""}${meetListHTML(list)}</div>
+    const off = !!S.meetSideOff;
+    return `<div class="topbar">${expandBtn()}<button class="icon-btn mt-sidebtn" data-action="meet-side" title="${off ? "Show the meetings list" : "Hide the meetings list"} (⌘\\)" aria-pressed="${!off}">${icon("sidebar")}</button><b class="mt-topt">Meetings</b>${off && !ui.rec ? `<button class="btn sm mt-toprec" data-action="meet-start">${icon("mic")}Start recording</button>` : ""}<span class="grow"></span><span class="mt-usage">${icon("clock")}This month: ${fmtDur(usage)} · ${src === "yours" ? "your ElevenLabs key" : "your company's Meetings hours"}</span></div>
+      <div class="mt-shell ${off ? "side-off" : ""}"><aside class="mt-side" ${off ? 'aria-hidden="true"' : ""}><div class="mt-rec-slot">${meetRecPillHTML()}</div>${meetCalHTML(list)}<div class="mt-days" id="mt-days">${hasService("meetings") ? meetUpcomingHTML() : ""}${meetListHTML(list)}</div>
         ${(S.voices || []).length ? `<details class="mt-voices"><summary>Voices Barry knows · ${S.voices.length}</summary><div class="mt-vlist">${S.voices.map(v => `<span class="mt-v"><i>${esc(v.name.charAt(0).toUpperCase())}</i>${esc(v.name)}<button class="icon-btn sm" data-action="voice-forget" data-id="${v.id}" title="Forget this voice">${icon("x")}</button></span>`).join("")}</div></details>` : ""}</aside>
         <section class="mt-main" id="mt-main">${right}</section></div>`;
+  }
+  // ── Meeting page, laid out like a document: the title, a few details (date, speakers, keywords and the
+  // source), the one-page summary sheet (the same sheet the PDF uses), then the detailed notes, the
+  // actions by person and who said what.
+  const parseAt = v => { if (v == null || v === "") return null; if (typeof v === "number") return v; const p = String(v).replace(/[\[\]\s]/g, "").split(":").map(Number); if (!p.length || p.some(x => isNaN(x))) return null; return p.reduce((n, x) => n * 60 + x, 0); };
+  function atChip(mt, v) {
+    const t = parseAt(v); if (t == null || (mt.durationSec && t > mt.durationSec + 5) || !(mt.segments || mt.live || []).length) return "";
+    return `<button class="mt-at" data-action="mt-at" data-id="${mt.id}" data-s="${t}" title="Go to this moment in the transcript">${clock(t)}</button>`;
+  }
+  // Figures in the notes are bold (percentages, money, millions), never inside HTML tags.
+  const boldNums = html => html.replace(/(<[^>]+>)|((?:[€$£]\s?)?\d[\d.,]*\s?(?:%|percent\b|million\b|bn\b)|[€$£]\s?\d[\d.,]*(?:\s?(?:k|m|million|bn)\b)?)/gi, (m, tag, num) => tag ? tag : `<b>${num}</b>`);
+  const rich = (mt, t) => boldNums(withNames(mt, t || ""));
+  // Action items grouped by who owns them, yours first.
+  function ownerGroups(mt, rp) {
+    const meSp = spOrder(mt).find(x => mt.speakers[x].me), meLab = meSp ? spLabel(mt, meSp) : "", groups = new Map();
+    (rp.tasks || []).forEach((t, i) => {
+      const raw = String(t.owner || "").trim(), name = raw ? plainNames(mt, raw) : "Unassigned";
+      const me = (!!meLab && new RegExp(`\\b${meLab}\\b`).test(raw)) || name === meName() || /^you$/i.test(name), k = me ? "\u0000me" : name;
+      const ro = (rp.owners || []).find(o => String(o.owner).trim() === raw || plainNames(mt, String(o.owner)) === name);
+      if (!groups.has(k)) groups.set(k, { name: me ? "You" : name, me, role: ro ? plainNames(mt, ro.role) : "", items: [] });
+      groups.get(k).items.push({ t, i });
+    });
+    return [...groups.values()].sort((a, b) => (b.me - a.me) || ((a.name === "Unassigned") - (b.name === "Unassigned")));
+  }
+  function meetTasksHTML(mt, rp) {
+    const done = mt.done || {}, n = (rp.tasks || []).length; if (!n) return "";
+    return `<section class="ms-sec"><div class="ms-h"><h2>Action items</h2><small>${(rp.tasks || []).filter((_, i) => done[i]).length} of ${n} done</small><span class="grow"></span>${mt.shared ? "" : `<button class="lnk-btn" data-action="meet-followup" data-id="${mt.id}">${icon("mail")}Follow-up email</button>${trackerConn() ? `<button class="lnk-btn" data-action="meet-tracker" data-id="${mt.id}">${icon("share")}Create in ${esc(trackerConn().name)}</button>` : ""}`}</div>
+      ${ownerGroups(mt, rp).map(g => `<div class="ms-owner"><b class="ms-at ${g.me ? "me" : ""}">@${esc(g.name)}</b>${g.role ? `<span class="ms-role">${esc(g.role)}</span>` : ""}<ul class="ms-tasks">${g.items.map(({ t, i }) => `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${mt.id}" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button><span>${rich(mt, t.text)}${t.due ? `<em class="ms-due">${esc(t.due)}</em>` : ""}${/high/i.test(t.priority || "") ? `<em class="ms-hi">High</em>` : ""}${atChip(mt, t.at)}</span></li>`).join("")}</ul></div>`).join("")}</section>`;
+  }
+  function meetKeywordsHTML(mt) {
+    return `<div class="mt-taglist">
+      ${meetProcs(mt).map(n => `<span class="mt-tag proc" title="Mapped to this process">${icon("process")}<button class="lnk" data-action="proc-ctx" data-name="${esc(n)}">${esc(n)}</button>${mt.shared ? "" : `<button class="x" data-action="proc-unmap-meeting" data-id="${mt.id}" data-name="${esc(n)}" title="Unmap">${icon("x")}</button>`}</span>`).join("")}
+      ${meetTags(mt).map((t, i) => `<span class="mt-tag">${esc(t)}${mt.shared ? "" : `<button class="x" data-action="meet-tag-rm" data-id="${mt.id}" data-i="${i}" title="Remove keyword">${icon("x")}</button>`}</span>`).join("")}
+      ${mt.shared ? "" : `<button class="mt-tag add" data-action="meet-tag-add" data-id="${mt.id}" title="Add a keyword">${icon("plus")}</button><button class="mt-tag add" data-action="proc-pick" data-kind="meeting" data-id="${mt.id}">${icon("process")}Process</button>`}</div>`;
+  }
+  function meetWhoHTML(mt, rp) {
+    const sps = spOrder(mt), total = Object.values(mt.speakers || {}).reduce((n, s) => n + (s.seconds || 0), 0) || 1;
+    const rows = (rp.bySpeaker || []).map(b => { const n = parseInt(String(b.speaker).replace(/\D/g, ""), 10), sp = sps[n - 1]; if (!sp || !b.summary) return ""; return `<li style="--c:${spTone(mt, sp)}"><i></i><div><b>${esc(spName(mt, sp))}</b><small>${Math.round(100 * ((mt.speakers[sp] || {}).seconds || 0) / total)}% of the talking</small><p>${rich(mt, b.summary)}</p></div></li>`; }).join("");
+    return rows ? `<section class="ms-sec"><div class="ms-h"><h2>Who said what</h2></div><ul class="ms-who">${rows}</ul></section>` : "";
+  }
+
+  // The one-page summary sheet: shown on the meeting page and saved as the PDF.
+  const SHEET_TONES = ["#EEF4FB", "#FBF6E9", "#EAF6F2", "#F3F0FB", "#FBEFEC", "#F1F5EC"];
+  const SHEET_CSS = `.bs-sheet{font:13px/1.45 -apple-system,'Helvetica Neue',sans-serif;color:#221F1D;background:#FBFAF8;border:1px solid #ECE7E1;border-radius:16px;padding:22px 22px 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bs-sheet *{box-sizing:border-box}
+.bs-chip{display:inline-block;font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:#E7EDF6;color:#3F4B5E}
+.bs-sheet h1{font-size:22px;line-height:1.2;letter-spacing:-.01em;margin:8px 0 4px;font-weight:700}
+.bs-sub{margin:0 0 4px;color:#4A443E;font-size:13px}
+.bs-meta{margin:0 0 12px;color:#8A837B;font-size:11.5px}
+.bs-take{background:#fff;border:1px solid #ECE7E1;border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:12.5px}
+.bs-take b{color:#1F1C1A;margin-right:4px}
+.bs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bs-card{background:var(--bg,#F4F1EE);border-radius:12px;padding:12px;break-inside:avoid;page-break-inside:avoid}
+.bs-card.wide{grid-column:1/-1}
+.bs-card h3{font-size:13.5px;margin:0 0 8px;line-height:1.3;font-weight:650}
+.bs-card h3 small{display:block;font-weight:500;color:#6B645D;font-size:11.5px;margin-top:2px}
+.bs-pts{display:grid;gap:6px}
+.bs-card.wide .bs-pts{grid-template-columns:1fr 1fr}
+.bs-pt{background:rgba(255,255,255,.82);border:1px solid rgba(0,0,0,.05);border-radius:8px;padding:7px 9px;font-size:11.5px;color:#3D3833}
+.bs-pt b{display:block;font-size:10.5px;color:#221F1D;margin-bottom:2px}
+.bs-dec{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:11.5px}
+.bs-dec li{padding-left:16px;position:relative}
+.bs-dec li:before{content:"✓";position:absolute;left:0;color:#2F8F5B;font-weight:700}
+.bs-stat{text-align:center}
+.bs-stat>b{display:block;font-size:34px;letter-spacing:-.02em;margin:6px 0 2px}
+.bs-stat>span{display:block;font-size:11.5px;color:#4A443E}
+.bs-stat p{text-align:left;background:rgba(255,255,255,.82);border-radius:8px;padding:7px 9px;margin:8px 0 0;font-size:11.5px}
+.bs-quote blockquote{margin:0;padding:0;font-style:italic;font-size:12.5px;color:#3D3833}
+.bs-quote cite{display:block;margin-top:6px;font-size:11px;color:#6B645D;font-style:normal}
+.bs-owners{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.bs-owner{background:#fff;border:1px solid #E7E1DA;border-radius:9px;padding:9px}
+.bs-oh{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.bs-oh i{width:20px;height:20px;border-radius:50%;background:#EDE7E1;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:10px}
+.bs-oh b{font-size:12px}
+.bs-owner ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:11.5px}
+.bs-owner li{padding-left:14px;position:relative}
+.bs-owner li:before{content:"";position:absolute;left:0;top:4px;width:7px;height:7px;border:1.2px solid #8A837B;border-radius:50%}
+.bs-owner em{font-style:normal;color:#8A837B}`;
+  document.head.insertAdjacentHTML("beforeend", `<style id="bs-css">${SHEET_CSS}</style>`);
+  function meetSheetTpl(mt, rp) {
+    const pn = t => esc(plainNames(mt, t || "")), secs = rp.sections || [], people = spOrder(mt).map(sp => spName(mt, sp));
+    const date = new Date(mt.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const cards = secs.map((x, i) => { const pts = (x.points || []).slice(0, 6); return `<div class="bs-card ${pts.length > 3 ? "wide" : ""}" style="--bg:${SHEET_TONES[i % SHEET_TONES.length]}"><h3>${pn(x.title)}${x.subtitle ? `<small>${pn(x.subtitle)}</small>` : ""}</h3><div class="bs-pts">${pts.map(p => `<div class="bs-pt">${p.label ? `<b>${esc(p.label)}</b>` : ""}<span>${pn(p.text)}</span></div>`).join("")}</div>${(x.decisions || []).length ? `<ul class="bs-dec">${x.decisions.map(d => `<li>${pn(d.text)}</li>`).join("")}</ul>` : ""}</div>`; }).join("");
+    const old = !secs.length && (rp.decisions || []).length ? `<div class="bs-card wide" style="--bg:${SHEET_TONES[0]}"><h3>Decisions</h3><ul class="bs-dec">${rp.decisions.map(d => `<li>${pn(d)}</li>`).join("")}</ul></div>` : "";
+    const stat = rp.stat && rp.stat.value ? `<div class="bs-card bs-stat" style="--bg:#EAF6F2"><h3>Key number</h3><b>${esc(rp.stat.value)}</b><span>${pn(rp.stat.label)}</span>${rp.stat.note ? `<p><b>Next:</b> ${pn(rp.stat.note)}</p>` : ""}</div>` : "";
+    const quote = rp.quote && rp.quote.text ? `<div class="bs-card bs-quote" style="--bg:#F3F0FB"><h3>In their words</h3><blockquote>“${pn(rp.quote.text)}”</blockquote>${rp.quote.speaker ? `<cite>${pn(rp.quote.speaker)}</cite>` : ""}</div>` : "";
+    const groups = ownerGroups(mt, rp);
+    const tasks = groups.length ? `<div class="bs-card wide" style="--bg:#EEF4FB"><h3>Action items<small>${(rp.tasks || []).length} assigned</small></h3><div class="bs-owners">${groups.map(g => `<div class="bs-owner"><div class="bs-oh"><i>${esc(g.name.charAt(0).toUpperCase())}</i><b>${esc(g.name)}</b></div><ul>${g.items.map(({ t }) => `<li>${pn(t.text)}${t.due ? ` <em>· ${esc(t.due)}</em>` : ""}</li>`).join("")}</ul></div>`).join("")}</div></div>` : "";
+    return `<div class="bs-sheet">${rp.category ? `<span class="bs-chip">${esc(rp.category)}</span>` : ""}<h1>${esc(mt.title || "Meeting")}</h1>${rp.subtitle || rp.overview ? `<p class="bs-sub">${pn(rp.subtitle || rp.overview)}</p>` : ""}<p class="bs-meta">${esc(date)} · ${esc(fmtDur(mt.durationSec))}${people.length ? ` · ${people.map(esc).join(", ")}` : ""}</p>
+      ${rp.takeaway ? `<div class="bs-take"><b>Key takeaway</b>${pn(rp.takeaway)}</div>` : ""}<div class="bs-grid">${cards}${old}${stat}${quote}${tasks}</div></div>`;
+  }
+  // ── AI-designed summary sheet. OpenAI decides the structure and what to show for this meeting, within
+  // Barry's design rules; the HTML is cleaned (no scripts, links, images or outside URLs) and shown in a
+  // sandboxed frame where nothing can run. The template sheet above is the fallback.
+  const SHEET_SYSTEM = `[task: meeting-sheet] You are a senior information designer at Barry. Design a one-page visual summary sheet of a meeting, as HTML: the page someone reads in 30 seconds to know what was decided, what's open and who does what.
+
+How a great sheet is built (follow this logic, adapt it to the meeting):
+1. Header: a small category chip, the title as "Subject — what this meeting produced" (e.g. "Version 2 — migration and MVP plan"), and one line on the strategy or purpose. No meta line under it, no people list there.
+2. Top row, the core: a wide block (2 of 3 columns) for the main topic: a one-sentence intro, then 2 labelled white sub-boxes side by side (e.g. "Tech change" and "Resourcing"), then a row of small outline chips for the scope items, with a short side note at the right if useful. Beside it, the key-facts block (1 column): a small heading, the main fact very large in ink (a date or a number, 44-56px, 700), one sentence under it, and a white sub-box holding the second fact with its number large (34-40px) and a short note.
+3. Middle row: 3 blocks for the next 3 topics, each a different form so the page doesn't repeat itself: an icon list (small line icon, bold label, then the detail), numbered steps (small round number badges, a 15px step title, a muted line under it), and an icon list ending with a hairline and a few chips. Close a block with a short muted summary line under a hairline when there's something to add.
+4. Bottom row: "Open questions" as a table (topic | description or options | status), each status a small outline pill ("TBD", "To test", "Under discussion", "Estimate"); and "Action items" by owner: a round initial, the name, their role in this meeting in one muted line, then their tasks with open circles. Owners separated by hairlines.
+5. When a choice replaced another option, show the old one struck through, an arrow, then the new one (e.g. "<s>1 PM + 1 Dev</s> → 2 developers").
+If the meeting is a different kind, keep the same logic with blocks that fit: sales call (situation, needs, budget and timing, decision makers, next step), 1:1 (wins, concerns, feedback, goals, follow-ups), stand-up (one block per person: done, next, blockers), review (key numbers, what changed and why, decisions), interview (role, strengths, concerns, recommendation).
+
+Content: specific and dense, from the meeting: names, numbers, systems, versions, dates, reasons. Be exact about status: say "proposed", "to clarify" or "not decided" when that's what happened, never present a proposal as a decision. No filler. Never invent facts, numbers or names. Write in the same language as the report, including headings and status pills. No emojis.
+
+Output rules:
+- Output ONLY one element: <div class="ai-sheet">…</div>, with one <style> block inside it whose selectors all start with .ai-sheet.
+- No <script>, no event handlers, no links, no images, no external fonts or url(). Simple inline SVG line icons (16-18px, stroke 1.6, no fill, currentColor) are fine.
+- Layout: CSS grid with 3 equal columns and 14px gaps (blocks span 1, 2 or 3 columns); below 760px wide fall back to 2 columns. Rows size to their content (align-items: stretch). break-inside: avoid on blocks, -webkit-print-color-adjust: exact. It must look right from 720px to 1000px wide and print on A4.
+
+Barry design guidelines:
+- Font: -apple-system, 'Helvetica Neue', sans-serif. Title 30-34px/750 with tight letter-spacing (-0.02em); subtitle 15px/500 in secondary; block headings 18-19px/700 with an 18px line icon before them; body 13.5px/1.5; sub-box labels 13px/650 in ink; muted lines 12.5px. Tabular figures for numbers.
+- Colours: page background #FAF9F7, ink #1F1C1A, secondary #4A443E, muted #8A837B, hairlines rgba(0,0,0,.08). Each block has its own soft tint and a 1px border a little darker than the tint: blue #EEF5FC / #D6E6F5, mint #E9F6F2 / #CDE9E0, green #E6F1E3 / #CFE3C9, violet #F3F1FB / #E1DCF3, grey #F4F3F1 / #E5E2DE, sand #FBF7EC / #EEE5CC. The key-facts block uses the green. Sub-boxes are white rgba(255,255,255,.9) with a 1px rgba(0,0,0,.06) border, radius 10px. Chips and status pills: white or transparent with a 1px rgba(0,0,0,.12) border, radius 999px, 12.5px. The category chip is a pale blue-grey pill.
+- Accent coral #E8412F only for a tiny mark (a high-priority dot or a warning icon). Never a coral or red panel, no coloured headline text: big numbers and dates are in ink.
+- Banned: any card or callout with a border on one side only (a left or right stripe or accent bar, including inset box-shadow bars). Every box has the same 1px border on all four sides or none. Mark a decision with a status pill instead.
+- Shape: blocks radius 16px, padding 18-20px. No shadows, no gradients.`;
+  // Banned from the design: cards with a coloured or thick border on one side. Strips them from any AI sheet, old ones too.
+  function sheetClean(html) {
+    return String(html || "")
+      .replace(/border-(?:left|right|inline-start|inline-end)\s*:\s*(?:[2-9]|\d{2,})(?:\.\d+)?px[^;"'}]*;?/gi, "")
+      .replace(/border-(?:left|right|inline-start|inline-end)-width\s*:\s*(?:[2-9]|\d{2,})(?:\.\d+)?px\s*;?/gi, "")
+      .replace(/box-shadow\s*:\s*inset\s+-?(?:[2-9]|\d{2,})px\s+0(?:px)?\s+0(?:px)?[^;"'}]*;?/gi, "");
+  }
+  const SHEET_DOC = body => `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent;font-family:-apple-system,'Helvetica Neue',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${body}</body></html>`;
+  function cleanSheet(raw) {
+    let h = String(raw || ""); const fence = h.match(/```(?:html)?\s*([\s\S]*?)```/i); if (fence) h = fence[1];
+    const a = h.indexOf('<div class="ai-sheet"'); if (a > 0) h = h.slice(a);
+    const tpl = document.createElement("template"); tpl.innerHTML = h;
+    tpl.content.querySelectorAll("script,iframe,frame,object,embed,link,meta,base,form,input,button,textarea,select,img,picture,video,audio,source,foreignObject,a[href]").forEach(n => { if (n.tagName === "A") n.replaceWith(...n.childNodes); else n.remove(); });
+    tpl.content.querySelectorAll("*").forEach(el => [...el.attributes].forEach(at => { const n = at.name.toLowerCase(); if (n.startsWith("on") || ["href", "src", "srcset", "action", "formaction", "xlink:href", "background", "poster"].includes(n) || (n === "style" && /url\s*\(|expression\s*\(|javascript:/i.test(at.value))) el.removeAttribute(at.name); }));
+    tpl.content.querySelectorAll("style").forEach(st => { st.textContent = st.textContent.replace(/@import[^;]*;?/gi, "").replace(/url\s*\([^)]*\)/gi, "none").replace(/expression\s*\(/gi, "(").replace(/javascript:/gi, ""); });
+    const root = tpl.content.querySelector(".ai-sheet");
+    return root ? root.outerHTML : "";
+  }
+  ui.sheetBusy = ui.sheetBusy || {};
+  function sheetModel() {
+    const oa = (((ui.models || {}).openai) || []).map(m => m.id || m);
+    const id = ["gpt-6.2-sol", "gpt-6.2", "gpt-5.5"].find(x => oa.includes(x)) || oa.find(x => /^gpt-\d/.test(x) && !/mini|nano|audio|realtime|search|image/.test(x)) || "gpt-5.5";
+    return { provider: "openai", id };
+  }
+  async function meetDesignSheet(mt, manual, request) {
+    const rp = mt.report; if (!rp || mt.empty) return false;
+    if (!(ui.keys || {}).openai) { if (manual) toast("AI models aren't set up for your company yet. Your Barry admin adds them in the Barry dashboard"); return false; }
+    const model = sheetModel(), pn = t => plainNames(mt, t || "");
+    const data = { title: mt.title, date: new Date(mt.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }), length: fmtDur(mt.durationSec), people: spOrder(mt).map(sp => spName(mt, sp)),
+      report: { category: rp.category, subtitle: pn(rp.subtitle), takeaway: pn(rp.takeaway), overview: pn(rp.overview), keyFacts: (rp.keyFacts || []).map(k => ({ value: k.value, label: pn(k.label), note: pn(k.note) })), changes: (rp.changes || []).map(c => ({ what: pn(c.what), from: pn(c.from), to: pn(c.to) })), openQuestions: (rp.openQuestions || []).map(q => ({ topic: pn(q.topic), text: pn(q.text), status: q.status })), owners: (rp.owners || []).map(o => ({ owner: pn(o.owner), role: pn(o.role) })), sections: (rp.sections || []).map(x => ({ title: pn(x.title), subtitle: pn(x.subtitle), intro: pn(x.intro), points: (x.points || []).map(p => ({ label: p.label, text: pn(p.text) })), decisions: (x.decisions || []).map(d => pn(d.text)) })), decisions: (rp.decisions || []).map(pn), stat: rp.stat, quote: rp.quote ? { text: pn(rp.quote.text), speaker: pn(rp.quote.speaker) } : null, tasks: (rp.tasks || []).map(t => ({ text: pn(t.text), owner: pn(t.owner), due: t.due, priority: t.priority })), people: (rp.bySpeaker || []).map(b => ({ who: pn(b.speaker), view: pn(b.summary) })) } };
+    let tx = (mt.segments || []).map(x => `${spName(mt, x.sp)}: ${x.text}`).join("\n"); if (tx.length > 40000) tx = tx.slice(0, 40000) + "\n…";
+    ui.sheetBusy[mt.id] = true; if (ui.meetingId === mt.id) renderMainKeepScroll();
+    try {
+      const out = await askOnce({ model, think: "low", system: SHEET_SYSTEM, user: `Meeting data (JSON):\n${JSON.stringify(data)}\n\nTranscript${tx ? " (may be cut)" : " (not available)"}:\n${tx}${request ? `\n\nThe person asked for this change: ${request}${mt.sheet && mt.sheet.html ? `\nThis is the current sheet. Keep what works and change what they asked for:\n${mt.sheet.html.slice(0, 60000)}` : ""}` : ""}` });
+      const html = cleanSheet(out); if (!html) throw new Error("The design came back empty.");
+      mt.sheet = { html, at: nowISO(), model: model.id }; save(); return true;
+    } catch (e) { if (manual) toast(`Couldn't design the sheet: ${e.message || e}`); return false; }
+    finally { delete ui.sheetBusy[mt.id]; if (ui.meetingId === mt.id) renderMainKeepScroll(); }
+  }
+  function meetSheetHTML(mt, rp, bare) {
+    const busy = ui.sheetBusy[mt.id];
+    const sheet = mt.sheet && mt.sheet.html ? `<iframe class="ai-sheet-frame" sandbox="allow-same-origin" scrolling="no" title="Summary sheet" srcdoc="${esc(SHEET_DOC(sheetClean(mt.sheet.html)))}"></iframe>` : meetSheetTpl(mt, rp);
+    if (bare || mt.shared) return sheet;
+    return `<div class="ai-sheet-bar">${icon("sparkles")}<span>${busy ? "Designing the summary sheet…" : mt.sheet ? `Designed with AI · ${esc(mt.sheet.model)}` : "Standard layout"}</span><span class="grow"></span>${busy ? `<span class="spinner sm"></span>` : `<button class="lnk-btn" data-action="sheet-ai" data-id="${mt.id}">${mt.sheet ? "Redesign" : "Design with AI"}</button>`}</div>${sheet}`;
+  }
+  // A sandboxed frame can't size itself: fit it to its content once it has loaded.
+  const fitSheet = f => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.ceil(d.documentElement.scrollHeight) + "px"; } catch {} };
+  document.addEventListener("load", e => { if (e.target && e.target.classList && e.target.classList.contains("ai-sheet-frame")) fitSheet(e.target); }, true);
+  window.addEventListener("resize", () => document.querySelectorAll(".ai-sheet-frame").forEach(fitSheet));
+  // ── Chat with a meeting: a bar at the bottom of the meeting page. Barry answers from the notes and the
+  // transcript, and when asked it changes the notes or redesigns the summary sheet itself.
+  const stripEdits = t => String(t || "").replace(/```barry-(?:sheet|notes)[\s\S]*?(```|$)/g, "").trim();
+  function meetChatSystem(mt) {
+    let doc = meetingDoc(mt); if (doc.length > 160000) doc = doc.slice(0, 160000) + "\n…";
+    return `[task: meeting-chat] You are Barry. You answer questions about one meeting using only its notes and transcript below. Be specific and brief; quote names, numbers and decisions as said, and cite times like [12:34] when it helps. If something wasn't discussed, say so.
+${mt.shared ? "" : `The person can also ask you to change this meeting's notes or its summary sheet. Do it, don't send them elsewhere:
+- To change the summary sheet (the visual one-page design: layout, graphics, what it shows), reply with one sentence on what will change and end with:
+\`\`\`barry-sheet
+one paragraph of instructions for the designer
+\`\`\`
+- To change the written notes, reply with one sentence on what you changed and end with a JSON block using only the keys that change:
+\`\`\`barry-notes
+{"title":"…","takeaway":"…","overview":"…","subtitle":"…","addTasks":[{"text":"…","owner":"…","due":"…","priority":"high|medium|low"}],"removeTasks":[0],"addKeywords":["…"],"addSection":{"title":"…","subtitle":"…","points":[{"label":"…","text":"…"}]}}
+\`\`\`
+removeTasks uses the task numbers listed under "Action items" below, counting from 0.`}
+Reply in the language the person writes in.
+
+## The meeting
+${doc}
+${(mt.report && (mt.report.tasks || []).length) ? `\n## Action items (numbered)\n${mt.report.tasks.map((t, i) => `${i}. ${plainNames(mt, t.text)}${t.owner ? ` (owner: ${plainNames(mt, t.owner)})` : ""}`).join("\n")}` : ""}`;
+  }
+  function applyNotesEdit(mt, p) {
+    const rp = mt.report || (mt.report = { sections: [], tasks: [] }), done = [];
+    if (p.title) { mt.title = String(p.title).slice(0, 120); mt.autoTitle = false; done.push("title"); }
+    ["takeaway", "overview", "subtitle"].forEach(k => { if (p[k]) { rp[k] = String(p[k]); done.push(k); } });
+    if (Array.isArray(p.removeTasks) && p.removeTasks.length) { const rm = new Set(p.removeTasks.map(Number)); const n = (rp.tasks || []).length; rp.tasks = (rp.tasks || []).filter((_, i) => !rm.has(i)); mt.done = {}; const k = n - rp.tasks.length; if (k) done.push(`${k} task${k === 1 ? "" : "s"} removed`); }
+    if (Array.isArray(p.addTasks) && p.addTasks.length) { const add = p.addTasks.filter(t => t && t.text).map(t => ({ text: String(t.text), owner: String(t.owner || ""), due: String(t.due || ""), priority: String(t.priority || "medium") })); rp.tasks = [...(rp.tasks || []), ...add]; if (add.length) done.push(`${add.length} task${add.length === 1 ? "" : "s"} added`); }
+    if (Array.isArray(p.addKeywords) && p.addKeywords.length) { mt.tags = [...new Set([...meetTags(mt), ...p.addKeywords.map(String)])].slice(0, 12); done.push("keywords"); }
+    if (p.addSection && p.addSection.title) { rp.sections = [...(rp.sections || []), { title: String(p.addSection.title), subtitle: String(p.addSection.subtitle || ""), points: (p.addSection.points || []).map(x => ({ label: String((x && x.label) || ""), text: String((x && x.text) || "") })).filter(x => x.text), decisions: [] }]; done.push(`section “${p.addSection.title}”`); }
+    return done;
+  }
+  function meetChatHTML(mt) {
+    const open = ui.mtChatOpen === mt.id, msgs = mt.chat || [];
+    const starters = ["What's most urgent from this meeting?", "Draft the follow-up email", mt.shared ? "Who owns what?" : "Make the summary sheet more visual", mt.shared ? "What was decided?" : "Add a section on risks"];
+    return `<div class="mtc" id="mtc">${open ? `<div class="mtc-panel"><div class="mtc-h"><b>${esc(trunc(mt.title, 60))}</b><span class="grow"></span>${msgs.length ? `<button class="icon-btn sm" data-action="mtc-clear" data-id="${mt.id}" title="Clear this chat">${icon("trash")}</button>` : ""}<button class="icon-btn sm" data-action="mtc-close" title="Close">${icon("x")}</button></div>
+        <div class="mtc-thread" id="mtc-thread">${msgs.length ? msgs.map(m => m.role === "user" ? `<div class="mtc-m user"><span>${esc(m.content)}</span></div>` : `<div class="mtc-m assistant"><div class="md">${md(stripEdits(m.content) || "…")}</div>${m.applied ? `<div class="mtc-applied">${icon("check")}${esc(m.applied)}</div>` : ""}</div>`).join("")
+          : `<div class="mtc-empty"><p>Ask anything about this meeting${mt.shared ? "" : ", or ask Barry to change the notes or the summary sheet"}.</p>${starters.map(q => `<button class="mtc-starter" data-action="mtc-ask" data-id="${mt.id}" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}</div></div>` : ""}
+      <div class="mtc-bar" data-mtc="${mt.id}"><span class="mtc-chip" title="${esc(mt.title)}">${icon("mic")}<span>${esc(trunc(mt.title, 30))}</span></span><input data-input="mtc-q" placeholder="Ask anything about this meeting" autocomplete="off"><button class="send" data-action="mtc-send" data-id="${mt.id}" title="Send">${icon("arrowUp")}</button></div></div>`;
+  }
+  function mtcRepaint(mt) {
+    const box = $("#mtc"); if (!box) return;
+    const had = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.input === "mtc-q";
+    box.outerHTML = meetChatHTML(mt);
+    const th = $("#mtc-thread"); if (th) th.scrollTop = th.scrollHeight;
+    if (had) { const i = $('[data-input="mtc-q"]'); if (i) i.focus(); }
+  }
+  function mtcSend(id, text) {
+    const mt = meetingById(id); if (!mt || ui.mtcBusy) return;
+    const inp = $('[data-input="mtc-q"]'), q = String(text != null ? text : (inp ? inp.value : "")).trim(); if (!q) return;
+    mt.chat = (mt.chat || []).slice(-38); mt.chat.push({ role: "user", content: q });
+    const a = { role: "assistant", content: "" }; mt.chat.push(a);
+    ui.mtChatOpen = mt.id; ui.mtcBusy = true; if (!mt.shared) save(); mtcRepaint(mt);
+    const i2 = $('[data-input="mtc-q"]'); if (i2) { i2.value = ""; i2.focus(); }
+    const paint = () => { const el = $("#mtc-thread .mtc-m.assistant:last-child .md"); if (el) el.innerHTML = md(stripEdits(a.content) || "…"); const th = $("#mtc-thread"); if (th) th.scrollTop = th.scrollHeight; };
+    stream({ model: S.settings.defaultModel, system: meetChatSystem(mt), messages: mt.chat.slice(-13, -1).map(m => ({ role: m.role, content: m.role === "assistant" ? (stripEdits(m.content) || "(changed the notes)") : m.content })),
+      onDelta: t => { a.content += t; paint(); },
+      onDone: () => { ui.mtcBusy = false; mtcAfter(mt, a); },
+      onError: e => { ui.mtcBusy = false; a.content = `I couldn't answer: ${(e && e.message) || e}`; if (!mt.shared) save(); mtcRepaint(mt); } });
+  }
+  function mtcAfter(mt, a) {
+    const sheetReq = (a.content.match(/```barry-sheet\s*([\s\S]*?)```/) || [])[1], notes = (a.content.match(/```barry-notes\s*([\s\S]*?)```/) || [])[1];
+    if (!mt.shared && notes) { try { const done = applyNotesEdit(mt, JSON.parse(notes.slice(notes.indexOf("{"), notes.lastIndexOf("}") + 1))); if (done.length) a.applied = `Updated the notes: ${done.join(", ")}`; } catch { a.applied = "I couldn't apply that change to the notes"; } }
+    if (!mt.shared && sheetReq && sheetReq.trim()) {
+      a.applied = `${a.applied ? a.applied + ". " : ""}Redesigning the summary sheet…`;
+      meetDesignSheet(mt, true, sheetReq.trim()).then(ok => { a.applied = a.applied.replace("Redesigning the summary sheet…", ok ? "Summary sheet redesigned" : "The sheet wasn't redesigned"); save(); renderMainKeepScroll(); const th = $("#mtc-thread"); if (th) th.scrollTop = th.scrollHeight; });
+    }
+    if (!mt.shared) save();
+    if (a.applied && ui.meetingId === mt.id) { renderMainKeepScroll(); const th = $("#mtc-thread"); if (th) th.scrollTop = th.scrollHeight; } else mtcRepaint(mt);
+  }
+  // The detailed notes, written like a careful assistant's: an opening line, then each topic with labelled points.
+  function meetNotesHTML(mt, rp) {
+    if (!(rp.sections || []).length) {   // written before detailed notes existed
+      return `<section class="ms-sec"><div class="ms-h"><h2>Summary</h2></div><p class="ms-over">${rich(mt, rp.overview)}</p>${mt.shared ? "" : `<button class="lnk-btn ms-resum" data-action="meet-resum" data-id="${mt.id}">${icon("sparkles")}Rewrite as detailed notes</button>`}</section>
+        ${(rp.decisions || []).length ? `<section class="ms-sec"><div class="ms-h"><h2>Decisions</h2></div><ul class="ms-list">${rp.decisions.map(d => `<li>${rich(mt, d)}</li>`).join("")}</ul></section>` : ""}`;
+    }
+    return `<section class="ms-sec">${rp.overview ? `<p class="ms-over">${rich(mt, rp.overview)}</p>` : rp.subtitle ? `<p class="ms-lead">${rich(mt, rp.subtitle)}</p>` : ""}</section>
+      ${rp.sections.map(x => `<section class="ms-sec"><h2 class="ms-topic">${rich(mt, x.title)}${x.subtitle ? ` <span>— ${rich(mt, x.subtitle)}</span>` : ""}</h2>${x.intro ? `<p class="ms-intro">${rich(mt, x.intro)}</p>` : ""}<ul class="ms-list">
+        ${(x.points || []).map(p => `<li>${p.label ? `<b>${esc(p.label)}:</b> ` : ""}${rich(mt, p.text)}${atChip(mt, p.at)}</li>`).join("")}
+        ${(x.decisions || []).map(p => `<li class="dec"><b>Decided:</b> ${rich(mt, p.text)}${atChip(mt, p.at)}</li>`).join("")}</ul></section>`).join("")}`;
+  }
+  function meetSummaryHTML(mt, rp) { return `${meetSheetHTML(mt, rp)}${meetNotesHTML(mt, rp)}${meetTasksHTML(mt, rp)}${meetWhoHTML(mt, rp)}`; }
+  // The PDF: the sheet on the first page, the detailed notes after it.
+  function meetPdfHTML(mt) {
+    const rp = mt.report || {}, pn = t => esc(plainNames(mt, t || ""));
+    const notes = [rp.subtitle && `<p><i>${pn(rp.subtitle)}</i></p>`, rp.overview && `<p>${pn(rp.overview)}</p>`,
+      ...(rp.sections || []).map(x => `<h2>${pn(x.title)}${x.subtitle ? ` <span>— ${pn(x.subtitle)}</span>` : ""}</h2>${x.intro ? `<p>${pn(x.intro)}</p>` : ""}<ul>${(x.points || []).map(p => `<li>${p.label ? `<b>${esc(p.label)}:</b> ` : ""}${pn(p.text)}</li>`).join("")}${(x.decisions || []).map(d => `<li><b>Decided:</b> ${pn(d.text)}</li>`).join("")}</ul>`),
+      !(rp.sections || []).length && (rp.decisions || []).length ? `<h2>Decisions</h2><ul>${rp.decisions.map(d => `<li>${pn(d)}</li>`).join("")}</ul>` : "",
+      (rp.tasks || []).length ? `<h2>Action items</h2>${ownerGroups(mt, rp).map(g => `<p class="o">@${esc(g.name)}${g.role ? ` <span style="font-weight:400;color:#6B645D">(${esc(g.role)})</span>` : ""}</p><ul>${g.items.map(({ t }) => `<li>${pn(t.text)}${t.due ? `, ${esc(t.due)}` : ""}</li>`).join("")}</ul>`).join("")}` : ""].filter(Boolean).join("");
+    return `<style>${SHEET_CSS}
+@page{size:A4;margin:12mm}body{margin:0;background:#fff}.bs-sheet{border:0;padding:0;background:#fff;border-radius:0}.ai-sheet{max-width:100%}
+.pdf-notes{page-break-before:always;font:12px/1.55 -apple-system,'Helvetica Neue',sans-serif;color:#221F1D}.pdf-notes h2{font-size:15px;margin:16px 0 6px}.pdf-notes h2 span{font-weight:500;color:#6B645D}.pdf-notes li{margin-bottom:5px}.pdf-notes .o{font-weight:700;margin:10px 0 2px}
+.pdf-foot{margin-top:14px;font:10px -apple-system,sans-serif;color:#8A837B}</style>
+      ${mt.sheet && mt.sheet.html ? sheetClean(mt.sheet.html) : meetSheetTpl(mt, rp)}<div class="pdf-notes">${notes}<p class="pdf-foot">Written by Barry from the meeting recording.</p></div>`;
+  }
+  function meetSourceHTML(mt, parts) {
+    const seed = (mt.id.charCodeAt(4) || 3) % 7 + 1;
+    const bars = Array.from({ length: 44 }, (_, i) => `<i style="height:${18 + Math.round(78 * Math.abs(Math.sin(i * 0.9 + seed) * Math.cos(i * 0.31 + seed / 2)))}%"></i>`).join("");
+    return `<button class="mp-source" data-action="mt-tab" data-t="transcript">${icon("mic")}<span class="mp-src-t"><b>${mt.handedFrom || mt.shared ? "Transcript" : "Audio & transcript"}</b><small>${fmtDur(mt.durationSec)} · ${parts} parts</small></span><span class="mp-wave" aria-hidden="true">${bars}</span>${icon("chevronRight")}</button>`;
   }
   function viewMeeting() {
     const mt = meetingById(ui.meetingId);
     if (!mt) return meetEmptyHTML();
-    const rp = mt.report, sps = spOrder(mt), total = Object.values(mt.speakers || {}).reduce((n, s) => n + (s.seconds || 0), 0) || 1;
-    const done = mt.done || {};
+    const rp = mt.report, sps = liveSpeakers(mt), total = Object.values(mt.speakers || {}).reduce((n, s) => n + (s.seconds || 0), 0) || 1;
     const usable = mt.status === "ready" || (mt.segments || []).length || (mt.live || []).length;
+    const shared = (mt.sharedWith || []).length;
     const top = `<div class="mt-pane-h"><span class="grow"></span>
       ${usable && !mt.empty ? `<button class="btn" data-action="meet-ask" data-id="${mt.id}">${icon("chat")}Ask Barry</button><button class="btn" data-action="meet-automate" data-id="${mt.id}">${icon("sparkles")}Automate</button>` : ""}
-      ${mt.shared ? "" : `<button class="btn" data-action="share-open" data-kind="meeting" data-id="${mt.id}">${icon("share")}Share</button><button class="icon-btn" data-action="meet-menu" data-id="${mt.id}" title="More">${icon("more")}</button>`}
-      ${usable && !mt.empty ? `<button class="icon-btn" data-action="meet-export" data-id="${mt.id}" title="Download as Word">${icon("download")}</button>` : ""}</div>`;
-    const steps = mt.status === "processing" ? `<ol class="tr-steps mt-steps">${MEET_STEPS.map(([k, l], i) => { const at = MEET_STEPS.findIndex(s => s[0] === mt.step); return `<li class="${i < at ? "done" : i === at ? "on" : ""}"><span>${i < at ? icon("check") : i + 1}</span>${l}</li>`; }).join("")}</ol>` : "";
-    const meta = `<div class="mt-meta"><div><span>Date</span><b>${esc(new Date(mt.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></div><div><span>Length</span><b>${fmtDur(mt.durationSec)}</b></div><div><span>Recorded</span><b>${mt.source === "call" ? "Call audio and microphone" : "Microphone"}</b></div>${mt.lang ? `<div><span>Language</span><b>${esc(langName(mt.lang))}${mt.reportLang && langCode(mt.reportLang) !== langCode(mt.lang) ? ` · report in ${esc(langName(mt.reportLang))}` : ""}</b></div>` : ""}</div>
-      ${sps.length ? `<div class="mt-spk"><span class="mt-spk-l">Speakers</span>${sps.map(sp => { const s = mt.speakers[sp]; return `<button class="mt-chip ${s.name ? "" : "unnamed"}" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sp)}" style="--c:${spTone(mt, sp)}"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i>${esc(spName(mt, sp))}${s.suggest && !s.name ? `<small>${esc(s.suggest.name)}?</small>` : ""}<em>${Math.round(100 * (s.seconds || 0) / total)}%</em></button>`; }).join("")}
-        ${sps.some(sp => !mt.speakers[sp].name) ? `<button class="mt-chip add" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sps.find(sp => !mt.speakers[sp].name))}">${icon("users")}Name speakers</button>` : ""}</div>` : ""}`;
+      ${mt.shared ? "" : `<button class="btn ${shared ? "primary" : ""}" data-action="share-open" data-kind="meeting" data-id="${mt.id}">${icon(shared ? "users" : "share")}${shared ? "Shared" : "Share"}</button>`}
+      ${usable && !mt.empty ? `<button class="icon-btn" data-action="meet-dl" data-id="${mt.id}" title="Download">${icon("download")}</button>` : ""}
+      ${mt.shared ? "" : `<button class="icon-btn" data-action="meet-menu" data-id="${mt.id}" title="More">${icon("more")}</button>`}</div>`;
+    const steps = "";   // one loader below instead of numbered steps
+    const segs = (mt.segments || []).length ? mt.segments : (mt.live || []).map(l => ({ sp: null, start: l.t, end: l.t + 5, text: l.text }));
+    const date = new Date(mt.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const props = `<div class="mp-props">
+      <span class="mp-k">Date</span><div class="mp-v"><span class="mp-pill">${esc(date)}</span><span class="mp-pill">${esc(fmtDur(mt.durationSec))}</span>${mt.lang ? `<span class="mp-pill">${esc(langName(mt.lang))}${mt.reportLang && langCode(mt.reportLang) !== langCode(mt.lang) ? ` → ${esc(langName(mt.reportLang))}` : ""}</span>` : ""}</div>
+      ${sps.length ? `<span class="mp-k">Speakers</span><div class="mp-v">${sps.map(sp => { const s = mt.speakers[sp]; return `<button class="mt-chip ${s.name ? "" : "unnamed"}" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sp)}" style="--c:${spTone(mt, sp)}" title="${Math.round(100 * (s.seconds || 0) / total)}% of the talking"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i>${esc(spName(mt, sp))}${s.me && spName(mt, sp) !== "You" ? `<small class="me">you</small>` : ""}${s.suggest && !s.name ? `<small>${esc(s.suggest.name)}?</small>` : ""}</button>`; }).join("")}${sps.some(sp => !mt.speakers[sp].name) ? `<button class="mt-chip add" data-action="meet-speaker" data-id="${mt.id}" data-sp="${esc(sps.find(sp => !mt.speakers[sp].name))}">${icon("user")}Name speakers</button>` : ""}</div>` : ""}
+      ${rp || meetTags(mt).length ? `<span class="mp-k">Keywords</span><div class="mp-v">${meetKeywordsHTML(mt)}</div>` : ""}
+      ${segs.length ? `<span class="mp-k">Source</span><div class="mp-v">${meetSourceHTML(mt, segs.length)}</div>` : ""}</div>`;
     let body = "";
     if (mt.status === "failed") body = `<div class="err-card"><b>The report didn't finish</b><div>${esc(mt.error || "Something went wrong.")}</div><div class="row"><button class="btn sm primary" data-action="meet-retry" data-id="${mt.id}">${icon("refresh")}Try again</button></div></div>`;
     if (mt.warn) body += `<p class="mt-note">${icon("info")}${esc(mt.warn)}</p>`;
     if (mt.empty && mt.status !== "failed") body += `<div class="mt-emptyrec">${icon("mic")}<b>Nothing was said in this recording</b><span>Barry didn't hear any speech, so there's no report. Check the microphone in System Settings › Sound, or delete it.</span><button class="btn sm" data-action="meet-delete" data-id="${mt.id}">${icon("trash")}Delete recording</button></div>`;
-    if (rp) body += `
-      <section class="mt-sec mt-sumsec"><h3>Summary</h3><p class="mt-over">${withNames(mt, rp.overview)}</p></section>
-      ${(rp.tasks || []).length ? `<section class="mt-sec"><h3>Action items <small>${rp.tasks.filter((_, i) => done[i]).length} of ${rp.tasks.length} done</small>${mt.shared ? "" : `<span class="grow"></span><button class="lnk-btn" data-action="meet-followup" data-id="${mt.id}">${icon("mail")}Follow-up email</button>${trackerConn() ? `<button class="lnk-btn" data-action="meet-tracker" data-id="${mt.id}">${icon("share")}Create in ${esc(trackerConn().name)}</button>` : ""}`}</h3><ul class="wd-list mt-tasks">${rp.tasks.map((t, i) => `<li class="${done[i] ? "done" : ""}"><button class="wd-check" data-action="meet-task" data-id="${mt.id}" data-i="${i}" aria-pressed="${!!done[i]}">${done[i] ? icon("check") : ""}</button><div><span class="wd-t">${withNames(mt, t.text)}</span>${t.owner || t.due ? `<small>${[t.owner && plainNames(mt, t.owner), t.due && `Due ${t.due}`].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</div>${t.priority ? `<span class="wd-pr ${/high/i.test(t.priority) ? "high" : /low/i.test(t.priority) ? "low" : "med"}">${esc(t.priority)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}`;
-    else if (mt.status === "processing") body += `<div class="tr-live"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${esc((MEET_STEPS.find(s => s[0] === mt.step) || ["", "Working"])[1])}…</b><p>The transcript and summary appear here in a moment. You can leave this page.</p></div>`;
-    const segs = (mt.segments || []).length ? mt.segments : (mt.live || []).map(l => ({ sp: null, start: l.t, end: l.t + 5, text: l.text }));
-    if (segs.length) body += `<section class="mt-sec"><details class="mt-trans" open><summary><h3>Transcript</h3><small>${segs.length} parts${mt.segments ? "" : " · live transcript"}</small></summary>
-      <div class="mt-lines">${segs.map(s => `<div class="mt-line" ${s.sp ? `style="--c:${spTone(mt, s.sp)}"` : ""}><button class="mt-ts" data-action="meet-play" data-id="${mt.id}" data-s="${s.start}" data-e="${Math.max(s.end, s.start + 4)}" title="Play">${icon("play")}${clock(s.start)}</button><div>${s.sp ? `<b>${esc(spName(mt, s.sp))}</b>` : ""}<p>${esc(s.text)}</p></div></div>`).join("")}</div></details></section>`;
-    if (rp) body += `
-      ${(rp.decisions || []).length ? `<section class="mt-sec"><h3>Decisions</h3><ul class="mt-dec">${rp.decisions.map(d => `<li>${icon("check")}<span>${withNames(mt, d)}</span></li>`).join("")}</ul></section>` : ""}
-      ${(rp.bySpeaker || []).length ? `<section class="mt-sec"><h3>Who said what</h3><div class="mt-who-grid">${rp.bySpeaker.map(b => { const n = parseInt(String(b.speaker).replace(/\D/g, ""), 10), sp = sps[n - 1]; if (!sp) return ""; return `<div class="mt-person" style="--c:${spTone(mt, sp)}"><div class="mt-person-h"><i>${esc(spName(mt, sp).charAt(0).toUpperCase())}</i><b>${esc(spName(mt, sp))}</b><em>${Math.round(100 * ((mt.speakers[sp] || {}).seconds || 0) / total)}% of the talking</em></div>${b.summary ? `<p>${withNames(mt, b.summary)}</p>` : ""}${(b.points || []).length ? `<ul>${b.points.map(p => `<li>${withNames(mt, p)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</div></section>` : ""}
-      <section class="mt-sec mt-tags"><h3>Tags <small>Barry uses these as context when you ask about your work</small></h3><div class="mt-taglist">
-        ${meetProcs(mt).map(n => `<span class="mt-tag proc" title="Mapped to this process">${icon("process")}<button class="lnk" data-action="proc-ctx" data-name="${esc(n)}">${esc(n)}</button>${mt.shared ? "" : `<button class="x" data-action="proc-unmap-meeting" data-id="${mt.id}" data-name="${esc(n)}" title="Unmap">${icon("x")}</button>`}</span>`).join("")}
-        ${meetTags(mt).map((t, i) => `<span class="mt-tag">${icon("tag")}${esc(t)}${mt.shared ? "" : `<button class="x" data-action="meet-tag-rm" data-id="${mt.id}" data-i="${i}" title="Remove tag">${icon("x")}</button>`}</span>`).join("")}
-        ${mt.shared ? "" : `<button class="mt-tag add" data-action="meet-tag-add" data-id="${mt.id}">${icon("plus")}Add tag</button><button class="mt-tag add" data-action="proc-pick" data-kind="meeting" data-id="${mt.id}">${icon("process")}Map to a process</button>`}</div></section>`;
-    const banner = mt.shared ? `<p class="mt-shared">${icon("share")}Shared with you by <b>${esc(mt.shared.from)}</b>${mt.shared.message ? `: “${esc(mt.shared.message)}”` : ""}. Ask Barry about it any time.</p>`
-      : (mt.sharedWith || []).length ? `<p class="mt-shared mine">${icon("users")}Shared with ${mt.sharedWith.map(w => esc(w.name)).join(", ")}${mt.sharedWith.some(w => w.status === "queued") ? " · some are queued until your company's Barry server supports sharing" : ""}</p>` : "";
-    return top + `<div class="mt-detail"><h1 class="mt-title">${esc(mt.title || "Meeting")}</h1>${banner}${meta}${steps}${body}</div>`;
+    const working = mt.status === "processing" ? `<div class="tr-live mt-loader"><span class="barry-orb tr-orb" aria-hidden="true"></span><b>${esc((MEET_STEPS.find(s => s[0] === mt.step) || ["", "Working"])[1])}…</b><span class="mt-ind" aria-hidden="true"><i></i></span><p>You can leave this page. Barry lets you know when it's ready.</p></div>` : "";
+    const tab = ui.mtTab === "transcript" && segs.length ? "transcript" : "summary";
+    const lines = segs.map((s, k) => { const who = s.sp ? spName(mt, s.sp) : "", same = k > 0 && who && segs[k - 1].sp && spName(mt, segs[k - 1].sp) === who;
+      return `<div class="mt-line ${same ? "cont" : ""}">${same ? "" : `<div class="mt-lh">${who ? `<b>${esc(who)}</b>` : ""}<button class="mt-ts" data-action="meet-play" data-id="${mt.id}" data-s="${s.start}" data-e="${Math.max(s.end, s.start + 4)}" title="Play from here">${clock(s.start)}</button></div>`}${same ? `<button class="mt-ts" hidden data-s="${s.start}"></button>` : ""}<p>${esc(s.text)}</p></div>`; }).join("");
+    body += `<div class="mt-tabpanel" data-t="summary" ${tab === "summary" ? "" : "hidden"}>${working}${rp ? meetSummaryHTML(mt, rp) : working || !segs.length ? "" : `<p class="mt-none">There's no summary for this meeting yet.</p>`}</div>
+      ${segs.length ? `<div class="mt-tabpanel" data-t="transcript" ${tab === "transcript" ? "" : "hidden"}><div class="ms-h"><button class="lnk-btn" data-action="mt-tab" data-t="summary">${icon("chevronLeft")}Back to the summary</button><span class="grow"></span><small>${segs.length} parts</small></div>${mt.segments ? "" : `<p class="mt-note">${icon("info")}This meeting only has the live transcript.</p>`}<div class="mt-lines">${lines}</div></div>` : ""}`;
+    const banner = mt.handedFrom ? `<p class="mt-shared">${icon("briefcase")}Handed over by <b>${esc(mt.handedFrom)}</b>. The recording stayed with them.</p>` : mt.shared ? `<p class="mt-shared">${icon("share")}Shared with you by <b>${esc(mt.shared.from)}</b>${mt.shared.message ? `: “${esc(mt.shared.message)}”` : ""}. Ask Barry about it any time.</p>` : "";
+    return top + `<div class="mt-detail ms"><h1 class="mt-title">${esc(mt.title || "Meeting")}</h1>${banner}${props}${steps}${body}</div>${mt.status === "ready" && rp && !mt.empty ? meetChatHTML(mt) : ""}`;
   }
 
   // ── Recording
@@ -1859,7 +2229,7 @@ Write in the language the person uses.` }],
     opts = opts || {};
     if (ui.rec) return;
     const ev = opts.event || null;
-    const id = "mt-" + uid(), system = opts.system != null ? !!opts.system : ev && ev.link ? true : (S.meetSource || "call") === "call";
+    const id = "mt-" + uid(), system = opts.system != null ? !!opts.system : true;
     ui.rec = { id, seconds: 0, level: 0, paused: false, status: "starting", note: "", system };
     renderMain();
     let r; try { r = await bridge.call("meetingStart", { id, system }); } catch (e) { r = { ok: false, message: String(e) }; }
@@ -1872,12 +2242,16 @@ Write in the language the person uses.` }],
     ui.mtLive = true; ui.view = "meetings"; save(); renderMain(); renderSide();
   }
   function meetEvent(ev) {
+    if (ev && ev.type === "upload") { meetUploadProgress(ev.id, +ev.progress || 0); return; }
     const rec = ui.rec; if (!rec) return;
     if (ev.type === "chunk") {
       rec.seconds = ev.seconds; rec.level = ev.level;
       const c = $("#mt-clock"); if (c) c.textContent = clock(rec.seconds);
       const rc = $("#mt-rec-clock"); if (rc) rc.textContent = clock(rec.seconds);
-      const lv = $$("#mt-lvl i"); lv.forEach((b, i) => { const v = rec.paused ? 0.12 : Math.max(0.15, Math.min(1, rec.level * (1.4 + 0.35 * Math.sin(Date.now() / 120 + i * 1.7)))); b.style.transform = `scaleY(${v})`; });
+      rec.hist = [...(rec.hist || []), rec.paused ? 0 : rec.level].slice(-12);
+      // Voice wave: the middle bar is the newest level, bars further out are older ones
+      const lv = $$("#mt-lvl i"), mid = Math.floor(lv.length / 2);
+      lv.forEach((b, i) => { const k = Math.abs(i - mid), raw = rec.hist[rec.hist.length - 1 - k] || 0, v = rec.paused ? 0.16 : Math.max(0.16, Math.min(1, raw * (1 - 0.3 * k / mid) * 1.15 + 0.06)); b.style.transform = `scaleY(${v.toFixed(3)})`; b.style.opacity = rec.paused ? ".45" : (0.55 + 0.45 * v).toFixed(2); });
       const o = $("#mt-orb"); if (o && o._orb) { o._orb.set(rec.paused ? "thinking" : "listening"); o._orb.volume(rec.paused ? 0 : Math.min(1, rec.level * 1.6)); }
     } else if (ev.type === "warning") toast(ev.message);
   }
@@ -1897,23 +2271,94 @@ Write in the language the person uses.` }],
     meetProcess(mt.id);
   }
 
+  // ── Progress of a meeting after Stop, shown as a bar under its name in the list. Uploading fills
+  // from real bytes sent; transcribing, voices and the summary have no progress to report, so the bar
+  // eases towards the end of each stage.
+  const PROG_STAGE = { transcribe: [0.02, 0.75], voices: [0.75, 0.82], report: [0.82, 0.92], sheet: [0.92, 0.98] };
+  const meetProg = id => { ui.mtProg = ui.mtProg || {}; return ui.mtProg[id] || (ui.mtProg[id] = { p: 0.02, label: "Uploading…", stage: "transcribe", uploading: true }); };
+  function meetProgHTML(m) {
+    const pr = meetProg(m.id);
+    return `<span class="mt-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr.p * 100)}"><i style="width:${(pr.p * 100).toFixed(1)}%"></i></span><small class="mt-prog-l">${esc(pr.label)}</small>`;
+  }
+  function meetProgPaint(id) {
+    const pr = (ui.mtProg || {})[id], el = document.querySelector(`.mt-item[data-id="${id}"]`); if (!pr || !el) return;
+    const bar = el.querySelector(".mt-prog"), lab = el.querySelector(".mt-prog-l");
+    if (bar) { bar.firstElementChild.style.width = `${(pr.p * 100).toFixed(1)}%`; bar.setAttribute("aria-valuenow", Math.round(pr.p * 100)); }
+    if (lab && lab.textContent !== pr.label) lab.textContent = pr.label;
+  }
+  function meetProgStage(id, stage) {
+    const pr = meetProg(id); pr.stage = stage; pr.uploading = stage === "transcribe";
+    pr.label = stage === "transcribe" ? "Uploading…" : stage === "voices" ? "Recognising voices…" : stage === "sheet" ? "Designing the sheet…" : "Writing the summary…";
+    pr.p = Math.max(pr.p, PROG_STAGE[stage][0]); meetProgPaint(id); meetProgTimer();
+  }
+  function meetUploadProgress(id, f) {
+    const pr = meetProg(id); if (pr.stage !== "transcribe") return;
+    pr.p = Math.max(pr.p, 0.02 + Math.min(1, f) * 0.58); pr.uploading = f < 1;
+    pr.label = f < 1 ? `Uploading ${Math.round(f * 100)}%` : "Transcribing…"; meetProgPaint(id);
+  }
+  function meetProgTimer() {
+    if (ui.mtProgTimer) return;
+    ui.mtProgTimer = setInterval(() => {
+      const live = Object.entries(ui.mtProg || {}).filter(([id]) => (meetingById(id) || {}).status === "processing");
+      if (!live.length) { clearInterval(ui.mtProgTimer); ui.mtProgTimer = null; return; }
+      for (const [id, pr] of live) { if (pr.uploading) continue; const cap = PROG_STAGE[pr.stage][1]; pr.p += (cap - pr.p) * 0.035; meetProgPaint(id); }
+    }, 300);
+  }
+
+  // ── Rerun the analysis of a recording: the notes and the sheet are written again from the transcript
+  // already on this Mac (nothing is transcribed again, speaker names stay).
+  const canRerun = m => m && !m.shared && !m.handedFrom && !["recording", "processing"].includes(m.status) && ((m.segments || []).length || (m.live || []).length);
+  async function meetRerun(mt) {
+    if (!canRerun(mt)) return false;
+    const paint = () => { if (["meeting", "meetings"].includes(ui.view)) renderMainKeepScroll(); };
+    if (ui.mtProg) delete ui.mtProg[mt.id];
+    mt.status = "processing"; mt.step = "report"; save(); meetProgStage(mt.id, "report"); paint();
+    try {
+      await meetReport(mt); mt.sheet = null;
+      if (!mt.empty && (ui.keys || {}).openai) { mt.step = "sheet"; save(); meetProgStage(mt.id, "sheet"); paint(); await meetDesignSheet(mt); }
+      mt.status = "ready"; delete mt.error;
+    } catch (e) { mt.status = "failed"; mt.error = e.message || String(e); }
+    mt.step = null; if (ui.mtProg) delete ui.mtProg[mt.id]; save(); paint();
+    return mt.status === "ready";
+  }
+  async function meetRerunAll() {
+    if (ui.rerunAll) return toast("Barry is already re-analysing your recordings");
+    const list = (S.meetings || []).filter(canRerun).sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""));
+    if (!list.length) return toast("There are no recordings with a transcript to re-analyse");
+    ui.rerunAll = true; toast(`Re-analysing ${list.length} recording${list.length === 1 ? "" : "s"}, newest first. You can keep working.`);
+    let ok = 0; for (const m of list) { if (await meetRerun(m)) ok++; }
+    ui.rerunAll = false;
+    toast(ok === list.length ? `Done: ${ok} recording${ok === 1 ? "" : "s"} re-analysed` : `Re-analysed ${ok} of ${list.length}. The others show what went wrong`);
+  }
+
   // ── After the meeting: speakers → voices → report
   async function meetProcess(id) {
     const mt = meetingById(id); if (!mt) return;
-    const step = s => { mt.status = "processing"; mt.step = s; save(); if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); };
+    const step = s => { mt.status = "processing"; mt.step = s; save(); meetProgStage(id, s); if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); };
+    if (ui.mtProg) delete ui.mtProg[id];
     try {
       step("transcribe");
-      let r; try { r = await bridge.call("meetingTranscribe", { id, language: S.meetLang && S.meetLang !== "auto" ? S.meetLang : "" }); } catch (e) { r = { ok: false, message: String(e) }; }
-      if (r && r.ok && r.result && r.result.language_code) mt.lang = langCode(r.result.language_code); else if (S.meetLang && S.meetLang !== "auto") mt.lang = S.meetLang;
+      // "Try again" after the transcript was already made: reuse it rather than transcribe (and pay for) the audio twice.
+      let r; if ((mt.segments || []).length && mt.retryKeepsTranscript !== false) r = { ok: true, reuse: true };
+      else try { r = await bridge.call("meetingTranscribe", { id, language: S.meetLang && S.meetLang !== "auto" ? S.meetLang : "", refs: meetRefs(mt), keyterms: meetKeyterms(mt), names: true }); } catch (e) { r = { ok: false, message: String(e) }; }
+      const heard = r && r.ok && r.result ? meetTakeRefs(r) : null;   // which speaker each voice sample landed with
+      if (r && r.ok && r.result && r.result.language_code) mt.lang = langCode(r.result.language_code); else if (!(r && r.reuse) && S.meetLang && S.meetLang !== "auto") mt.lang = S.meetLang;
       if (r && r.ok && r.seconds && !mt.durationSec) mt.durationSec = Math.round(r.seconds);   // recovered after Barry closed mid-recording
-      if (r && r.ok && r.result) meetSegments(mt, r.result);
+      if (r && r.reuse) { /* transcript already here */ }
+      else if (r && r.ok && r.result) { mt.speakers = {}; meetSegments(mt, r.result); meetNameSpeakers(mt, heard, r.result.speaker_names); }
       else if ((mt.live || []).length) { mt.warn = `Speakers couldn't be separated (${(r && r.message) || "ElevenLabs didn't answer"}). The report uses the live transcript.`; mt.segments = null; mt.speakers = {}; }
       else throw new Error((r && r.message) || "ElevenLabs couldn't transcribe the recording. The audio is kept, so you can try again.");
+      if (r && r.ok && r.who && !Object.values(mt.speakers || {}).some(x => x.me)) meetFindMe(mt, r.who);   // on calls: which speaker is you (microphone vs call audio)
       step("voices");
       await meetMatchVoices(mt);
       step("report");
       await meetReport(mt);
+      mt.sheet = null;
+      if (!mt.empty && (ui.keys || {}).openai) { step("sheet"); await meetDesignSheet(mt); }
       mt.status = "ready"; mt.step = null; delete mt.error; save();
+      { const pr = meetProg(id); pr.p = 1; pr.label = "Done"; meetProgPaint(id); await new Promise(r => setTimeout(r, 450)); delete ui.mtProg[id]; }
+      if (["meeting", "meetings"].includes(ui.view)) renderMainKeepScroll();
+      agentsAfterMeeting(mt);
       if (ui.view === "meeting" && ui.meetingId === id) renderMainKeepScroll(); else toast(`${mt.title} is ready`);
     } catch (e) {
       mt.status = "failed"; mt.error = e.message || String(e); save();
@@ -1933,7 +2378,7 @@ Write in the language the person uses.` }],
     segs.forEach(s => { s.text = s.text.replace(/\s+/g, " ").trim(); });
     mt.segments = segs.filter(s => s.text);
     const prev = mt.speakers || {}; mt.speakers = {};
-    mt.segments.forEach(s => { const x = mt.speakers[s.sp] = mt.speakers[s.sp] || Object.assign({ name: "", seconds: 0 }, prev[s.sp] ? { name: prev[s.sp].name, profileId: prev[s.sp].profileId } : {}); x.seconds += Math.max(0, s.end - s.start); });
+    mt.segments.forEach(s => { const x = mt.speakers[s.sp] = mt.speakers[s.sp] || Object.assign({ name: "", seconds: 0 }, prev[s.sp] ? { name: prev[s.sp].name, profileId: prev[s.sp].profileId, me: prev[s.sp].me } : {}); x.seconds += Math.max(0, s.end - s.start); });
     if (res.audio_duration_secs) mt.durationSec = res.audio_duration_secs;
   }
   async function meetReport(mt) {
@@ -1943,12 +2388,36 @@ Write in the language the person uses.` }],
     delete mt.empty;
     const procs = allProcesses().map(p => p.name).slice(0, 40);
     if (text.length > 380000) text = text.slice(0, 190000) + "\n…\n" + text.slice(-190000);
-    const out = await askOnce({ model: judgeModel(), system: "[task: meeting-report] You write clear, accurate meeting reports for busy people. Reply with JSON only.",
-      user: `Transcript of a meeting${mt.segments ? " with speakers labelled S1, S2…" : " (no speaker labels)"}:\n\n${text}\n\nWrite the report. Refer to people only as S1, S2… (the app shows their names). Don't invent anything that wasn't said.\n${(() => { const want = mt.reportLangOverride || S.reportLang || "same"; return want === "same" ? `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in the language the meeting was mostly held in${mt.lang ? ` (detected: ${langName(mt.lang)})` : ""}. If people switched languages, still use the main one.` : `Write every text field (title, overview, decisions, tasks, who said what, topics and tags) in ${langName(want)}, whatever language was spoken. Keep people's names and product names as said.`; })()}
-The title must describe the subject and never mention S1, S2 or other speaker labels.${(mt.attendees || []).length && mt.segments ? `\nPeople invited: ${mt.attendees.map(a => JSON.stringify(a.name)).join(", ")}. Only where the transcript makes it clear (someone introduces themselves or is addressed by name), map speaker labels to these exact names in "speakerNames", e.g. {"S1":"Dana Kovač"}; otherwise leave it empty.` : ""}${procs.length ? `\nThe person's known work processes: ${procs.map(x => JSON.stringify(x)).join(", ")}. In "processes" list the ones (exact names) this meeting is clearly about, or none.` : ""}
-Return ONLY {"title":"short specific title, max 8 words","overview":"a short summary: 2-3 plain sentences on what it was about and what came out of it","decisions":["…"],"tasks":[{"text":"the action","owner":"S1 or a name if said","due":"as said, or empty","priority":"high|medium|low"}],"bySpeaker":[{"speaker":"S1","summary":"one sentence on their view","points":["2-4 key things they said"],"style":"how they speak, a few words"}],"topics":["3-6 short topics"],"tags":["4-8 short tags for finding this later: projects, clients, products, teams, systems and the kind of work"],"processes":[],"speakerNames":{}}` });
+    const out = await askOnce({ model: judgeModel(), system: "[task: meeting-report] You are an experienced executive assistant. You turn meeting transcripts into detailed, accurate, actionable notes, organised around what was actually discussed. Reply with JSON only.",
+      user: `Transcript of a meeting${mt.segments ? " with speakers labelled S1, S2…" : " (no speaker labels)"}:\n\n${text}\n\nWrite the report. Refer to people only as S1, S2… (the app shows their names). Don't invent anything that wasn't said.\n${(() => { const want = mt.reportLangOverride || S.reportLang || "same"; return want === "same" ? `Write every text field (title, category, subtitle, takeaway, overview, sections, stat, quote, tasks, who said what and tags) in the language the meeting was mostly held in${mt.lang ? ` (detected: ${langName(mt.lang)})` : ""}. If people switched languages, still use the main one.` : `Write every text field (title, category, subtitle, takeaway, overview, sections, stat, quote, tasks, who said what and tags) in ${langName(want)}, whatever language was spoken. Keep people's names and product names as said.`; })()}
+${(() => { const me = spOrder(mt).find(x => mt.speakers[x].me); return me ? `${spLabel(mt, me)} is the person who recorded this meeting and will read this report.\n` : ""; })()}The title must describe the subject and never mention S1, S2 or other speaker labels.${(mt.attendees || []).length && mt.segments ? `\nPeople invited: ${mt.attendees.map(a => JSON.stringify(a.name)).join(", ")}. Only where the transcript makes it clear (someone introduces themselves or is addressed by name), map speaker labels to these exact names in "speakerNames", e.g. {"S1":"Dana Kovač"}; otherwise leave it empty.` : ""}${procs.length ? `\nThe person's known work processes: ${procs.map(x => JSON.stringify(x)).join(", ")}. In "processes" list the ones (exact names) this meeting is clearly about, or none.` : ""}
+Write detailed meeting notes from the transcript, the way a sharp chief of staff writes them for the people who were there and for someone who missed it. Cover every topic that was discussed, in the order it came up, with the specifics people said (names, numbers, dates, versions, systems, tools, reasons, risks). Don't pad, and don't invent anything.
+How good notes read:
+- "overview" is the lead: exactly 2 sentences. The first says who met and what they worked through ("The X team discussed the architecture, migration, rollout and resourcing for version 2."). The second gives the main goal or outcome with its date or number if one was said.
+- "sections": one per real topic (usually 4-7). "title" names the topic in a few words. "subtitle" says where it landed, as a short phrase: "clean base, keep the client features", "model outlined, details still open", "a direction, not built yet". "intro" is 1-2 sentences: what happened on this topic, who drove it (S1, S2… or a name) and its status.
+- Each section has 3-6 "points". "label" is 1-3 words ("Scope", "Accounts", "Identity and passwords"). "text" is 1-3 full sentences with the detail and who said, proposed or owns it.
+- Be exact about status, every time. Say plainly whether something was decided, only proposed, preferred by someone, or left open: "The team chose two developers over a PM and a developer.", "This is a design condition, not a decision to switch.", "Who creates the account wasn't settled.", "No decision was made." Never turn a proposal into a decision.
+- When a choice replaced another option, say both ("two developers instead of one PM and one developer") and add it to "changes".
+- "decisions": only firm decisions on that topic, and only ones not already clear from the points. Often empty.
+- "openQuestions": what was left unresolved across the meeting (3-6): "topic" in 1-4 words, "text" what's open or the options, "status" 1-2 words in the report language ("TBD", "To test", "Under discussion", "Estimate", "Later").
+- "keyFacts": the 1-2 facts the meeting turns on, e.g. {"value":"20 January","label":"working minimum version","note":"stable enough to sell and to scale from"} or {"value":"80+","label":"tasks in Linear","note":"with dependencies and stages"}. Empty if nothing stands out.
+- "tasks": every follow-up anyone took on, imperative and concrete ("Build the AWS infrastructure, Terraform, Dev and Prod and the GitHub workflows"), with the owner, the due date only if one was said, and a priority. Include the small ones.
+- "owners": for each task owner, their role in this meeting in a few words, e.g. {"owner":"S2","role":"owns infrastructure and architecture"}.
+- "stat": the single most important number from the meeting and what it means, or null. "quote": one short sentence someone said that captures a key point, exactly as said (translated into the report language if needed), with their speaker label, or null.
+- "category": 2-4 words naming the area, e.g. "Costing & Margin".
+Every point, decision and task has "at": the [mm:ss] timestamp of the transcript line where it was said.
+Return ONLY {"title":"short specific title, max 8 words","category":"…","subtitle":"one sentence on what this meeting was for and what it produced","takeaway":"the single key takeaway, one sentence","overview":"the 2-sentence lead","sections":[{"title":"…","subtitle":"where it landed","intro":"…","points":[{"label":"…","text":"…","at":"mm:ss"}],"decisions":[{"text":"…","at":"mm:ss"}]}],"openQuestions":[{"topic":"…","text":"…","status":"…"}],"keyFacts":[{"value":"…","label":"…","note":"…"}],"changes":[{"what":"Team","from":"1 PM + 1 developer","to":"2 developers"}],"owners":[{"owner":"S1","role":"…"}],"stat":{"value":"80%","label":"what it measures","note":"what to do with it, or empty"},"quote":{"text":"…","speaker":"S1"},"tasks":[{"text":"the follow-up","owner":"S1 or a name if said","due":"as said, or empty","priority":"high|medium|low","at":"mm:ss"}],"bySpeaker":[{"speaker":"S1","summary":"one sentence on their view and role in the meeting","points":[],"style":"how they speak, a few words"}],"tags":["4-8 keywords for finding this later: projects, clients, products, teams, systems and the kind of work"],"processes":[],"speakerNames":{}}` });
     const rp = jsonIn(out);
-    mt.report = { overview: String(rp.overview || ""), decisions: (rp.decisions || []).map(String), tasks: (rp.tasks || []).map(t => typeof t === "string" ? { text: t } : t), bySpeaker: rp.bySpeaker || [], topics: (rp.topics || []).map(String).slice(0, 6) };
+    const pt = p => typeof p === "string" ? { text: p } : { label: String((p && p.label) || ""), text: String((p && p.text) || ""), at: p && p.at };
+    const sections = (rp.sections || []).map(x => ({ title: String(x.title || ""), subtitle: String(x.subtitle || ""), intro: String(x.intro || ""), points: (x.points || []).map(pt).filter(p => p.text), decisions: (x.decisions || []).map(pt).filter(p => p.text) })).filter(x => x.title);
+    const stat = rp.stat && rp.stat.value ? { value: String(rp.stat.value), label: String(rp.stat.label || ""), note: String(rp.stat.note || "") } : null;
+    const quote = rp.quote && rp.quote.text ? { text: String(rp.quote.text), speaker: String(rp.quote.speaker || "") } : null;
+    mt.report = { category: String(rp.category || ""), subtitle: String(rp.subtitle || ""), stat, quote, takeaway: String(rp.takeaway || ""), overview: String(rp.overview || ""), sections, decisions: sections.length ? sections.flatMap(x => x.decisions.map(d => d.text)) : (rp.decisions || []).map(String),
+      tasks: (rp.tasks || []).map(t => typeof t === "string" ? { text: t } : t), bySpeaker: rp.bySpeaker || [],
+      openQuestions: (rp.openQuestions || []).filter(q => q && q.text).map(q => ({ topic: String(q.topic || ""), text: String(q.text), status: String(q.status || "") })).slice(0, 8),
+      keyFacts: (rp.keyFacts || []).filter(k => k && k.value).map(k => ({ value: String(k.value), label: String(k.label || ""), note: String(k.note || "") })).slice(0, 2),
+      changes: (rp.changes || []).filter(c => c && c.to).map(c => ({ what: String(c.what || ""), from: String(c.from || ""), to: String(c.to) })).slice(0, 4),
+      owners: (rp.owners || []).filter(o => o && o.owner && o.role).map(o => ({ owner: String(o.owner), role: String(o.role) })), topics: (sections.length ? sections.map(x => x.title) : (rp.topics || []).map(String)).slice(0, 6) };
     if (rp.title && mt.autoTitle) mt.title = String(rp.title).replace(/\bS\d+\b/g, "").replace(/\s{2,}/g, " ").replace(/\s+(from|with|by)\s*$/i, "").trim().slice(0, 90) || mt.title;
     mt.tags = [...new Set((rp.tags || rp.topics || []).map(t => String(t).trim()).filter(Boolean))].slice(0, 8);
     mt.reportLang = (mt.reportLangOverride || S.reportLang || "same") === "same" ? (mt.lang || "") : (mt.reportLangOverride || S.reportLang);
@@ -1966,8 +2435,10 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const rp = mt.report || {}, n = t => plainNames(mt, t);
     return [`# ${mt.title}`, `${new Date(mt.startedAt).toLocaleString()} · ${fmtDur(mt.durationSec)}${spOrder(mt).length ? ` · ${spOrder(mt).map(sp => spName(mt, sp)).join(", ")}` : ""}`,
       meetTags(mt).length ? `Tags: ${meetTags(mt).join(", ")}` : "", meetProcs(mt).length ? `Processes: ${meetProcs(mt).join(", ")}` : "",
-      rp.overview ? `## Summary\n${n(rp.overview)}` : "", (rp.decisions || []).length ? `## Decisions\n${rp.decisions.map(d => `- ${n(d)}`).join("\n")}` : "",
-      (rp.tasks || []).length ? `## Action items\n${rp.tasks.map(t => `- ${n(t.text)}${t.owner ? ` (${n(t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""}`).join("\n")}` : "",
+      rp.takeaway ? `**Key takeaway:** ${n(rp.takeaway)}` : "", rp.overview ? `## Overview\n${n(rp.overview)}` : "",
+      (rp.sections || []).length ? rp.sections.map((x, i) => `## ${n(x.title)}${x.subtitle ? ` — ${n(x.subtitle)}` : ""}\n${x.intro ? n(x.intro) + "\n\n" : ""}${[...(x.points || []).map(p => `- ${p.label ? `**${p.label}:** ` : ""}${n(p.text)}`), ...(x.decisions || []).map(d => `- Decision: ${n(d.text)}`)].join("\n")}`).join("\n\n")
+        : (rp.decisions || []).length ? `## Decisions\n${rp.decisions.map(d => `- ${n(d)}`).join("\n")}` : "",
+      (rp.tasks || []).length ? `## Action items\n${ownerGroups(mt, rp).map(g => `**@${g.name}**${g.role ? ` (${g.role})` : ""}\n${g.items.map(({ t }) => `- ${n(t.text)}${t.due ? `, ${t.due}` : ""}`).join("\n")}`).join("\n\n")}` : "",
       (rp.bySpeaker || []).length ? `## Who said what\n${rp.bySpeaker.map(b => `### ${n(b.speaker)}\n${n(b.summary || "")}\n${(b.points || []).map(p => `- ${n(p)}`).join("\n")}`).join("\n\n")}` : "",
       `## Transcript\n${((mt.segments || []).length ? mt.segments.map(s => `[${clock(s.start)}] ${spName(mt, s.sp)}: ${s.text}`) : (mt.live || []).map(l => `[${clock(l.t)}] ${l.text}`)).join("\n")}`].filter(Boolean).join("\n\n");
   }
@@ -2018,35 +2489,198 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   }
   const voiceCompanyOn = () => !ui.monitor || ui.monitor.voiceMemory !== false;
   const voiceOn = () => voiceCompanyOn() && !!S.voiceConsent;
+  // ── You among the speakers
+  const meName = () => { const p = S.profile || {}; return [p.firstName, p.lastName].filter(Boolean).join(" ") || "You"; };
+  function setMe(mt, sp, auto) {
+    for (const [k, x] of Object.entries(mt.speakers || {})) if (k !== sp && x.me) { x.me = false; x.auto = false; if (x.name === meName()) { x.name = ""; x.profileId = null; } }
+    const s = mt.speakers[sp]; if (!s) return; s.me = true; s.name = meName(); s.auto = !!auto;
+  }
+  // On a call Barry hears you on the microphone and the others through the computer, and keeps a mark
+  // per 100 ms of which was louder. The speaker who talks mostly while the microphone is louder is you.
+  function meetFindMe(mt, who) {
+    if (!who || !(mt.segments || []).length || Object.values(mt.speakers || {}).some(x => x.me && !x.auto)) return;
+    const share = {};
+    for (const g of mt.segments) {
+      const a = Math.floor(g.start * 10), b = Math.max(a + 1, Math.ceil(g.end * 10)), x = share[g.sp] = share[g.sp] || { me: 0, n: 0 };
+      for (let i = a; i < b && i < who.length; i++) { const c = who[i]; if (c === "0") continue; x.n++; if (c === "1") x.me++; }
+    }
+    const ranked = Object.entries(share).filter(([, x]) => x.n >= 20).map(([sp, x]) => [sp, x.me / x.n]).sort((p, q) => q[1] - p[1]);
+    if (!ranked.length || ranked[0][1] < 0.6 || (ranked[1] && ranked[0][1] - ranked[1][1] < 0.25)) return;
+    setMe(mt, ranked[0][0], true);
+  }
+  // ── Voices, matched by ElevenLabs. Barry keeps a short sample (up to 12 s) of each person you've named, on
+  // this Mac. When a meeting is transcribed, the samples of the people likely to be in it go first in the audio,
+  // each followed by a pause; ElevenLabs' speaker separation puts each sample with the matching speaker.
+  const voiceSampleOn = () => voiceOn() && !!(S.voiceConsent && S.voiceConsent.v >= 2);
+  const voiceHeardIn = v => (S.meetings || []).filter(m => Object.values(m.speakers || {}).some(x => x.profileId === v.id && !x.mergedInto)).sort((a, b) => (b.startedAt || "").localeCompare(a.startedAt || ""));
+  function meetRefs(mt) {
+    if (!voiceSampleOn()) return [];
+    const inv = new Set((mt.attendees || []).map(a => (a.name || "").toLowerCase()).filter(Boolean));
+    const score = v => (v.me ? 1e15 : 0) + (inv.has((v.name || "").toLowerCase()) ? 1e14 : 0) + (Date.parse((voiceHeardIn(v)[0] || {}).startedAt || v.updatedAt || 0) || 0);
+    return (S.voices || []).filter(v => v.sample).sort((a, b) => score(b) - score(a)).slice(0, 10).map(v => v.id);
+  }
+  // Names help ElevenLabs spell them right, and name speakers from what was said.
+  function meetKeyterms(mt) {
+    const p = S.profile || {};
+    return [...new Set([p.firstName, p.lastName, ...(mt.attendees || []).map(a => a.name), ...(S.voices || []).map(v => v.name)].filter(x => x && x.length <= 50 && x.split(/\s+/).length <= 5))].slice(0, 60);
+  }
+  // Reads where each sample went, then removes the samples so the transcript starts at the meeting.
+  function meetTakeRefs(r) {
+    const res = r.result, lead = +r.lead || 0, heard = {};
+    for (const f of r.refs || []) {
+      const cnt = {}; let n = 0;
+      for (const w of res.words || []) if (w.type === "word" && w.start != null && w.start >= f.start - 0.1 && w.end <= f.end + 0.5) { const d = Math.max(0.05, w.end - w.start); cnt[w.speaker_id || "speaker_0"] = (cnt[w.speaker_id || "speaker_0"] || 0) + d; n += d; }
+      const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+      if (best && best[1] / n >= 0.7) (heard[best[0]] = heard[best[0]] || []).push(f.id);
+    }
+    if (lead > 0) {
+      let on = false;   // spaces have no time of their own: they follow the word before them
+      res.words = (res.words || []).filter(w => { if (w.start != null) on = w.start >= lead - 0.05; return on; })
+        .map(w => w.start == null ? w : Object.assign({}, w, { start: Math.max(0, w.start - lead), end: Math.max(0, (w.end != null ? w.end : w.start) - lead) }));
+      if (res.audio_duration_secs) res.audio_duration_secs = Math.max(0, res.audio_duration_secs - lead);
+    }
+    return heard;
+  }
+  function meetNameSpeakers(mt, heard, inferred) {
+    const voice = id => (S.voices || []).find(v => v.id === id);
+    for (const [sp, ids] of Object.entries(heard || {})) {
+      const s = mt.speakers[sp]; if (!s || (s.seconds || 0) < 1) continue;   // the sample's speaker didn't talk in the meeting
+      if (ids.length > 1) { const v = voice(ids[0]); if (v) s.suggest = { profileId: v.id, name: v.name, from: "voice" }; continue; }   // two samples landed together: ask
+      const v = voice(ids[0]); if (!v) continue;
+      if (v.me) setMe(mt, sp, true); else s.name = v.name;
+      s.profileId = v.id; s.auto = true; s.by = "voice"; delete s.suggest;
+    }
+    const first = ((S.profile || {}).firstName || "").toLowerCase();
+    for (const [sp, nm] of Object.entries(inferred || {})) {
+      const s = mt.speakers[sp], name = String(nm || "").trim(); if (!s || !name || s.name || s.me) continue;
+      if (first && name.toLowerCase().split(/\s+/)[0] === first && !Object.values(mt.speakers).some(x => x.me)) { setMe(mt, sp, true); s.by = "conversation"; continue; }
+      const known = (S.voices || []).find(v => v.name.toLowerCase() === name.toLowerCase() || v.name.toLowerCase().split(/\s+/)[0] === name.toLowerCase());
+      s.name = known ? known.name : name; s.auto = true; s.by = "conversation";
+    }
+    // The same person split in two: same name on two speakers. Keep one, the other points to it.
+    const seen = {};
+    for (const sp of spOrder(mt).slice().sort((a, b) => (mt.speakers[b].seconds || 0) - (mt.speakers[a].seconds || 0))) {
+      const s = mt.speakers[sp], k = s.me ? "\u0000me" : (s.name || "").toLowerCase(); if (!k || s.mergedInto) continue;
+      if (seen[k]) mergeSpeaker(mt, sp, seen[k]); else seen[k] = sp;
+    }
+  }
+  // Labels (S1, S2…) stay as they are so the report still lines up: the merged speaker takes the other's name.
+  function mergeSpeaker(mt, from, into) {
+    const a = mt.speakers[from], b = mt.speakers[into]; if (!a || !b || from === into) return;
+    a.mergedInto = into; a.name = b.name; a.me = !!b.me; a.profileId = b.profileId; delete a.suggest;
+    b.seconds = (b.seconds || 0) + (a.seconds || 0);
+  }
+  const liveSpeakers = mt => spOrder(mt).filter(sp => !mt.speakers[sp].mergedInto);
+  // Clean stretches of one speaker for a voice sample: their longest turns, nobody else talking nearby.
+  function speakerRanges(mt, sp) {
+    const segs = mt.segments || [], out = []; let total = 0;
+    const own = segs.filter(g => g.sp === sp || (mt.speakers[g.sp] || {}).mergedInto === sp);
+    const clear = g => !segs.some(o => o !== g && o.sp !== g.sp && o.start < g.end + 0.3 && o.end > g.start - 0.3);
+    for (const g of own.filter(g => g.end - g.start >= 1.6 && clear(g)).sort((a, b) => (b.end - b.start) - (a.end - a.start))) {
+      const a = g.start + 0.2, b = Math.min(g.end - 0.2, a + 12 - total); if (b - a < 1) continue;
+      out.push([+a.toFixed(2), +b.toFixed(2)]); total += b - a; if (total >= 11.5) break;
+    }
+    return { ranges: out.sort((x, y) => x[0] - y[0]), seconds: total };
+  }
+  async function saveVoiceSample(v, mt, sp, force) {
+    if (!voiceSampleOn() || !v) return false;
+    const { ranges, seconds } = speakerRanges(mt, sp);
+    if (seconds < 3 || (!force && v.sample && v.sample.seconds >= seconds - 0.5)) return false;   // keep the better one
+    let r; try { r = await bridge.call("voiceSampleSave", { voice: v.id, meeting: mt.id, ranges }); } catch { r = null; }
+    if (!r || !r.ok) return false;
+    v.sample = { from: mt.id, seconds: Math.round(r.seconds * 10) / 10, at: nowISO() }; v.updatedAt = nowISO(); save(); return true;
+  }
+  // Voices named before samples existed: take a sample from a meeting where a person named them.
+  async function ensureVoiceSamples() {
+    if (!voiceSampleOn() || ui.vsBusy) return; ui.vsBusy = true;
+    try {
+      for (const v of S.voices || []) {
+        if (v.sample) continue;
+        for (const m of voiceHeardIn(v)) { const sp = spOrder(m).find(k => m.speakers[k].profileId === v.id && !m.speakers[k].auto && !m.speakers[k].mergedInto); if (sp && await saveVoiceSample(v, m, sp)) break; }
+      }
+    } finally { ui.vsBusy = false; }
+  }
   async function meetMatchVoices(mt) {
-    if (!voiceOn()) return;   // no voice prints unless the person opted in and the company allows it
+    return;   // matching now happens in ElevenLabs' transcription (meetTakeRefs / meetNameSpeakers)
     for (const sp of spOrder(mt)) {
       const s = mt.speakers[sp]; if ((s.seconds || 0) < 1.2) continue;
       const v = await speakerPrint(mt, sp); if (!v) continue;
       s.print = v;
+      if (s.me) { saveVoice(mt, sp, s.name || meName()); continue; }
       let best = null; for (const p of S.voices || []) { const sc = cosine(v, p.print); if (!best || sc > best.sc) best = { p, sc }; }
       if (best && best.sc >= 0.9) {
         const pct = Math.round(Math.min(99, (best.sc - 0.85) / 0.15 * 100));
         s.suggest = { profileId: best.p.id, name: best.p.name, pct };
-        if (best.sc >= 0.96 && !Object.values(mt.speakers).some(x => x.profileId === best.p.id)) { s.name = best.p.name; s.profileId = best.p.id; s.auto = true; saveVoice(mt, sp, best.p.name); }
+        if (best.sc >= 0.96 && !Object.values(mt.speakers).some(x => x.profileId === best.p.id)) { if (best.p.me && !Object.values(mt.speakers).some(x => x.me)) setMe(mt, sp, true); else s.name = best.p.name; s.profileId = best.p.id; s.auto = true; saveVoice(mt, sp, s.name); }
       }
     }
+  }
+  // Settings › Meetings: every voice Barry knows, its sample and the meetings it was heard in.
+  function voiceMapHTML() {
+    if (!voiceCompanyOn()) return "";
+    if (S.voiceConsent && S.voiceConsent.v < 2) return `<div class="vmap-note">${icon("mic")}<div><b>Voice recognition got better</b><span>Barry now keeps a short voice sample of each person and lets ElevenLabs match them in new meetings. Review what changes to turn it on.</span></div><button class="btn sm primary" data-action="voice-upgrade">Review</button></div>`;
+    if (!S.voiceConsent) return "";
+    const vs = (S.voices || []).slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || voiceHeardIn(b).length - voiceHeardIn(a).length);
+    const me = vs.find(v => v.me), rec = ui.vrec;
+    const meLine = `<div class="vmap-me">${rec ? `<span class="vmap-rec"><i></i>${rec.left}s</span><div><b>Recording your voice…</b><span>Talk normally: say who you are and what you're working on this week.</span></div><button class="btn sm" data-action="voice-record-me">Stop</button>`
+      : `<span class="pp-ic">${icon("mic")}</span><div><b>${me && me.sample ? "Your voice" : "Teach Barry your voice"}</b><span>${me && me.sample ? `Barry has a ${me.sample.seconds} s sample of you, so it names you in every meeting.` : "Barry has no sample of your voice yet, so it can't always tell which speaker is you. Talk for 15 seconds, or click This is me on yourself in a meeting."}</span></div><button class="btn sm ${me && me.sample ? "ghost" : "primary"}" data-action="voice-record-me">${icon("mic")}${me && me.sample ? "Record again" : "Record my voice"}</button>`}</div>`;
+    const row = v => { const ms = voiceHeardIn(v);
+      return `<div class="vmap-row"><i class="${v.me ? "me" : ""}">${esc((v.name || "?").charAt(0).toUpperCase())}</i>
+        <div class="vmap-main"><b>${esc(v.name)}${v.me ? ` <small class="vmap-you">you</small>` : ""}</b>
+          <span>${v.sample ? `${icon("check")}${v.sample.seconds} s sample` : `${icon("info")}No sample yet`} · heard in ${ms.length} meeting${ms.length === 1 ? "" : "s"}</span>
+          ${ms.length ? `<div class="vmap-mts">${ms.slice(0, 4).map(m => `<button class="vmap-mt" data-action="voice-open-meeting" data-id="${m.id}">${esc(m.title || "Meeting")}<small>${esc(new Date(m.startedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</small></button>`).join("")}${ms.length > 4 ? `<span class="vmap-more">+${ms.length - 4}</span>` : ""}</div>` : ""}</div>
+        <div class="vmap-act">${v.sample ? `<button class="icon-btn sm" data-action="voice-play" data-id="${v.id}" title="Play the sample">${icon("play")}</button>` : ""}
+          <button class="icon-btn sm" data-action="voice-rename" data-id="${v.id}" title="Rename">${icon("edit")}</button>
+          <button class="icon-btn sm" data-action="voice-forget" data-id="${v.id}" title="Forget this voice">${icon("trash")}</button></div></div>`; };
+    return `<div class="vmap"><div class="vmap-head"><b>Voice map</b><span>${vs.length} voice${vs.length === 1 ? "" : "s"}. When a meeting is transcribed, the samples of up to 10 people likely to be in it (you, people on the invite, people you met recently) go to ElevenLabs with the audio, and ElevenLabs matches each one to a speaker.</span></div>
+      ${meLine}${vs.length ? `<div class="vmap-list">${vs.map(row).join("")}</div>` : `<p class="vmap-empty">No voices yet. Name a speaker in a meeting and Barry keeps a short sample of their voice.</p>`}</div>`;
+  }
+  async function voiceRecordMe() {
+    if (ui.vrec) { clearInterval(ui.vrec.timer); const r = ui.vrec; ui.vrec = null; await voiceRecordFinish(r); return; }
+    if (ui.rec) return toast("Barry is recording a meeting. Record your voice after it ends");
+    const id = "voice-sample-" + uid();
+    let r; try { r = await bridge.call("meetingStart", { id, system: false, sample: true }); } catch (e) { r = { ok: false, message: String(e) }; }
+    if (!r || !r.ok) return toast((r && r.message) || "Couldn't use the microphone");
+    ui.vrec = { id, left: 15, timer: setInterval(() => { if (!ui.vrec) return; ui.vrec.left--; if (ui.vrec.left <= 0) voiceRecordMe(); else { const t = $(".vmap-rec"); if (t) t.lastChild.textContent = ui.vrec.left + "s"; } }, 1000) };
+    renderSettings();
+  }
+  async function voiceRecordFinish(rec) {
+    let st; try { st = await bridge.call("meetingStop", {}); } catch { st = null; }
+    const secs = st && st.seconds || 0;
+    S.voices = S.voices || [];
+    let me = S.voices.find(v => v.me);
+    if (!me) { me = { id: "v-" + uid(), name: meName(), me: true, n: 1, createdAt: nowISO(), updatedAt: nowISO() }; S.voices.push(me); }
+    let r; try { r = secs >= 4 ? await bridge.call("voiceSampleSave", { voice: me.id, meeting: rec.id, ranges: [[0.4, Math.min(secs, 12.4)]] }) : { ok: false, message: "That was too short. Talk for at least 5 seconds." }; } catch (e) { r = { ok: false, message: String(e) }; }
+    bridge.call("meetingDelete", { id: rec.id }).catch(() => {});
+    if (r && r.ok) { me.sample = { from: "recording", seconds: Math.round(r.seconds * 10) / 10, at: nowISO() }; me.updatedAt = nowISO(); save(); toast("Saved your voice. Barry will recognise you in your meetings"); }
+    else toast((r && r.message) || "Couldn't save your voice");
+    renderSettings();
+  }
+  let voiceAudio = null, clipGen = 0;
+  async function voicePlay(id) {
+    if (voiceAudio) { voiceAudio.pause(); const was = voiceAudio.vid; voiceAudio = null; if (was === id) return; }
+    const gen = clipGen;
+    let r; try { r = await bridge.call("voiceSampleGet", { voice: id }); } catch { r = null; }
+    if (gen !== clipGen) return; // the window closed while it loaded
+    if (!r || !r.ok) return toast("The sample plays in the Mac app");
+    voiceAudio = new Audio("data:audio/wav;base64," + r.wav); voiceAudio.vid = id; voiceAudio.onended = () => { voiceAudio = null; }; voiceAudio.play();
   }
   // Voice memory is opt-in: asked once, explaining what's kept and that the people recorded must know.
   function voiceConsentModal(after) {
     ui.voiceAfter = after;
     modal(`<div class="modal-head"><span class="pp-ic big">${icon("mic")}</span><h2>Turn on voice memory?</h2></div>
-      <div class="modal-body vc-body"><p>Barry can recognise people by their voice, so it names speakers in new meetings for you.</p>
-        <ul class="vc-list"><li>${icon("lock")}<span><b>What's kept:</b> a voice signature (a short list of numbers about how someone sounds), not their audio.</span></li>
-          <li>${icon("key")}<span><b>Where:</b> only on this Mac. It isn't sent to Barry, ElevenLabs or anyone else.</span></li>
-          <li>${icon("trash")}<span><b>Forget anytime:</b> one person or everyone, in Settings › Meetings.</span></li></ul>
-        <p class="vc-law">A voice signature counts as biometric data. Only use this for people who know Barry recognises voices, and forget anyone who asks.</p>
+      <div class="modal-body vc-body"><p>Barry can recognise people by their voice, so it names speakers in new meetings for you.${S.voiceConsent && S.voiceConsent.v < 2 ? " This works differently now, so Barry asks again." : ""}</p>
+        <ul class="vc-list"><li>${icon("lock")}<span><b>What's kept:</b> a voice sample, up to 12 seconds of someone speaking, cut from a meeting where you named them. It's kept only on this Mac.</span></li>
+          <li>${icon("mic")}<span><b>How it's used:</b> when Barry transcribes a meeting, it sends the samples of up to 10 people likely to be in it to ElevenLabs together with the meeting audio, so ElevenLabs can tell who's who. Nobody else gets them.</span></li>
+          <li>${icon("trash")}<span><b>Forget anytime:</b> one person or everyone, in Settings › Meetings › Voice map.</span></li></ul>
+        <p class="vc-law">A voice sample counts as biometric data. Only use this for people who know Barry recognises voices, and forget anyone who asks.</p>
         <label class="vc-ack"><input type="checkbox" id="vc-ack"><span>The people I record know Barry transcribes meetings and recognises voices.</span></label></div>
       <div class="modal-foot"><button class="btn ghost" data-action="voice-consent-no">Not now</button><span class="grow"></span><button class="btn primary" data-action="voice-consent-yes">Turn on voice memory</button></div>`, "vc-modal");
   }
-  // Deletes voice signatures: from the saved voices and from every meeting's speakers. Names stay.
+  // Deletes voices and their samples: from the saved voices and from every meeting's speakers. Names stay.
   function forgetVoices(pred) {
     const gone = new Set((S.voices || []).filter(pred).map(v => v.id)), all = (S.voices || []).every(pred);
+    gone.forEach(id => bridge.call("voiceSampleDelete", { voice: id }).catch(() => {}));
     S.voices = (S.voices || []).filter(v => !gone.has(v.id));
     for (const m of S.meetings || []) for (const x of Object.values(m.speakers || {})) {
       if (all || gone.has(x.profileId)) { delete x.print; delete x.profileId; if (x.suggest && x.suggest.profileId) delete x.suggest; x.auto = false; }
@@ -2059,18 +2693,22 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     for (const m of S.meetings || []) {
       if (m.id === skipId || !m.speakers || Object.values(m.speakers).some(x => x.profileId === profile.id)) continue;
       let best = null; for (const sp of Object.keys(m.speakers)) { const x = m.speakers[sp]; if (x.name || !x.print) continue; const sc = cosine(x.print, profile.print); if (sc >= 0.93 && (!best || sc > best.sc)) best = { sp, sc }; }
-      if (best) { const x = m.speakers[best.sp]; x.name = profile.name; x.profileId = profile.id; x.auto = true; n++; }
+      if (best) { const x = m.speakers[best.sp]; if (profile.me && !Object.values(m.speakers).some(y => y.me)) setMe(m, best.sp, true); else x.name = profile.name; x.profileId = profile.id; x.auto = true; n++; }
     }
     return n;
   }
   function saveVoice(mt, sp, name) {
-    const s = mt.speakers[sp]; if (!s || !s.print || !voiceOn()) return false;
+    const s = mt.speakers[sp]; if (!s || !voiceOn()) return false;
     S.voices = S.voices || [];
-    let p = S.voices.find(x => x.id === s.profileId) || S.voices.find(x => x.name.toLowerCase() === name.toLowerCase());
+    let p = S.voices.find(x => x.id === s.profileId) || (s.me && S.voices.find(x => x.me)) || S.voices.find(x => x.name.toLowerCase() === name.toLowerCase());
     const style = ((mt.report && mt.report.bySpeaker) || []).find(b => String(b.speaker) === spLabel(mt, sp));
-    if (p) { const k = p.n; p.print = p.print.map((x, i) => (x * k + s.print[i]) / (k + 1)); p.n = k + 1; p.name = name; if (style && style.style) p.style = style.style; p.updatedAt = nowISO(); }
-    else { p = { id: "v-" + uid(), name, print: s.print.slice(), n: 1, style: style && style.style || "", createdAt: nowISO(), updatedAt: nowISO() }; S.voices.push(p); }
-    s.profileId = p.id; return p;
+    if (p) { p.n = (p.n || 1) + 1; p.name = name; if (style && style.style) p.style = style.style; p.updatedAt = nowISO(); }
+    else { p = { id: "v-" + uid(), name, n: 1, style: style && style.style || "", createdAt: nowISO(), updatedAt: nowISO() }; S.voices.push(p); }
+    if (s.me) { S.voices.forEach(x => { if (x !== p) delete x.me; }); p.me = true; }
+    delete p.print;
+    s.profileId = p.id;
+    if (!s.auto) saveVoiceSample(p, mt, sp).then(ok => { if (ok && $("#layer .set-win")) renderSettings(); });
+    return p;
   }
 
   // ── Speaker naming: hear them, name them, remember the voice
@@ -2084,7 +2722,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
           <input class="input" data-input="sp-name" list="sp-voices" value="${esc(s.name || (s.suggest ? s.suggest.name : ""))}" placeholder="Speaker ${i + 1}" autofocus>
           <datalist id="sp-voices">${[...new Set([...(mt.attendees || []).map(a => a.me && S.profile && S.profile.firstName ? [S.profile.firstName, S.profile.lastName].filter(Boolean).join(" ") : a.name), ...(S.voices || []).map(v => v.name)])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
           ${(mt.attendees || []).length ? `<div class="sp-invite"><small>From the invite</small><div>${mt.attendees.map(a => { const n = a.me && S.profile && S.profile.firstName ? [S.profile.firstName, S.profile.lastName].filter(Boolean).join(" ") : a.name; const taken = Object.entries(mt.speakers).some(([k, x]) => k !== sp && x.name === n); return `<button class="sp-pick ${taken ? "taken" : ""}" data-action="sp-fill" data-name="${esc(n)}">${esc(n)}${a.me ? " (you)" : ""}</button>`; }).join("")}</div></div>` : ""}
-          ${s.suggest && !s.name ? `<p class="sp-sugg">${icon("sparkles")}${s.suggest.from === "invite" ? `Probably <b>${esc(s.suggest.name)}</b>, from the invite and what was said` : `Sounds like <b>${esc(s.suggest.name)}</b> (${s.suggest.pct}% match)`}</p>` : s.auto ? `<p class="sp-sugg">${icon("check")}Recognised from a saved voice</p>` : ""}
+          ${s.me ? `<p class="sp-sugg me">${icon("check")}<span>This is you${s.auto ? (s.by === "voice" ? ", recognised by your voice" : s.by === "conversation" ? ", from what was said" : ", recognised from your microphone") : ""}.</span><button class="lnk" data-action="sp-notme" data-id="${mt.id}" data-sp="${esc(sp)}">Not me</button></p>` : `<button class="btn sm sp-mebtn" data-action="sp-me" data-id="${mt.id}" data-sp="${esc(sp)}">${icon("user")}This is me</button>`}
+          ${s.suggest && !s.name ? `<p class="sp-sugg">${icon("sparkles")}${s.suggest.from === "invite" ? `Probably <b>${esc(s.suggest.name)}</b>, from the invite and what was said` : `Sounds like <b>${esc(s.suggest.name)}</b> (${s.suggest.pct}% match)`}</p>` : s.auto ? `<p class="sp-sugg">${icon("check")}${s.by === "conversation" ? "Named from what was said in the meeting" : "Recognised by their voice"}</p>` : ""}
           <p class="sp-why ${voiceOn() ? "" : "off"}">${icon("mic")}${!voiceCompanyOn() ? "Your company has turned off voice memory. The name is saved for this meeting only." : S.voiceConsent === false ? "Voice memory is off, so the name is kept for this meeting only. Turn it on in Settings › Meetings." : !S.voiceConsent ? "Turn on voice memory when you save, and Barry will recognise this voice in your other meetings and future ones." : s.print || (s.seconds || 0) >= 1.2 ? "Barry remembers this voice on this Mac and names them in your other meetings and future ones." : "Barry will learn this voice once they've said a bit more. The name is saved now."}</p>
         </div>
         <div class="sp-right"><p class="sp-total">Total talking time: <b>${fmtDur(s.seconds)}</b></p>
@@ -2094,10 +2733,18 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         <button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="sp-save" data-id="${mt.id}" data-sp="${esc(sp)}">Save</button></div>`, "wide sp-modal");
   }
   let meetAudio = null;
+  // Stops any clip or voice sample, including one still loading. Closing a window that played one calls this.
+  function stopClips() {
+    clipGen++;
+    if (meetAudio) { meetAudio.pause(); meetAudio = null; }
+    if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+    $$(".playing").forEach(b => b.classList.remove("playing"));
+  }
   async function meetPlay(el) {
     if (meetAudio) { const was = meetAudio.srcKey; meetAudio.pause(); meetAudio = null; $$(".playing").forEach(b => b.classList.remove("playing")); if (was === el.dataset.s) return; }
-    el.classList.add("playing");
+    el.classList.add("playing"); const gen = clipGen;
     let r; try { r = await bridge.call("meetingAudio", { id: el.dataset.id, start: +el.dataset.s, end: +el.dataset.e }); } catch { r = null; }
+    if (gen !== clipGen) return; // the window closed while it loaded
     if (!r || !r.ok) { el.classList.remove("playing"); toast((r && r.message) || "Clips play in the Mac app"); return; }
     const bytes = Uint8Array.from(atob(r.wav), c => c.charCodeAt(0));
     const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }))); a.srcKey = el.dataset.s; meetAudio = a;
@@ -2121,10 +2768,19 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   // The recording and saved voice profiles never leave this Mac.
   ui.share = null; ui.inbox = { items: [], at: 0 };
   const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || "").trim());
-  function shareItem(kind, id) { return kind === "meeting" ? meetingById(id) : agentById(id); }
+  // What the person will see, as a small window: title, date, speakers and the summary sheet.
+  function sharePreviewHTML(mt, sh) {
+    const people = spOrder(mt).map(sp => spName(mt, sp));
+    return `<div class="sh-prev"><div class="sh-prev-bar"><i></i><i></i><i></i></div><div class="sh-prev-body"><b class="sh-prev-t">${esc(mt.title)}</b>
+      <div class="sh-prev-row"><span>Date</span><em>${esc(new Date(mt.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</em></div>
+      ${people.length ? `<div class="sh-prev-row"><span>Speakers</span>${people.slice(0, 5).map(p => `<em>${esc(p)}</em>`).join("")}</div>` : ""}
+      ${mt.report ? `<div class="sh-prev-sheet">${meetSheetHTML(mt, mt.report, true)}</div>` : ""}</div></div>`;
+  }
+  function shareItem(kind, id) { return kind === "handover" ? (S.handover = S.handover || { name: "My work", sharedWith: [] }) : kind === "meeting" ? meetingById(id) : agentById(id); }
   function openShare(kind, id) {
     const it = shareItem(kind, id); if (!it) return;
     ui.share = { kind, id, sel: [], q: "", res: null, note: "", role: "view", msg: "", transcript: true, knowledge: true, busy: false };
+    if (kind === "handover") Object.assign(ui.share, { role: "edit", lastDay: "", inc: { agents: true, meetings: true, transcripts: false, docs: true, chats: true, processes: true, commitments: true } });
     // Suggest the people who spoke (by the names given to speakers) and your team.
     if (kind === "meeting") ui.share.suggest = spOrder(it).map(sp => it.speakers[sp].name).filter(Boolean);
     renderShare(true); shareSearch("");
@@ -2138,20 +2794,22 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const rows = [...(res.teams || []).map(t => ({ kind: "team", key: "t:" + (t.TeamId || t.id), id: t.TeamId || t.id, name: t.Name || t.name, sub: `Team · ${t.Members || t.members || 0} people` })),
       ...(res.people || []).map(p => ({ kind: "person", key: "p:" + (p.EmployeeId || p.id), id: p.EmployeeId || p.id, name: p.Name || p.name, email: p.Email || p.email, sub: [p.Department || p.department, p.Email || p.email].filter(Boolean).join(" · ") }))];
     if (isEmail(q) && !rows.some(r => (r.email || "").toLowerCase() === q.toLowerCase())) rows.unshift({ kind: "email", key: "e:" + q.toLowerCase(), email: q, name: `Add ${q}`, sub: "Not on Barry yet: they'll see it when they join with this email (your company's email only)" });
+    if (sh.kind === "handover") rows.splice(0, rows.length, ...rows.filter(r => r.kind === "person"));
     sh.rows = rows;
     const body = `<div class="sh-to"><div class="sh-chips">${sh.sel.map(x => `<span class="sh-chip">${x.kind === "team" ? icon("users") : ""}${esc(x.kind === "email" ? x.email : x.name)}<button data-action="share-unpick" data-key="${esc(x.key)}" aria-label="Remove">${icon("x")}</button></span>`).join("")}
-        <input data-input="share-q" value="${esc(sh.q)}" placeholder="${sh.sel.length ? "Add more" : "Name, team or email"}" autocomplete="off" autofocus></div></div>
+        <input data-input="share-q" value="${esc(sh.q)}" placeholder="${sh.kind === "handover" ? (sh.sel.length ? "Choose someone else" : "Name or email") : sh.sel.length ? "Add more" : "Name, team or email"}" autocomplete="off" autofocus></div></div>
       ${(sh.suggest || []).length && !q ? `<div class="sh-sugg"><small>People in this meeting</small>${sh.suggest.map(n => `<button class="btn sm ghost" data-action="share-find" data-q="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
       ${sh.kind === "agent" && !q ? `<div class="sh-sugg"><small>Quick</small>${S.profile && S.profile.department ? `<button class="btn sm ghost" data-action="share-find" data-q="${esc(S.profile.department)}">${icon("users")}My team · ${esc(S.profile.department)}</button>` : ""}<button class="btn sm ghost" data-action="share-bank">${icon("building")}Everyone (Company bank)</button></div>` : ""}
       <div class="sh-list">${rows.map(row).join("") || `<p class="sh-none">${esc(sh.note || (q ? "No one found. Type a colleague's full work email to add them." : "Start typing a name, a team or an email."))}</p>`}${sh.note && rows.length ? `<p class="sh-none">${esc(sh.note)}</p>` : ""}</div>
-      <div class="sh-opts"><label>Access<select class="select" data-input="share-role">${(sh.kind === "meeting" ? [["view", "Can read and ask Barry"], ["edit", "Can edit"]] : [["view", "Can use"], ["edit", "Can use and edit"]]).map(([k, l]) => `<option value="${k}" ${sh.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        ${sh.kind === "meeting" ? `<label class="sh-check"><input type="checkbox" data-input="share-transcript" ${sh.transcript ? "checked" : ""}>Include the transcript</label>` : `<label class="sh-check"><input type="checkbox" data-input="share-knowledge" ${sh.knowledge ? "checked" : ""}>Include knowledge files</label>`}</div>
-      <textarea class="input" rows="2" data-input="share-msg" placeholder="Add a note (optional)">${esc(sh.msg)}</textarea>
-      <p class="sh-fine">${icon("lock")}${sh.kind === "meeting" ? "The recording and voice profiles stay on your Mac. They get the notes" + (sh.transcript ? " and transcript" : "") + "." : "They get the agent's instructions" + (sh.knowledge ? " and knowledge files" : "") + "."} Shared through your company's Barry workspace.</p>
-      ${(it.sharedWith || []).length ? `<div class="sh-already"><small>Already shared with</small>${it.sharedWith.map(w => `<span class="sh-chip ${w.status}">${esc(w.name)}${w.status === "queued" ? " · queued" : ""}</span>`).join("")}</div>` : ""}`;
-    const html = `<div class="sh-win"><div class="modal-head"><div><h2>Share ${sh.kind === "meeting" ? "meeting notes" : "agent"}</h2><small class="sh-title">${esc(title)}</small></div><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      ${sh.kind === "handover" ? handoverOptsHTML(sh) : ""}<div class="sh-opts" ${sh.kind === "handover" ? "hidden" : ""}><label>Access<select class="select" data-input="share-role">${(sh.kind === "meeting" ? [["view", "Can read and ask Barry"], ["edit", "Can edit"]] : [["view", "Can use"], ["edit", "Can use and edit"]]).map(([k, l]) => `<option value="${k}" ${sh.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        ${sh.kind === "meeting" ? `<span class="sh-inc-l">Include</span><label class="sh-check"><input type="checkbox" checked disabled>Summary</label><label class="sh-check"><input type="checkbox" data-input="share-transcript" ${sh.transcript ? "checked" : ""}>Transcript</label><label class="sh-check off" title="Recordings stay on your Mac"><input type="checkbox" disabled>Audio</label>` : `<label class="sh-check"><input type="checkbox" data-input="share-knowledge" ${sh.knowledge ? "checked" : ""}>Include knowledge files</label>`}</div>
+      <textarea class="input" rows="2" data-input="share-msg" placeholder="${sh.kind === "handover" ? "A note for them: what's urgent, who to call first" : "Add a note (optional)"}">${esc(sh.msg)}</textarea>
+      ${sh.kind === "meeting" ? sharePreviewHTML(it, sh) : ""}
+      <p class="sh-fine">${icon("lock")}${sh.kind === "handover" ? "They get only what you tick. Your recordings, voice profiles, activity data and other chats stay on your Mac." : sh.kind === "meeting" ? "The recording and voice profiles stay on your Mac. They get the notes" + (sh.transcript ? " and transcript" : "") + "." : "They get the agent's instructions" + (sh.knowledge ? " and knowledge files" : "") + "."} Shared through your company's Barry workspace.</p>
+      <div class="sh-people"><small>People with access</small><div class="sh-person"><i>${esc(meName().charAt(0).toUpperCase())}</i><span><b>${esc(meName())}</b> (you)</span><em>Owner</em></div>${(it.sharedWith || []).map(w => `<div class="sh-person"><i>${esc((w.name || "?").charAt(0).toUpperCase())}</i><span><b>${esc(w.name)}</b>${w.status === "queued" ? " · waiting to send" : ""}</span><em>${w.role === "edit" ? "Can edit" : sh.kind === "meeting" ? "Can read" : sh.kind === "handover" ? "Takes over" : "Can use"}</em></div>`).join("")}</div>`;
+    const html = `<div class="sh-win"><div class="modal-head"><div><h2>${sh.kind === "handover" ? "Hand over your work" : sh.kind === "meeting" ? "Share" : "Share agent"}</h2><small class="sh-title">${sh.kind === "handover" ? "Pick the colleague who takes over, then tick what goes with it." : esc(title)}</small></div><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
       <div class="modal-body">${body}</div>
-      <div class="modal-foot"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="share-send" ${sh.sel.length && !sh.busy ? "" : "disabled"}>${sh.busy ? `<span class="spinner sm"></span>Sharing…` : `${icon("share")}Share${sh.sel.length ? ` with ${sh.sel.length}` : ""}`}</button></div></div>`;
+      <div class="modal-foot"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="share-send" ${sh.sel.length && !sh.busy ? "" : "disabled"}>${sh.busy ? `<span class="spinner sm"></span>Sharing…` : `${icon("share")}${sh.kind === "handover" ? "Hand over" : `Share${sh.sel.length ? ` with ${sh.sel.length}` : ""}`}`}</button></div></div>`;
     const host = !first && $("#layer .modal.share-modal");
     if (host) { const pos = (($("#layer [data-input=share-q]") || {}).selectionStart) || 0; host.innerHTML = html; const i = $("#layer [data-input=share-q]"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
     else modal(html, "share-modal");
@@ -2170,6 +2828,15 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   }
   function sharePayload(sh) {
     const it = shareItem(sh.kind, sh.id);
+    if (sh.kind === "handover") {
+      const c = handoverCounts(), inc = sh.inc;
+      return { from: meName(), lastDay: sh.lastDay || "",
+        agents: inc.agents ? c.agents.map(a => ({ name: a.name, icon: a.icon, description: a.description, category: a.category, instructions: a.instructions, starters: a.starters || [], inputType: a.inputType, formFields: a.formFields || [], model: a.model || null, knowledge: a.knowledge || [] })) : [],
+        meetings: inc.meetings ? c.meetings.map(m => ({ title: m.title, startedAt: m.startedAt, durationSec: m.durationSec, report: m.report, tags: meetTags(m), speakers: Object.fromEntries(spOrder(m).map(sp => [sp, { name: m.speakers[sp].name || "", seconds: m.speakers[sp].seconds || 0 }])), segments: inc.transcripts ? (m.segments || null) : null })) : [],
+        docs: inc.docs ? c.docs : [],
+        chats: inc.chats ? c.chats.map(ch => ({ title: ch.title, project: (S.projects.find(p => p.id === ch.projectId) || {}).name || "", messages: (ch.messages || []).filter(m => m.role === "user" || m.role === "assistant").slice(-40).map(m => ({ role: m.role, content: trunc(m.content || "", 6000) })) })) : [],
+        processes: inc.processes ? c.processes : [], commitments: inc.commitments ? c.commitments : [] };
+    }
     if (sh.kind === "meeting") return { title: it.title, startedAt: it.startedAt, durationSec: it.durationSec, report: it.report || null, tags: meetTags(it), processes: meetProcs(it), speakers: Object.fromEntries(spOrder(it).map(sp => [sp, { name: it.speakers[sp].name || "", seconds: it.speakers[sp].seconds || 0 }])), segments: sh.transcript ? (it.segments || null) : null, live: sh.transcript && !(it.segments || []).length ? (it.live || []) : null };
     const a = it; return { name: a.name, icon: a.icon, description: a.description, category: a.category, instructions: a.instructions, starters: a.starters || [], inputType: a.inputType, formFields: a.formFields || [], model: a.model || null, knowledge: sh.knowledge ? (a.knowledge || []) : [], training: a.training ? { score: a.training.score, at: a.training.at } : null };
   }
@@ -2177,7 +2844,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const sh = ui.share; if (!sh || !sh.sel.length || sh.busy) return;
     const it = shareItem(sh.kind, sh.id); if (!it) return;
     sh.role = ($("#layer [data-input=share-role]") || {}).value || sh.role; sh.msg = (($("#layer [data-input=share-msg]") || {}).value || "").trim();
-    const share = { Kind: sh.kind, ItemId: sh.id, Title: sh.kind === "meeting" ? it.title : it.name, Payload: sharePayload(sh), Role: sh.role, Message: sh.msg,
+    const share = { Kind: sh.kind, ItemId: sh.id, Title: sh.kind === "handover" ? `${meName()}'s work` : sh.kind === "meeting" ? it.title : it.name, Payload: sharePayload(sh), Role: sh.role, Message: sh.msg,
       Recipients: sh.sel.map(x => x.kind === "team" ? { TeamId: x.id } : x.kind === "person" ? { EmployeeId: x.id } : { Email: x.email }) };
     sh.busy = true; renderShare();
     let r; try { r = await bridge.call("shareSend", { share }); } catch (e) { r = { ok: false, message: String(e) }; }
@@ -2186,6 +2853,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const status = r.ok ? "sent" : "queued";
     it.sharedWith = (it.sharedWith || []).filter(w => !sh.sel.some(x => x.key === w.key)).concat(sh.sel.map(x => ({ key: x.key, name: x.kind === "email" ? x.email : x.name, role: sh.role, at: nowISO(), status })));
     if (!r.ok) { S.shareOutbox = (S.shareOutbox || []).concat({ share, at: nowISO(), kind: sh.kind, id: sh.id, keys: sh.sel.map(x => x.key) }); }
+    if (sh.requestSid) { S.handoversPicked = S.handoversPicked || {}; S.handoversPicked[sh.requestSid] = nowISO(); const hb = $("#ho-banners"); if (hb) hb.innerHTML = handoverBannersHTML(); }
     save(); closeModal(); ui.share = null;
     toast(r.ok ? `Shared with ${share.Recipients.length} ${share.Recipients.length === 1 ? "person or team" : "people and teams"}${(r.invited || []).length ? `; ${r.invited.length} will see it when they join Barry` : ""}` : r.message);
     if (ui.view === "meeting" || ui.view === "agent") renderMainKeepScroll();
@@ -2209,6 +2877,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const items = (r && r.ok && r.items) || [];
     const changed = JSON.stringify(items) !== JSON.stringify(ui.inbox.items);
     ui.inbox = { items, at: Date.now() };
+    { const hb = $("#ho-banners"); if (hb) hb.innerHTML = handoverBannersHTML(); }
     if (changed && (ui.view === "meetings" || ui.view === "agents")) renderMainKeepScroll();
   }
   // A shared meeting, read-only, as a meeting object the meeting view can show.
@@ -2218,7 +2887,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     return { id: "sh-" + sid, shared: { from: (x.From || {}).Name || "A colleague", role: x.Role, message: x.Message, at: x.SharedAt }, title: x.Title || p.title, startedAt: p.startedAt || x.SharedAt, durationSec: p.durationSec, status: "ready", report: p.report, speakers: p.speakers || {}, segments: p.segments, live: p.live || [], source: "call" };
   }
   function sharedListHTML(kind) {
-    const items = ui.inbox.items.filter(i => i.Kind === kind); if (!items.length) return "";
+    const items = ui.inbox.items.filter(i => i.Kind === kind && !i.Bank); if (!items.length) return "";
     return `<div class="mt-list sh-inbox"><div class="side-label">Shared with you</div>${items.map(i => `<button class="mt-card" data-action="${kind === "meeting" ? "shared-open" : "shared-agent"}" data-sid="${esc(i.ShareId)}"><span class="mt-card-ic">${icon(kind === "meeting" ? "file" : "agents")}</span><span class="mt-card-t"><b>${esc(i.Title)}</b><small>From ${esc((i.From || {}).Name || "a colleague")} · ${esc(new Date(i.SharedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}${i.Message ? ` · “${esc(trunc(i.Message, 60))}”` : ""}</small></span><span class="wg-pill">${i.Role === "edit" ? "Can edit" : kind === "meeting" ? "Read and ask" : "Can use"}</span></button>`).join("")}</div>`;
   }
   // ───────────────────────── Agent lifecycle: Train → Results → Deploy
@@ -2361,6 +3030,88 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     save(); closeModal(); refreshAgentSurfaces(); if (ui.view === "agent") renderEditorKeep();
     toast(`${a.name} v${v} is live${target === "company" ? " for your company" : ""}`);
   }
+  // ── Agent tools, triggers and activity
+  function agentToolsHTML(a, ro, caps) {
+    const conn = allConnectors().filter(c => !c.soon && isConnected(c.id));
+    const allowed = id => !Array.isArray(a.tools) || a.tools.includes(id);
+    return `<div class="tool-h"><b>Connected tools</b>${ro ? "" : `<button class="lnk-btn" data-action="go" data-view="integrations">${icon("plus")}Connect a tool</button>`}</div>
+      ${conn.length ? `<div class="caps">${conn.map(c => `<button class="cap ${allowed(c.id) ? "on" : ""}" ${ro ? "disabled" : `data-action="toggle-tool" data-tool="${esc(c.id)}"`}>${connLogo(c, "sm")}${esc(c.name)}</button>`).join("")}</div>` : `<p class="help" style="margin:0 0 4px">No tools connected yet. Connect Gmail, Slack, your CRM or any MCP server and pick them here.</p>`}
+      <div class="tool-h"><b>Planned integrations</b><small>Marked for this agent; they work once the integration is live.</small></div>
+      <div class="caps">${caps || '<span class="help">None</span>'}</div>
+      <p class="ag-approve">${icon("shield")}<span>Asks before acting: you see the exact email, message or change and approve it first.</span></p>`;
+  }
+  const AG_FREQ = [["weekdays", "Every weekday"], ["daily", "Every day"], ["weekly", "Once a week"]];
+  const AG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const agTrigRead = a => { const t = (a && a.triggers) || {}; return { meeting: Object.assign({ on: false, match: "" }, t.meeting), schedule: Object.assign({ on: false, freq: "weekdays", time: "09:00", day: 1 }, t.schedule), prompt: t.prompt || "" }; };
+  const agTrig = a => { a.triggers = agTrigRead(a); return a.triggers; };
+  const agDefaultTask = tr => tr.meeting.on ? "Draft the follow-up email, list the action items with owners and dates, and prepare any tracker or CRM updates for my approval."
+    : "Do your regular check and give me a short summary of what needs my attention, with any actions ready for my approval.";
+  function agentTriggersHTML(a, ro) {
+    const tr = agTrigRead(a), d = ro ? "disabled" : "";
+    const sw = (on, k) => `<button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" ${ro ? "disabled" : `data-action="ag-trig-toggle" data-k="${k}"`}><i></i></button>`;
+    return `<div class="trig">
+      <div class="trig-row">${sw(tr.meeting.on, "meeting")}<span><b>After every meeting</b><small>Runs when a recorded meeting's summary is ready, with the meeting attached.</small></span></div>
+      ${tr.meeting.on ? `<div class="trig-sub"><input class="input" data-trig="meeting.match" value="${esc(tr.meeting.match)}" placeholder="Only meetings about… (optional, e.g. Acme, sales)" ${d}></div>` : ""}
+      <div class="trig-row">${sw(tr.schedule.on, "schedule")}<span><b>On a schedule</b><small>Runs at a set time.</small></span></div>
+      ${tr.schedule.on ? `<div class="trig-sub trig-when"><select class="select" data-trig="schedule.freq" ${d}>${AG_FREQ.map(([k, l]) => `<option value="${k}" ${tr.schedule.freq === k ? "selected" : ""}>${l}</option>`).join("")}</select>${tr.schedule.freq === "weekly" ? `<select class="select" data-trig="schedule.day" ${d}>${AG_DAYS.map((n, i) => `<option value="${i}" ${+tr.schedule.day === i ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}<input class="input" type="time" data-trig="schedule.time" value="${esc(tr.schedule.time)}" ${d}></div>` : ""}
+      ${tr.meeting.on || tr.schedule.on ? `<div class="trig-sub"><label class="trig-l">What it should do each time</label><textarea class="textarea autosize" rows="3" data-trig="prompt" placeholder="${esc(agDefaultTask(tr))}" ${d}>${esc(tr.prompt)}</textarea>
+        ${ro ? "" : `<div><button class="btn sm" data-action="agent-run-now" data-id="${a.id}">${icon("play")}Run it now</button></div>`}</div>` : ""}
+    </div>`;
+  }
+  function agentActivityHTML(a) {
+    return `<div class="ag-runs">${(a.runs || []).slice(0, 6).map(r => {
+      const stale = r.status === "running" && Date.now() - Date.parse(r.at) > 600000;
+      const st = r.status === "done" ? (r.approve ? "Waiting for your approval" : "Done") : stale ? "Didn't finish" : "Running…";
+      const what = r.reason === "meeting" ? `After ${r.label}` : r.reason === "schedule" ? "Scheduled run" : "Run now";
+      return `<button class="ag-run ${r.approve ? "approve" : ""}" data-action="open-chat" data-id="${r.chatId}"><span class="ag-run-ic">${icon(r.reason === "meeting" ? "mic" : r.reason === "schedule" ? "clock" : "play")}</span><span class="ag-run-t"><b>${esc(what)}</b><small>${esc(new Date(r.at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))} · ${st}</small></span>${icon("chevronRight")}</button>`;
+    }).join("")}</div>`;
+  }
+  // Runs one of your agents without you typing: after a meeting, on its schedule, or "Run it now".
+  // The result lands in a chat with the agent; anything it wants to send or change waits for approval.
+  function agentAutoRun(a, reason, mt) {
+    if (!a || !S.agents.includes(a)) return null;
+    const tr = agTrigRead(a), task = tr.prompt.trim() || agDefaultTask(tr);
+    const when = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const chat = { id: "c-" + uid(), title: `${a.name} · ${reason === "meeting" ? trunc(mt.title, 40) : when}`, think: "medium", search: false, feedContext: false, mcpOff: [], model: Object.assign({}, a.model || S.settings.defaultModel), agentId: a.id, projectId: null, processName: null, messages: [], createdAt: nowISO(), updatedAt: nowISO(), auto: reason };
+    const doc = reason === "meeting" ? meetingDoc(mt) : "";
+    const intro = reason === "meeting" ? `The meeting “${mt.title}” just finished. Its summary and transcript are attached.\n\n${task}`
+      : reason === "schedule" ? `This is your scheduled run for ${when}.\n\n${task}` : task;
+    chat.messages.push({ id: "m-" + uid(), role: "user", content: intro, attachments: doc ? [{ name: `${mt.title}.md`, chars: doc.length, text: doc }] : [], createdAt: nowISO() });
+    S.chats.unshift(chat);
+    const run = { id: "r-" + uid(), at: nowISO(), reason, label: reason === "meeting" ? mt.title : "", chatId: chat.id, status: "running" };
+    a.runs = [run, ...(a.runs || [])].slice(0, 30); save(); renderSide();
+    startAssistant(chat, () => {
+      const last = chat.messages[chat.messages.length - 1] || {};
+      run.status = "done"; run.approve = /```barry-action/.test(last.content || ""); save();
+      const head = `${a.name} ${run.approve ? "has something for you to approve" : "finished"}`;
+      Promise.resolve(bridge.call("notify", { title: head, body: reason === "meeting" ? `After ${mt.title}` : "Open Barry to see the result." })).catch(() => {});
+      toast(head);
+      if (ui.view === "agent" && ui.agentId === a.id) renderEditorKeep();
+    });
+    return chat;
+  }
+  function agentsAfterMeeting(mt) {
+    if (!mt || mt.shared || mt.empty || !mt.report) return;
+    const hay = [mt.title, ...meetTags(mt), ...meetProcs(mt)].join(" ").toLowerCase();
+    for (const a of S.agents) {
+      const tr = agTrigRead(a); if (!tr.meeting.on) continue;
+      const words = tr.meeting.match.toLowerCase().split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      if (words.length && !words.some(w => hay.includes(w))) continue;
+      agentAutoRun(a, "meeting", mt);
+    }
+  }
+  function agentTick() {
+    const now = new Date(), key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    for (const a of S.agents) {
+      const sc = agTrigRead(a).schedule; if (!sc.on || a.lastScheduled === key) continue;
+      const dow = now.getDay();
+      if (sc.freq === "weekdays" && (dow === 0 || dow === 6)) continue;
+      if (sc.freq === "weekly" && dow !== +sc.day) continue;
+      const [h, m] = String(sc.time || "09:00").split(":").map(Number), due = new Date(now); due.setHours(h || 0, m || 0, 0, 0);
+      if (now < due || now - due > 3 * 3600000) continue;   // more than 3 hours late (Barry was closed): wait for the next one
+      a.lastScheduled = key; save(); agentAutoRun(a, "schedule");
+    }
+  }
   function viewAgentEditor() {
     const a = agentById(ui.agentId);
     if (!a) { ui.view = "agents"; return viewAgents(); }
@@ -2405,10 +3156,13 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         ${ro ? "" : `<div class="drop" data-drop="knowledge"><div class="doc-tiles"><i><b style="background:#2B5FD9">W</b></i><i><b style="background:#E2483A">PDF</b></i><i><b style="background:#1E8A4C">X</b></i></div>
           <p>Drop files to attach — Word, PDF, PowerPoint, Excel, text, Markdown, CSV</p><button class="btn sm" data-action="attach-knowledge">${icon("plus")}Attach</button></div>`}
         ${(a.knowledge || []).length ? `<div class="kfiles">${a.knowledge.map((k, i) => `<div class="kfile">${icon("file")}<span class="n">${esc(k.name)}</span><small>${fmtChars(k.chars || 0)}</small>${ro ? "" : `<button class="icon-btn sm" data-action="del-knowledge" data-i="${i}" title="Remove">${icon("x")}</button>`}</div>`).join("")}</div>` : ro ? '<p class="help" style="margin:0">No knowledge files.</p>' : ""}`)}
-      ${sec("Capabilities", "Tools this agent will use once the integrations are live.", `<div class="caps">${caps || '<span class="help">None</span>'}</div>`)}
+      ${sec("Tools and actions", "What this agent may use. It always asks you before it sends, posts, changes or deletes anything.", agentToolsHTML(a, ro, caps))}
+      ${sec("Runs on its own", "Let the agent start by itself and leave the result for you to review and approve. It runs while Barry is open on this Mac.", agentTriggersHTML(a, ro))}
+      ${sec("Time saved", "", agentSavedHTML(a, ro))}
       ${sec("Conversation starters", "Example requests shown to people when they open the agent.", `
         ${(a.starters || []).map((s, i) => `<div class="starter-row"><input class="input" data-starter="${i}" value="${esc(s)}" ${dis}>${ro ? "<span></span>" : `<button class="icon-btn sm" data-action="del-starter" data-i="${i}">${icon("x")}</button>`}</div>`).join("")}
         ${ro ? "" : `<button class="btn sm" data-action="add-starter">${icon("plus")}Add starter</button>`}`)}
+      ${(a.runs || []).length ? sec("Activity", `${a.runs.length} run${a.runs.length === 1 ? "" : "s"} so far. Open one to see what it did and approve its actions.`, agentActivityHTML(a)) : ""}
     </div>`;
     return top + `<div class="editor">${form}${previewPane(a)}</div>`;
   }
@@ -2445,6 +3199,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     markSaved();
   }
   const editableAgent = () => S.agents.find(x => x.id === ui.agentId) || null;
+  function agSetTrig(a, t) {
+    const tr = agTrig(a), [k1, k2] = t.dataset.trig.split(".");
+    if (k2) tr[k1][k2] = k2 === "day" ? +t.value : t.value; else tr[k1] = t.value;
+    if (k1 === "schedule") a.lastScheduled = null;
+    touchAgent(a);
+  }
 
   // ───────────────────────── Integrations
   function ltHTML(x, size = "") {
@@ -2457,7 +3217,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const pcard = p => {
       const ok = !!ui.keys[p];
       if (p === "barry") return `<div class="pcard"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember</b>${ui.barryLive ? '<span class="badge ok">Company model</span>' : '<span class="badge ok">Built in</span>'}</div>
-        <p>${ui.barryLive ? `Connected to ${esc(S.settings.barryBaseUrl)}.` : "Works now on Barry's built-in engine. Add your company model's endpoint in Settings › AI models and Barry Ember answers from there."}</p>
+        <p>${ui.barryLive ? `Connected to ${esc(S.settings.barryBaseUrl)}.` : "Works now on Barry's built-in engine. Your Barry admin can connect your company's own model in the Barry dashboard, and Barry Ember answers from there."}</p>
         <div class="row"><button class="btn sm" data-action="settings">${icon("settings")}Configure</button></div></div>`;
       return `<div class="pcard"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name}</b>${ok ? '<span class="badge ok">Connected</span>' : '<span class="badge coral">No key</span>'}</div>
         <p>${ok ? `API key ${esc(ui.keys[p])} · ${(ui.models[p] || []).length} chat models available` : "Add an API key in Settings to use these models."}</p>
@@ -2484,10 +3244,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
 
   // ───────────────────────── overlays
   function modal(html, cls = "") {
+    if ($("#layer [data-action='meet-play'], #layer [data-action='voice-play']")) stopClips(); // a new window replaces one that was playing
     $("#layer").innerHTML = `<div class="backdrop" data-backdrop><div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div></div>`;
     const f = $("#layer [autofocus]") || $("#layer input, #layer textarea"); if (f) setTimeout(() => f.focus(), 30);
   }
   const closeModal = () => {
+    if ($("#layer [data-action='meet-play'], #layer [data-action='voice-play']")) stopClips(); // speaker clips and voice samples stop with their window
     $$("#layer .viz-card").forEach(c => { try { c._viz && c._viz.destroy(); } catch {} });
     $("#layer").innerHTML = "";
   };
@@ -2541,15 +3303,16 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         <div class="set-row"><button class="btn sm" data-action="monitor-save">Save</button><button class="btn sm ghost" data-action="ob-restart">Run setup again</button><span class="test-out">${m.loginItem ? "Starts automatically when you log in." : ""}${m.configSource === "company install" ? " Set up by your company." : ""}</span></div></details>
     </div>`;
   }
+  function mwSetToday(b, html) { ui.mwToday = html; if (b.innerHTML !== html) b.innerHTML = html; }
   async function loadMonitorToday() {
     const box = $("#mw-today"); if (!box) return;
     let t; try { t = await bridge.call("monitorToday", {}); } catch { t = null; }
     const b = $("#mw-today"); if (!b) return;
-    if (!t || !(t.apps || []).length) { b.innerHTML = ui.monitor && monState() !== "off" ? `<div class="mw-today empty"><b>Today on this Mac</b><span>Barry Monitor is recording on this Mac. Your day will show up here as you work.</span></div>` : ""; return; }
+    if (!t || !(t.apps || []).length) { mwSetToday(b, ui.monitor && monState() !== "off" ? `<div class="mw-today empty"><b>Today on this Mac</b><span>Barry Monitor is recording on this Mac. Your day will show up here as you work.</span></div>` : ""); return; }
     const max = Math.max(...t.apps.map(a => a.minutes), 1);
     const fm = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-    b.innerHTML = `<div class="mw-today"><div class="mwt-h"><b>Today on this Mac</b><span>${fm(t.minutes)} active · ${t.events} activities · from Barry Monitor</span></div>
-      ${t.apps.map(a => `<div class="mwt-row"><span>${esc(a.name)}</span><i style="--w:${Math.round(a.minutes / max * 100)}%"></i><em>${fm(a.minutes)}</em></div>`).join("")}</div>`;
+    mwSetToday(b, `<div class="mw-today"><div class="mwt-h"><b>Today on this Mac</b><span>${fm(t.minutes)} active · ${t.events} activities · from Barry Monitor</span></div>
+      ${t.apps.map(a => `<div class="mwt-row"><span>${esc(a.name)}</span><i style="--w:${Math.round(a.minutes / max * 100)}%"></i><em>${fm(a.minutes)}</em></div>`).join("")}</div>`);
   }
   function refreshMonitorUI() {
     if (ui.monFlow && ui.monFlow.step === "sso" && !ui.monFlow.starting && $("#layer .modal")) { renderMonitorSso(); }
@@ -2706,12 +3469,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   // Google, Microsoft and company SSO need the company code first: the Barry server uses it to find the company.
   async function obEnsureCompany() {
     const m = ui.monitor || {};
-    if (m.orgCode || ui.ob.orgSet) return true;
+    if ((m.orgCode || ui.ob.orgSet) && !ui.ob.editOrg) return true;
     const inp = $('#onboard [data-ob="org"]'), org = inp ? inp.value.trim() : (ui.ob.org || "");
     ui.ob.org = org;
     if (!UUID_RE.test(org)) { ui.ob.error = org ? "The company code looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx." : "Add the company code from your Barry admin first."; renderOnboarding(); return false; }
     try { const r = await bridge.call("monitorSetup", { orgCode: org, username: m.username || "", hubUrl: m.hubUrl || "" }); if (r && typeof r === "object") ui.monitor = r; } catch {}
-    ui.ob.orgSet = true; ui.ob.noCompany = false; ui.ob.error = ""; return true;
+    ui.ob.orgSet = true; ui.ob.editOrg = false; ui.ob.noCompany = false; ui.ob.error = ""; return true;
   }
   function obPreview(step) {
     const p = ui.ob.p || {}, m = ui.monitor || {};
@@ -2752,8 +3515,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         }
         const provisioned = m.configSource === "company install" && m.orgCode, known = m.orgCode || ob.orgSet;
         return { body: head("Welcome to Barry<i>.</i>", "Sign in with your work account to get started.")
-          + (provisioned || known ? `<div class="ob-card">${icon("check")}<div><b>${esc(m.orgName || "Your company")}</b><span>${provisioned ? "Set up by your IT team" : `Company code ${esc(m.orgCodeShort || String(ob.org || m.orgCode || "").slice(0, 8))}`}</span></div></div>`
-            : `<div class="field"><label>Company code</label><input class="input mono" data-ob="org" value="${esc(ob.org || "")}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" autofocus><small class="ob-hint">From your Barry admin. Links you to your company's Barry workspace.</small></div>`)
+          + ((provisioned || known) && !ob.editOrg ? `<div class="ob-card">${icon("check")}<div><b>${esc(m.orgName || "Your company")}</b><span>${provisioned ? "Set up by your IT team" : `Company code ${esc(m.orgCodeShort || String(ob.org || m.orgCode || "").slice(0, 8))}`}</span></div>${provisioned ? "" : `<button class="linkish ob-card-change" data-action="ob-org-change">Change</button>`}</div>`
+            : `<div class="field"><label>Company code</label><div class="ob-code-row"><input class="input mono" data-ob="org" value="${esc(ob.org || "")}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" autofocus><button class="btn primary" data-action="ob-org-continue">Continue</button></div><small class="ob-hint">From your Barry admin. Links you to your company's Barry workspace. Press Return to continue.</small></div>`)
           + err + (sso.state === "failed" ? `<p class="ob-err">${esc(sso.message || "Sign-in didn't complete.")}</p>` : "") + signInChoices("ob"),
           skip: "Continue without a company account", skipAction: "ob-no-company", back: false };
       }
@@ -2854,7 +3617,6 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   const SET_TABS = [
     ["general", "General", "settings", "Defaults for new chats"],
     ["profile", "Profile", "users", "Your name, team and AI experience"],
-    ["models", "AI models", "sparkles", "API keys and Barry Ember"],
     ["integrations", "Integrations", "plug", "ConnectWise, Barry Feed and connectors"],
     ["monitor", "Barry Monitor", "pulse", "Records how your work happens, never what you type"],
     ["meetings", "Meetings", "mic", "Calendar, recording prompts and voice memory"],
@@ -2862,12 +3624,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     ["about", "About", "info", "Version and setup"]
   ];
   // Where an older deep link lands: openSettings("feed") opens the Integrations tab, and so on.
-  const SET_FOCUS = { feed: "integrations", connectwise: "integrations", monitor: "monitor", keys: "models", profile: "profile" };
+  const SET_FOCUS = { feed: "integrations", connectwise: "integrations", monitor: "monitor", keys: "general", models: "general", profile: "profile" };
   async function loadMeetPrefs() { try { ui.meetPrefs = await bridge.call("calendarStatus", {}); if (ui.meetPrefs && ui.meetPrefs.status) { ui.cal = ui.cal || { events: [], at: 0 }; ui.cal.status = ui.meetPrefs.status; } } catch {} }
   async function openSettings(focus) {
     if (hasService("meetings")) { await loadMeetPrefs(); loadCalendar(true).then(() => { if ($("#layer .set-win") && ui.setTab === "meetings") renderSettings(); }); }
     if (focus) ui.setTab = SET_FOCUS[focus] || (SET_TABS.some(t => t[0] === focus) ? focus : "general");
-    if (!ui.setTab) ui.setTab = "general";
+    if (!ui.setTab || !SET_TABS.some(t => t[0] === ui.setTab)) ui.setTab = "general";
     try { ui.keys = (await bridge.call("keysStatus")) || {}; } catch {}
     try { ui.cwStatus = (await bridge.call("cwStatus")) || {}; } catch {}
     renderSettings();
@@ -2876,17 +3638,15 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   function setSection(title, sub, body) { return `<section class="set-sec"><div class="set-sec-h"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div>${body}</section>`; }
   function settingsPane(tab) {
     const src = p => ((ui.keys || {}).sources || {})[p];
-    const keyBlock = p => `<div class="set-block"><div class="top">${logoHTML(p, "lg")}<b>${PROV[p].name} API key</b>${src(p) === "yours" ? `<span class="badge ok">Your key ${esc(ui.keys[p])}</span>` : src(p) === "shared" ? `<span class="badge wait">Barry's shared key</span>` : '<span class="badge coral">Not set</span>'}</div>
-      <p class="key-note">${src(p) === "yours" ? `Barry calls ${PROV[p].name} directly with your key. Nothing goes through Barry's servers or Barry's shared key. <button class="linkish" data-action="remove-key" data-provider="${p}">Remove my key</button>` : src(p) === "shared" ? `Using Barry's shared key for now. Paste your own and Barry uses yours instead, calling ${PROV[p].name} directly.` : `Paste your key. Barry calls ${PROV[p].name} directly with it.`}</p>
-      <div class="set-row"><input class="input" type="password" data-key-input="${p}" placeholder="${ui.keys[p] ? "Paste a new key to replace it" : p === "openai" ? "sk-proj-…" : p === "elevenlabs" ? "sk_…" : "sk-ant-…"}" autocomplete="off">
-      <button class="btn" data-action="save-key" data-provider="${p}">Save</button><button class="btn ghost" data-action="test-provider" data-provider="${p}">Test</button></div>
-      <span class="test-out" data-test-out="${p}"></span></div>`;
     switch (tab) {
       case "general": return setSection("Appearance", "", `<div class="set-block"><div class="set-line"><div><b>Theme</b><span>Auto follows your Mac's Light or Dark setting.</span></div>
           <div class="theme-seg" role="radiogroup" aria-label="Theme">${[["light", "Light", "sun"], ["dark", "Dark", "moon"], ["auto", "Auto", "contrast"]].map(([v, l, ic]) => `<button class="${(S.settings.theme || "light") === v ? "on" : ""}" role="radio" aria-checked="${(S.settings.theme || "light") === v}" data-action="set-theme" data-v="${v}">${icon(ic)}${l}</button>`).join("")}</div></div></div>`)
+        + setSection("Leaving or changing role?", "", `<div class="set-block"><div class="set-line"><div><b>Hand over your work</b><span>Pass your agents, meeting notes, documents and open commitments to a colleague, so they can pick up where you left off. You choose what goes.</span></div><button class="btn sm" data-action="handover-open">${icon("share")}Hand over…</button></div></div>`)
         + setSection("New chats", "What a new chat starts with.", `
           <div class="set-block"><div class="set-line"><div><b>Default model</b><span>Used for every new chat. You can still switch in the chat.</span></div>
             <select class="select" data-input="default-model">${modelOptions(`${S.settings.defaultModel.provider}|${S.settings.defaultModel.id}`, false)}</select></div></div>`)
+        + setSection("AI models", "Your company chooses the AI models and pays for them. Your Barry admin manages them in the Barry dashboard, so there's nothing to set up here.", `<div class="set-block">${[["anthropic", "Claude (Anthropic)"], ["openai", "OpenAI"], ...(hasService("meetings") ? [["elevenlabs", "Meeting transcription (ElevenLabs)"]] : [])].map(([p, l]) => `<div class="set-line"><div><b>${l}</b></div>${src(p) ? '<span class="badge ok">Ready</span>' : '<span class="badge">Not set up</span>'}</div>`).join("")}
+          <div class="set-line"><div><b>Barry Ember</b><span>${ui.barryLive ? "Answers from your company's own model." : "Runs on Barry's built-in engine."}</span></div><span class="badge ok">${ui.barryLive ? "Company model" : "Built in"}</span></div></div>`)
         + setSection("Keyboard", "", `<div class="set-block set-keys">${[["New chat", "⌘ N"], ["Search chats and agents", "⌘ K"], ["Settings", "⌘ ,"]].map(([l, k]) => `<div class="set-line"><span>${l}</span><kbd>${k}</kbd></div>`).join("")}</div>`);
       case "profile": {
         const p = S.profile || {}, other = p.jobFunction === "other";
@@ -2901,14 +3661,6 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
           </div><div class="set-row"><button class="btn primary" data-action="profile-save">Save</button><span class="test-out" data-test-out="profile" style="align-self:center"></span></div></div>`)
           + setSection("First-run setup", "", `<div class="set-block"><div class="set-line"><div><b>Run setup again</b><span>Sign in, your details and Barry Monitor, step by step.</span></div><button class="btn" data-action="ob-restart">Run setup</button></div></div>`);
       }
-      case "models": return setSection("Your API keys", "With your own key, Barry calls the provider directly instead of going through Barry's shared key.", keyBlock("openai") + keyBlock("anthropic"))
-        + (hasService("meetings") ? setSection("Meeting transcription", "ElevenLabs Scribe writes the live transcript and separates speakers. With your own key, ElevenLabs bills you directly; with Barry's shared key it comes out of your company's Meetings hours.", keyBlock("elevenlabs")) : "")
-        + setSection("Barry Ember", "Your company's own model.", `<div class="set-block"><div class="top">${logoHTML("barry", "lg")}<b>Barry Ember model</b>${ui.barryLive ? '<span class="badge ok">Company model</span>' : '<span class="badge ok">Built in</span>'}</div>
-          <p>Barry Ember works now on Barry's built-in engine (the best Claude model with a key here). Point it at your company model's OpenAI-compatible endpoint and it answers from there instead.</p>
-          <div class="field"><label>Endpoint URL</label><input class="input" data-barry="url" value="${esc(S.settings.barryBaseUrl)}" placeholder="https://models.yourcompany.com/v1"></div>
-          <div class="field"><label>Model name at the endpoint</label><input class="input" data-barry="model" value="${esc(S.settings.barryModel)}" placeholder="barry-company"></div>
-          <div class="field"><label>API key ${ui.keys.barry ? `<span class="badge ok">Saved ${esc(ui.keys.barry)}</span>` : "(optional)"}</label><input class="input" type="password" data-key-input="barry" placeholder="Optional" autocomplete="off"></div>
-          <div class="set-row"><button class="btn" data-action="save-barry">Save</button><button class="btn ghost" data-action="test-provider" data-provider="barry">Test</button><span class="test-out" data-test-out="barry" style="align-self:center"></span></div></div>`);
       case "integrations": {
         const cw = ui.cwStatus || {}, cwOn = isConnected("connectwise");
         return setSection("Business tools", "Barry talks to these directly from your Mac.", `
@@ -2935,13 +3687,14 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
             <div class="set-line"><div><b>Meetings are held in</b><span>Auto-detect works for most meetings, including mixed ones. Choose a language if one is often misheard.</span></div><select class="select sm" data-input="meet-lang">${langOptions(S.meetLang || "auto", [["auto", "Auto-detect"]])}</select></div>
             <div class="set-line"><div><b>Write reports in</b><span>The report, action items and tags. The transcript stays as it was said.</span></div><select class="select sm" data-input="report-lang">${langOptions(S.reportLang || "same", [["same", "The meeting's language"]])}</select></div></div>`)
           + setSection("Voice memory", "Barry recognises people by their voice and names them in your meetings.", `<div class="set-block">
-            ${voiceCompanyOn() ? `<div class="set-line"><div><b>Remember voices</b><span>${S.voiceConsent ? `On since ${esc(new Date(S.voiceConsent.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }))}. Voice signatures stay on this Mac.` : "Off. Names you give speakers are kept for that meeting only."}</span></div>${sw(!!S.voiceConsent, "voice-toggle")}</div>`
+            ${voiceCompanyOn() ? `<div class="set-line"><div><b>Remember voices</b><span>${S.voiceConsent ? `On since ${esc(new Date(S.voiceConsent.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }))}. Voice samples stay on this Mac and go to ElevenLabs only with a meeting's audio.` : "Off. Names you give speakers are kept for that meeting only."}</span></div>${sw(!!S.voiceConsent, "voice-toggle")}</div>`
               : `<div class="set-line"><div><b>Turned off by your company</b><span>Your Barry admin switched voice memory off. Speaker names are kept per meeting only.</span></div><span class="badge">Off</span></div>`}
-            ${(S.voices || []).length ? `<div class="vm-list">${S.voices.map(v => `<div class="vm-row"><i>${esc(v.name.charAt(0).toUpperCase())}</i><div><b>${esc(v.name)}</b><span>Heard in ${(S.meetings || []).filter(m => Object.values(m.speakers || {}).some(x => x.profileId === v.id)).length} meeting(s) · learned from ${v.n || 1} · updated ${esc(new Date(v.updatedAt || v.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</span></div><button class="btn sm ghost" data-action="voice-forget" data-id="${v.id}">Forget</button></div>`).join("")}</div>` : ""}
-            <div class="set-line"><div><b>Forget all voices</b><span>Deletes every voice signature from this Mac. Names and transcripts stay.</span></div><button class="btn danger sm" data-action="voice-forget-all">${icon("trash")}Forget all</button></div></div>`);
+            ${voiceMapHTML()}
+            <div class="set-line"><div><b>Forget all voices</b><span>Deletes every voice sample from this Mac. Names and transcripts stay.</span></div><button class="btn danger sm" data-action="voice-forget-all">${icon("trash")}Forget all</button></div></div>`);
       }
-      case "privacy": return setSection("Where your data lives", "", `<div class="set-block"><p class="set-p">Chats and agents are saved on this Mac in <code>~/Library/Application Support/Barry</code>. API keys are stored in the macOS Keychain and only used by the native app to call the provider. Meeting recordings and voice signatures stay on this Mac too; manage voice memory in <button class="linkish" data-action="set-tab" data-tab="meetings">Settings › Meetings</button>.</p></div>`)
-        + setSection("Delete", "These can't be undone.", `<div class="set-block"><div class="set-line"><div><b>Delete all chats</b><span>Removes every chat on this Mac. Agents and settings stay.</span></div><button class="btn danger" data-action="delete-all-chats">${icon("trash")}Delete all chats</button></div></div>`);
+      case "privacy": return setSection("Where your data lives", "", `<div class="set-block"><p class="set-p">Chats and agents are saved on this Mac in <code>~/Library/Application Support/Barry</code>. API keys are stored in the macOS Keychain and only used by the native app to call the provider. Meeting recordings and voice samples stay on this Mac too (they go to ElevenLabs only to transcribe a meeting); manage voice memory in <button class="linkish" data-action="set-tab" data-tab="meetings">Settings › Meetings</button>.</p></div>`)
+        + setSection("Delete", "These can't be undone.", `<div class="set-block"><div class="set-line"><div><b>Delete all chats</b><span>Removes every chat on this Mac. Agents and settings stay.</span></div><button class="btn danger" data-action="delete-all-chats">${icon("trash")}Delete all chats</button></div>
+          <div class="set-line"><div><b>Reset my account</b><span>Signs you out, deletes everything Barry saved on this Mac and starts setup again. API keys stay.</span></div><button class="btn danger" data-action="reset-account">${icon("refresh")}Reset account</button></div></div>`);
       case "about": return setSection("Barry", "", `<div class="set-block"><div class="set-line"><div><b>Version</b><span>The Barry app on this Mac.</span></div><span class="mono">${esc((window.__BARRY_ENV__ || {}).version || "preview")}</span></div>
           <div class="set-line"><div><b>Voice</b><span>Calls with Barry use ElevenLabs.</span></div><span class="badge">ElevenLabs</span></div></div>`)
         + setSection("Your company's services", "Set by your Barry admin. The app shows only these.", `<div class="set-block">${[["app", "Barry app and AI models"], ["voice", "Talk to Barry (Voice Agent)"], ["meetings", "Barry Meetings"], ["rl", "RL environments and Agents"], ["shield", "Barry Shield"], ["monitor", "Barry Monitor"]].map(([k, l]) => `<div class="set-line"><span>${l}</span>${hasService(k) ? `<span class="badge ok">On</span>` : `<span class="badge">Off</span>`}</div>`).join("")}</div>`);
@@ -3029,7 +3782,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   }
   function meetJump(id, sec) {
     closeModal(); const mt = meetingById(id); if (!mt) { toast("That meeting isn't on this Mac any more"); return; }
-    ui.view = "meeting"; ui.meetingId = id; ui.mtLive = false; ui.prepEventId = null; render();
+    ui.view = "meeting"; ui.meetingId = id; ui.mtLive = false; ui.prepEventId = null; ui.mtTab = "transcript"; render();
     requestAnimationFrame(() => {
       const d = $(".mt-trans"); if (d) d.open = true;
       const rows = $$(".mt-lines .mt-line"); let best = null, bd = Infinity;
@@ -3054,6 +3807,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       { label: "New chat", hint: "Start a fresh conversation", ic: "newChat", kbd: "⌘N", keys: "new chat start", run: () => newChat() },
       { label: "Talk to Barry", hint: t ? `Voice or chat · next: ${t.title}` : "Voice or chat with Barry", ic: "phone", keys: "call voice talk barry task", run: () => { closeModal(); openBarryCall(t ? t.id : null, null); } },
       { label: "New project", hint: "A folder for related chats", ic: "folder", keys: "new project folder", run: () => projectEditor(null) },
+      ...(hasService("meetings") ? [{ label: "Rerun analysis of all recordings", hint: "New detailed notes and AI sheets from the transcripts", ic: "refresh", keys: "rerun reanalyse re-analyse analysis recordings meetings summaries notes sheet redo regenerate", run: () => { closeModal(); meetRerunAll(); } }] : []),
+      { label: "Hand over my work", hint: "To a colleague, when you leave or change role", ic: "share", keys: "handover hand over leave leaving offboard change role successor pass on", run: () => { closeModal(); openShare("handover", "me"); } },
       { label: "Your week in review", hint: "Meetings, decisions and what's still open", ic: "calendar", keys: "week review summary monday meetings actions", run: () => { closeModal(); weekReview(); } },
       { label: "Build an agent with AI", hint: "Describe it, Barry builds it", ic: "sparkles", keys: "build agent create ai", run: () => { closeModal(); openBuildWithAI(); } },
       ...(hasService("meetings") ? [{ label: "Start transcribing a meeting", hint: "Transcript and summary when you stop", ic: "mic", keys: "meeting record transcribe call notes", run: () => { closeModal(); go("meetings"); setTimeout(meetStart, 60); } },
@@ -3065,7 +3820,6 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       { label: "Connectors", hint: "Gmail, Drive, ConnectWise and more", ic: "integrations", keys: "connectors integrations tools gmail", run: () => { closeModal(); go("connectors"); } },
       { label: "Settings", hint: "Models, profile, Barry Monitor", ic: "settings", kbd: "⌘,", keys: "settings preferences keys", run: () => openSettings() },
       { label: "Your profile", hint: "Name, job function, AI experience", ic: "users", keys: "profile name job", run: () => openSettings("profile") },
-      { label: "API keys and models", hint: "OpenAI, Anthropic, Barry Ember", ic: "key", keys: "api keys models openai anthropic ember", run: () => openSettings("models") },
       { label: "Hide or show the sidebar", hint: "", ic: "sidebar", kbd: "⌃⌘S", keys: "sidebar toggle hide", run: () => { closeModal(); toggleSidebar(); } }
     ].filter(a => a.label !== "Talk to Barry" || hasService("voice"));
   }
@@ -3168,16 +3922,18 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" data-action="rename-save" data-id="${id}">Save</button></div>`);
   }
 
-  function openBuildWithAI() {
+  function openBuildWithAI(prefill) {
+    if (typeof prefill !== "string") { prefill = ""; ui.buildFrom = null; }
     const model = S.settings.defaultModel;
     modal(`<div class="modal-head">${icon("sparkles")}<h2>Build an agent with AI</h2><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
       <div class="modal-body">
         <div class="field"><label>Describe what your agent should do</label>
-          <textarea class="textarea" id="build-desc" rows="5" autofocus placeholder="e.g. An agent that reviews supplier invoices against purchase orders, flags mismatches and drafts an approval email to the budget owner."></textarea></div>
+          <textarea class="textarea" id="build-desc" rows="5" autofocus placeholder="e.g. An agent that reviews supplier invoices against purchase orders, flags mismatches and drafts an approval email to the budget owner.">${esc(prefill)}</textarea>${prefill ? `<p class="help" style="margin:6px 0 0">Finish the sentence: what do you move or check between them? For example: copy invoice details from supplier emails into SAP and flag mismatches.</p>` : ""}</div>
         <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-500)">${logoHTML(model.provider)}Designed by ${esc(modelName(model))}. You can edit everything afterwards.</div>
         <div id="build-status"></div>
       </div>
       <div class="modal-foot"><button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn primary" id="build-go" data-action="build-go">${icon("sparkles")}Build agent</button></div>`);
+    if (prefill) setTimeout(() => { const t = $("#build-desc"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 40);
   }
   function runBuildWithAI() {
     const desc = ($("#build-desc") || {}).value || "";
@@ -3195,7 +3951,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         const spec = raw && parseAgentJSON(raw);
         const st = $("#build-status");
         if (!spec) { if (st) st.innerHTML = `<div class="err-card"><b>Couldn't build that one</b><div class="sel">${esc(trunc(text, 400) || "No response.")}</div></div>`; const g = $("#build-go"); if (g) g.disabled = false; return; }
-        const a = newAgent(spec, { source: "ai" });
+        const a = newAgent(spec, Object.assign({ source: "ai" }, ui.buildFrom ? { minutesByHand: ui.buildFrom.minutes, fromPattern: ui.buildFrom.key } : {}));
+        if (ui.buildFrom) { S.patternsOff[ui.buildFrom.key] = "built"; ui.buildFrom = null; }
         S.agents.unshift(a); save(); closeModal();
         toast(`${a.name} added to your agents`);
         ui.view = "agent"; ui.agentId = a.id; render();
@@ -3266,8 +4023,108 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   }
 
   // ═════════════════════════ Web search, images, files
+  // The Onboarding Buddy answers from the company's processes and shared agents; Handover & Catch-up
+  // works from the person's own commitments, meetings, project chats and agents.
+  function agentExtraContext(agent) {
+    if (!agent || !agent.builtin) return "";
+    if (agent.builtin === "onboarding") {
+      const procs = allProcesses().slice(0, 30).map(p => `- ${p.name}${(p.steps || []).length ? `: ${p.steps.slice(0, 10).join(" → ")}` : ""}${p.description ? ` (${trunc(p.description, 160)})` : ""}`);
+      const bank = bankAgents().filter(Boolean).slice(0, 40).map(a => `- ${a.name}: ${a.description}`);
+      const dep = (S.profile || {}).department;
+      return `\n\n## Company context\n${dep ? `The person works in ${dep}.\n` : ""}Mapped processes:\n${procs.join("\n") || "- none mapped yet"}\n\nAgents in the Company bank:\n${bank.join("\n") || "- none"}`;
+    }
+    if (agent.builtin === "handover") return "\n\n" + handoverDigest();
+    return "";
+  }
+  function handoverDigest() {
+    const since = Date.now() - 21 * 864e5, d = x => new Date(x).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const open = meetActions().flatMap(g => g.items.filter(t => !t.done).map(t => `- ${plainNames(g.m, t.text)}${t.owner ? ` (owner: ${plainNames(g.m, t.owner)})` : ""}${t.due ? `, due ${t.due}` : ""} [from "${g.m.title}", ${d(g.m.startedAt)}]`)).slice(0, 40);
+    const meets = (S.meetings || []).filter(m => m.report && Date.parse(m.startedAt) > since).slice(0, 15).map(m => `- ${d(m.startedAt)} ${m.title}: ${plainNames(m, m.report.takeaway || m.report.overview || "")}${spOrder(m).length ? ` (with ${spOrder(m).map(sp => spName(m, sp)).join(", ")})` : ""}`);
+    const autos = S.agents.filter(a => { const t = agTrigRead(a); return t.meeting.on || t.schedule.on; }).map(a => { const t = agTrigRead(a); return `- ${a.name}: ${[t.meeting.on && "runs after every meeting", t.schedule.on && `runs ${t.schedule.freq === "weekly" ? `every ${AG_DAYS[+t.schedule.day]}` : t.schedule.freq === "daily" ? "every day" : "every weekday"} at ${t.schedule.time}`].filter(Boolean).join(" and ")}`; });
+    const runs = S.agents.flatMap(a => (a.runs || []).filter(r => Date.parse(r.at) > since).map(r => `- ${d(r.at)} ${a.name}: ${r.reason === "meeting" ? `after ${r.label}` : r.reason}${r.approve ? " (waiting for approval)" : ""}`)).slice(0, 20);
+    const chats = (S.chats || []).filter(c => !c.auto && Date.parse(c.updatedAt || c.createdAt) > since).slice(0, 15).map(c => `- ${c.title || "Untitled"}${c.projectId ? ` [project: ${(S.projects.find(p => p.id === c.projectId) || {}).name || ""}]` : ""}`);
+    const inbox = ((ui.inbox && ui.inbox.items) || []).filter(i => Date.parse(i.SharedAt) > since).map(i => `- ${i.Kind} "${i.Title}" from ${(i.From || {}).Name || "a colleague"}, ${d(i.SharedAt)}`);
+    return `## The person's work (today is ${new Date().toDateString()})\nOpen commitments:\n${open.join("\n") || "- none"}\n\nMeetings in the last three weeks:\n${meets.join("\n") || "- none"}\n\nAgents that run on their own:\n${autos.join("\n") || "- none"}\n\nAgent runs in the last three weeks:\n${runs.join("\n") || "- none"}\n\nRecent chats:\n${chats.join("\n") || "- none"}\n\nShared with them recently:\n${inbox.join("\n") || "- none"}`;
+  }
+
+  // ── Handing over work: the leaver chooses what goes (consent), the successor picks it up.
+  function handoverCounts() {
+    const since = Date.now() - 90 * 864e5, seen = new Set(), docs = [];
+    const meetings = (S.meetings || []).filter(m => m.report && !m.shared && Date.parse(m.startedAt) > since);
+    const chats = (S.chats || []).filter(c => c.projectId && !c.auto);
+    chats.forEach(c => (c.messages || []).forEach(m => (m.attachments || []).forEach(a => { if (a.text && !seen.has(a.name)) { seen.add(a.name); docs.push({ name: a.name, text: a.text, chars: a.chars || a.text.length }); } })));
+    Object.values(S.procMap || {}).forEach(list => (list || []).forEach(x => { if (x.kind === "doc" && x.text && !seen.has(x.name)) { seen.add(x.name); docs.push({ name: x.name, text: x.text, chars: x.text.length }); } }));
+    const commitments = meetActions().flatMap(g => g.items.filter(t => !t.done).map(t => ({ text: plainNames(g.m, t.text), owner: t.owner ? plainNames(g.m, t.owner) : "", due: t.due || "", from: g.m.title })));
+    return { agents: S.agents.slice(), meetings, chats, docs, processes: S.processes || [], commitments };
+  }
+  function handoverOptsHTML(sh) {
+    const c = handoverCounts(), inc = sh.inc;
+    const row = (k, label, n, sub) => `<label class="ho-opt"><input type="checkbox" data-input="ho-inc" data-k="${k}" ${inc[k] && n ? "checked" : ""} ${n ? "" : "disabled"}><span><b>${label}</b><small>${sub}</small></span><em>${n}</em></label>`;
+    return `<div class="ho-opts"><label class="ho-when">Last working day <input class="input" type="date" data-input="ho-last" value="${esc(sh.lastDay || "")}"></label>
+      ${row("agents", "Agents", c.agents.length, "Copies of your agents, with instructions and knowledge files")}
+      ${row("meetings", "Meeting notes", c.meetings.length, "Summaries, decisions and action items from the last 90 days")}
+      ${c.meetings.length ? `<label class="ho-opt sub"><input type="checkbox" data-input="ho-inc" data-k="transcripts" ${inc.transcripts ? "checked" : ""}><span><b>Include transcripts</b><small>Only if the people in those meetings would expect it</small></span></label>` : ""}
+      ${row("docs", "Documents", c.docs.length, "Files in your project chats and process maps")}
+      ${row("chats", "Project chats", c.chats.length, "Chats inside projects. Your other chats stay private")}
+      ${row("processes", "Process maps", c.processes.length, "Your mapped processes and their steps")}
+      ${row("commitments", "Open commitments", c.commitments.length, "What you promised and haven't done yet")}</div>`;
+  }
+  const hoCounts = p => [["agents", "agent"], ["meetings", "meeting note"], ["docs", "document"], ["chats", "project chat"], ["commitments", "open commitment"]].map(([k, l]) => { const n = (p[k] || []).length; return n ? `${n} ${l}${n === 1 ? "" : "s"}` : ""; }).filter(Boolean).join(" · ");
+  function handoverBannersHTML() {
+    const later = ui.hoLater || new Set();
+    return ((ui.inbox && ui.inbox.items) || []).filter(i => (i.Kind === "handover" || i.Kind === "handover-request") && !(S.handoversPicked || {})[i.ShareId] && !later.has(i.ShareId)).map(i => {
+      const p = i.Payload || {}, from = (i.From || {}).Name || "A colleague";
+      if (i.Kind === "handover") return `<div class="wk-banner ho-banner"><span class="pp-ic">${icon("briefcase")}</span><div class="grow"><b>${esc(from)} handed over their work to you</b><span>${esc(hoCounts(p))}${i.Message ? ` · “${esc(trunc(i.Message, 90))}”` : ""}</span></div><button class="btn sm primary" data-action="ho-open" data-sid="${esc(i.ShareId)}">Pick up their work</button></div>`;
+      const to = p.to || {};
+      return `<div class="wk-banner ho-banner"><span class="pp-ic">${icon("share")}</span><div class="grow"><b>Please hand over your work to ${esc(to.Name || "a colleague")}</b><span>Requested by your admin${p.lastDay ? ` · last day ${esc(new Date(p.lastDay).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}` : ""}. You choose what goes.</span></div><button class="btn sm primary" data-action="handover-open" data-sid="${esc(i.ShareId)}">Review and hand over</button><button class="icon-btn sm" data-action="ho-later" data-sid="${esc(i.ShareId)}" title="Later">${icon("x")}</button></div>`;
+    }).join("");
+  }
+  function openPickup(sid) {
+    const x = ((ui.inbox && ui.inbox.items) || []).find(i => i.ShareId === sid); if (!x) return;
+    const p = x.Payload || {}, from = (x.From || {}).Name || p.from || "A colleague", list = k => p[k] || [];
+    const row = (ic, label, k, sub) => list(k).length ? `<div class="ho-row">${icon(ic)}<span><b>${label}</b><small>${esc(sub)}</small></span><em>${list(k).length}</em></div>` : "";
+    modal(`<div class="modal-head"><div><h2>Pick up ${esc(from)}'s work</h2><small class="sh-title">Handed over ${esc(new Date(x.SharedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}${p.lastDay ? ` · last day ${esc(new Date(p.lastDay).toLocaleDateString(undefined, { day: "numeric", month: "short" }))}` : ""}</small></div><button class="icon-btn" data-action="close-modal">${icon("x")}</button></div>
+      <div class="modal-body">${x.Message ? `<p class="mt-shared">${icon("chat")}“${esc(x.Message)}”</p>` : ""}<div class="ho-rows">
+        ${row("agents", "Agents", "agents", list("agents").map(a => a.name).slice(0, 3).join(", "))}
+        ${row("mic", "Meeting notes", "meetings", list("meetings").map(m => m.title).slice(0, 3).join(", "))}
+        ${row("file", "Documents", "docs", list("docs").map(d => d.name).slice(0, 3).join(", "))}
+        ${row("chat", "Project chats", "chats", list("chats").map(c => c.title).slice(0, 3).join(", "))}
+        ${row("process", "Process maps", "processes", list("processes").map(q => q.name).slice(0, 3).join(", "))}
+        ${row("check", "Open commitments", "commitments", list("commitments").map(c => c.text).slice(0, 2).join("; "))}</div>
+        <p class="sh-fine">${icon("lock")}${esc(from)} chose what to hand over. Recordings, voice profiles, activity data and private chats were not included.</p></div>
+      <div class="modal-foot"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Later</button><button class="btn primary" data-action="ho-pickup" data-sid="${esc(sid)}">${icon("download")}Pick up everything</button></div>`, "ho-modal");
+  }
+  function handoverDoc(p, from, x) {
+    const L = [`# Handover from ${from}`, `Handed over ${new Date(x.SharedAt).toDateString()}${p.lastDay ? `, last day ${new Date(p.lastDay).toDateString()}` : ""}.`];
+    if (x.Message) L.push(`Note from ${from}: ${x.Message}`);
+    if ((p.commitments || []).length) L.push("## Open commitments", ...p.commitments.map(c => `- ${c.text}${c.owner ? ` (owner: ${c.owner})` : ""}${c.due ? `, due ${c.due}` : ""}${c.from ? ` [from ${c.from}]` : ""}`));
+    if ((p.meetings || []).length) L.push("## Meetings", ...p.meetings.map(m => { const r = m.report || {}, names = Object.values(m.speakers || {}).map(s => s.name).filter(Boolean); return `### ${m.title} (${new Date(m.startedAt).toDateString()})${names.length ? `\nWith ${names.join(", ")}` : ""}\n${r.takeaway || r.overview || ""}${(r.decisions || []).length ? `\nDecisions: ${r.decisions.join("; ")}` : ""}${(r.tasks || []).length ? `\nAction items: ${r.tasks.map(t => `${t.text}${t.due ? ` (due ${t.due})` : ""}`).join("; ")}` : ""}`; }));
+    if ((p.agents || []).length) L.push("## Agents", ...p.agents.map(a => `- ${a.name}: ${a.description || ""}`));
+    if ((p.processes || []).length) L.push("## Process maps", ...p.processes.map(q => `- ${q.name}${(q.steps || []).length ? `: ${q.steps.join(" → ")}` : ""}`));
+    if ((p.docs || []).length) L.push("## Documents (attached)", ...p.docs.map(d => `- ${d.name}`));
+    if ((p.chats || []).length) L.push("## Project chats", ...p.chats.map(c => `### ${c.title}${c.project ? ` [${c.project}]` : ""}\n${(c.messages || []).slice(-6).map(m => `${m.role === "user" ? from : "Barry"}: ${trunc(m.content || "", 600)}`).join("\n")}`));
+    return L.join("\n\n");
+  }
+  function pickUpHandover(sid) {
+    const x = ((ui.inbox && ui.inbox.items) || []).find(i => i.ShareId === sid); if (!x) return;
+    const p = x.Payload || {}, from = (x.From || {}).Name || p.from || "A colleague", model = () => Object.assign({}, S.settings.defaultModel);
+    const proj = { id: "p-" + uid(), name: `From ${from}`, open: true, createdAt: nowISO() }; S.projects.unshift(proj);
+    for (const s of p.agents || []) { const a = newAgent(s, { source: "handover", knowledge: s.knowledge || [], model: s.model || null }); a.formFields = s.formFields || a.formFields; a.sharedFrom = from; S.agents.unshift(a); }
+    S.meetings = S.meetings || [];
+    for (const m of p.meetings || []) S.meetings.push({ id: "mt-" + uid(), title: m.title, startedAt: m.startedAt, durationSec: m.durationSec, status: "ready", report: m.report || null, tags: m.tags || [], speakers: m.speakers || {}, segments: m.segments || null, source: "call", handedFrom: from });
+    for (const c of p.chats || []) S.chats.push({ id: "c-" + uid(), title: c.title, think: "medium", search: false, feedContext: false, mcpOff: [], model: model(), agentId: null, projectId: proj.id, processName: null, messages: (c.messages || []).map(m => ({ id: "m-" + uid(), role: m.role, content: m.content, createdAt: nowISO() })), createdAt: nowISO(), updatedAt: nowISO(), handedFrom: from });
+    S.processes = S.processes || []; for (const q of p.processes || []) if (q && q.name && !S.processes.some(z => z.name.toLowerCase() === q.name.toLowerCase())) S.processes.push(Object.assign({}, q, { handedFrom: from }));
+    const doc = handoverDoc(p, from, x), ag = agentById("bank-handover");
+    const chat = { id: "c-" + uid(), title: `Catch-up: ${from}'s work`, think: "medium", search: false, feedContext: false, mcpOff: [], model: Object.assign({}, (ag && ag.model) || S.settings.defaultModel), agentId: "bank-handover", projectId: proj.id, processName: null, messages: [], createdAt: nowISO(), updatedAt: nowISO() };
+    chat.messages.push({ id: "m-" + uid(), role: "user", content: `I'm picking up ${from}'s work. From the handover attached, tell me what's urgent, who the contacts are and where things were left. Most important first.`, attachments: [{ name: `${from} handover.md`, chars: doc.length, text: doc }, ...(p.docs || []).map(d => ({ name: d.name, chars: (d.text || "").length, text: d.text || "" }))], createdAt: nowISO() });
+    S.chats.unshift(chat);
+    S.handoversPicked = S.handoversPicked || {}; S.handoversPicked[sid] = nowISO(); save(); closeModal();
+    ui.view = "chat"; ui.chatId = chat.id; render(); startAssistant(chat);
+    toast(`Picked up ${from}'s work: ${hoCounts(p)}`);
+  }
   function systemForChat(chat, agent) {
     let sys = agent ? agentSystem(agent) : barrySystem();
+    if (agent) sys += agentExtraContext(agent);
     const mcpOn = activeMCP(chat);
     if (mcpOn.length) sys += `\n\nConnected tools (MCP) available in this chat: ${mcpOn.map(m => m.label).join(", ")}. Use them whenever the user's request involves those tools or their data, and say which tool you used.`;
     if (chat.search) sys += "\n\nWeb search is ON for this conversation: search the web for anything current, factual or specific, and cite your sources inline.";
@@ -3466,15 +4323,22 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   }
 
   // ═════════════════════════ Composer: + menu, chips, "/" prompts
+  // The company's logo, once the app is linked to the company (Barry Monitor): the hub sends it with the
+  // organisation's name (Monitor.swift, orgLogo). Only https or data:image URLs are shown.
+  function orgLogo() { const u = String((ui.monitor && ui.monitor.orgLogo) || ""); return /^(https:\/\/|data:image\/(png|jpe?g|webp|svg\+xml);base64,)/.test(u) ? u : ""; }
+  function orgLogoHTML(cls) {
+    const u = orgLogo(), n = (ui.monitor && ui.monitor.orgName) || "Your company";
+    return u ? `<span class="${cls}" title="${esc(n)}"><img src="${esc(u)}" alt="${esc(n)} logo"></span>` : "";
+  }
   function composerChips() {
     const chat = currentChat();
     const search = chat ? chat.search : ui.draftSearch;
     const feed = chat ? chat.feedContext : ui.draftFeed;
     const mcpOn = activeMCP(chat || { mcpOff: ui.draftMcpOff || [] });
-    const mcpChip = mcpOn.length ? `<span class="cchip mcp" title="${esc(mcpOn.map(m => m.label).join(", "))}">${icon("plug")}${mcpOn.length === 1 ? esc(mcpOn[0].label) : `${mcpOn.length} connectors`}</span>` : "";
+    const mcpChip = mcpOn.length ? `<button class="cchip ic mcp" data-action="plus-menu" data-scope="main" title="Connectors on: ${esc(mcpOn.map(m => m.label).join(", "))}. Click to choose">${icon("plug")}<b>${mcpOn.length}</b></button>` : "";
     const proc = chat ? chat.processName : ui.draftProcess;
-    const procChip = proc ? `<span class="cchip proc" data-action="proc-ctx" data-name="${esc(proc)}" title="Context mapped to ${esc(proc)}: ${procCount(proc)} item${procCount(proc) === 1 ? "" : "s"}">${icon("process")}${esc(trunc(proc, 28))}<button data-action="proc-clear" title="Unmap this chat">${icon("x")}</button></span>` : "";
-    return procChip + mcpChip + `${search ? `<span class="cchip">${icon("globe")}Web search<button data-action="toggle-search" title="Turn off">${icon("x")}</button></span>` : ""}${feed ? `<span class="cchip feed">${icon("pulse")}My Work data<button data-action="toggle-feed-ctx" title="Remove">${icon("x")}</button></span>` : ""}`;
+    const procChip = proc ? `<span class="cchip proc" data-action="proc-ctx" data-name="${esc(proc)}" title="Context mapped to ${esc(proc)}: ${procCount(proc)} item${procCount(proc) === 1 ? "" : "s"}">${icon("process")}<span class="cc-t">${esc(proc)}</span><button data-action="proc-clear" title="Unmap this chat">${icon("x")}</button></span>` : "";
+    return orgLogoHTML("cchip org") + procChip + mcpChip + `${search ? `<button class="cchip ic" data-action="toggle-search" title="Web search is on. Click to turn it off">${icon("globe")}</button>` : ""}${feed ? `<button class="cchip ic feed" data-action="toggle-feed-ctx" title="My Work data is in this chat. Click to remove it">${icon("pulse")}</button>` : ""}`;
   }
   function refreshChips() {
     const foot = $('[data-composer="main"]') && $('[data-composer="main"]').closest(".composer").querySelector(".composer-foot");
@@ -4022,9 +4886,9 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         <div class="row">${built ? `<button class="btn sm primary" data-action="run-agent" data-id="${built.id}">${icon("play")}Run</button><button class="btn sm" data-action="mw-build" data-t="${t.id}" title="Rebuild with the latest data">${icon("refresh")}Refresh</button><span class="badge ok">Built ${new Date(built.updatedAt).toLocaleDateString()}</span>` : `<button class="btn sm" data-action="mw-build" data-t="${t.id}">${icon("sparkles")}Build my ${esc(t.name)}</button>`}</div></div>`; }).join("")}</div>`;
 
     const body = { review, focus: focusTab, time: timeTab, work: workTab }[tab];
-    return top + `<div class="page mywork"><div class="page-inner">
+    return top + `<div class="page mywork ${ui.mwSeen ? "mw-seen" : ""}"><div class="page-inner">
       <h1 class="headline">Your work.<span>${f.source === "sample" ? "Sample insights." : `Insights from your Barry Feed · ${esc(st.from || "")} – ${esc(st.to || "")}`}</span></h1>
-      <div id="mw-today"></div>
+      <div id="mw-today">${ui.mwToday || ""}</div>
       <div class="mw-ask"><div class="mw-ask-box">${icon("pulse")}<input data-input="mw-ask" placeholder="Ask anything about your work…"><button class="send" data-action="mw-ask">${icon("arrowUp")}</button></div>
         <div class="chips">${asks.map(q => `<button data-action="mw-ask" data-text="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>
       ${(f.days || []).length ? `<div class="mw-tiles">${tiles.map(([k, v, sub, field], i) => `<div class="mw-tile" style="--i:${i}"><small>${k}</small><b>${v}</b><span>${esc(sub)}</span><canvas data-spark="${field}"></canvas></div>`).join("")}</div>` : ""}
@@ -4033,23 +4897,29 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     </div></div>`;
   }
   const myCharts = [];
-  function mountMyWork() {
-    myCharts.splice(0).forEach(c => { try { c.destroy(); } catch {} });
+  function mountMyWork(scope) {
+    for (let i = myCharts.length - 1; i >= 0; i--) { const c = myCharts[i], cv = c.canvas; if (!scope || !cv || !cv.isConnected || scope.contains(cv)) { try { c.destroy(); } catch {} myCharts.splice(i, 1); } }
     const f = feedSnapshot(); if (!f || !window.BarryViz) return;
     const B = window.BarryViz; const st = feedStats(f); const days = f.days || [];
+    const quiet = !!ui.mwSeen, root = scope || document, was = B.Chart && B.Chart.defaults ? B.Chart.defaults.animation : undefined;
+    if (quiet && B.Chart && B.Chart.defaults) B.Chart.defaults.animation = false;
+    try { mountMyWorkCharts(f, B, st, days, root, scope, quiet); } finally { if (quiet && B.Chart && B.Chart.defaults) B.Chart.defaults.animation = was; }
+    ui.mwSeen = true;
+  }
+  function mountMyWorkCharts(f, B, st, days, root, scope, quiet) {
     const short = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    $$("canvas[data-spark]").forEach(cv => {
+    if (!scope) $$("canvas[data-spark]").forEach(cv => {
       const field = cv.dataset.spark; const data = days.map(x => field === "automation" ? Math.round(x.automation * 100) : x[field]);
       myCharts.push(new B.Chart(cv, { type: "line", data: { labels: days.map(x => x.date), datasets: [{ data, borderColor: field === "switches" ? "#D9902F" : field === "automation" ? "#E8412F" : "#524FC0", borderWidth: 1.8, pointRadius: 0, tension: 0.4, fill: false }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 1200, easing: "easeOutQuart" }, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } } } }));
+        options: { responsive: true, maintainAspectRatio: false, animation: quiet ? false : { duration: 1200, easing: "easeOutQuart" }, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } } } }));
     });
-    const mk = (sel, spec) => { const cv = $(`canvas[data-chart="${sel}"]`); if (cv) myCharts.push(B.chart(cv, spec)); };
+    const mk = (sel, spec) => { const cv = root.querySelector(`canvas[data-chart="${sel}"]`); if (cv) myCharts.push(B.chart(cv, spec)); };
     if (days.length) mk("focus", { type: "area", labels: days.map(x => short(x.date)), datasets: [{ label: "Focus", data: days.map(x => x.focus) }, { label: "Deep focus", data: days.map(x => x.deep) }], unit: "min" });
     if (st.cats.length) mk("cats", { type: "doughnut", labels: st.cats.map(c => c[0]), datasets: [{ label: "Minutes", data: st.cats.map(c => c[1]) }], unit: "min" });
     if ((f.tools || []).length) mk("tools", { type: "bar", horizontal: true, labels: f.tools.map(t => t.name), datasets: [{ label: "Hours", data: f.tools.map(t => Math.round(t.minutes / 6) / 10) }], unit: "h" });
     if ((f.hours || []).length) mk("hours", { type: "bar", labels: f.hours.map(h => `${h.hour}:00`), datasets: [{ label: "Focus", data: f.hours.map(h => h.focus), color: "#524FC0" }], unit: "min" });
     const p = perfAnalysis(f); if (!p) return;
-    const radar = $('canvas[data-chart="radar"]');
+    const radar = root.querySelector('canvas[data-chart="radar"]');
     if (radar) {
       const prevOf = k => { const x = p.prev && p.prev.dims.find(y => y.k === k); return x ? x.s : null; };
       const sets = [{ label: `Last ${p.n} days`, data: p.cur.dims.map(x => x.s), color: "#524FC0" }];
@@ -4113,7 +4983,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   const isConnected = id => !!(S.connectors[id] && S.connectors[id].connected);
   function activeMCP(chat) {
     const off = (chat && chat.mcpOff) || [];
-    return allConnectors().filter(c => !c.soon && isConnected(c.id) && S.connectors[c.id].enabled !== false && !off.includes(c.id))
+    const ag = chat && chat.agentId ? agentById(chat.agentId) : null, allow = ag && Array.isArray(ag.tools) ? ag.tools : null;
+    return allConnectors().filter(c => !c.soon && isConnected(c.id) && S.connectors[c.id].enabled !== false && !off.includes(c.id) && (!allow || allow.includes(c.id)))
       .map(c => ({ id: c.id, name: apiName(c.id), url: c.url || "", auth: c.auth || "none", label: c.name }));
   }
   function connLogo(c, size = "") {
@@ -4394,6 +5265,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
   // ───────────────────────── events: clicks
   const A = {
     "toggle-side": toggleSidebar,
+    "side-mini": () => { S.sideMini = !S.sideMini; save(); renderSide(); },
     "new-chat": newChat,
     "search": openSearch,
     "settings": () => { closeMenus(); openSettings(); },
@@ -4607,6 +5479,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "mon-signin-choose": () => { if (ui.monitor) ui.monitor.sso = {}; renderSignInModal(); },
     "mon-signin-close": () => { bridge.call("monitorSsoCancel", {}); closeModal(); },
     "ob-back": () => obBack(),
+    // Company code: Continue (or Return in the field) checks and saves it, then the step shows the company and how to sign in.
+    "ob-org-continue": async () => {
+      if (!(await obEnsureCompany())) return;
+      renderOnboarding(); setTimeout(() => { const b = $("#onboard .sso-btn"); if (b) b.focus(); }, 30);
+    },
+    "ob-org-change": () => { const m = ui.monitor || {}; ui.ob.editOrg = true; ui.ob.org = ui.ob.org || m.orgCode || ""; renderOnboarding(); setTimeout(() => { const i = $('#onboard [data-ob="org"]'); if (i) { i.focus(); i.select(); } }, 30); },
     "ob-no-company": () => { ui.ob.noCompany = true; obGo("profile"); },
     // A job function, linked to the company's own team of that name when the admin set one up.
     "ob-dept": el => {
@@ -4703,7 +5581,19 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "feed-reset-person": () => { S.feed.employeeId = null; S.feed.employeeName = ""; save(); closeModal(); syncFeed(); },
     "mw-ask": el => askMyWork(el.dataset.text || ($('[data-input="mw-ask"]') || {}).value),
     "mw-briefing": () => writeBriefing(),
-    "mw-tab": el => { ui.mwTab = el.dataset.tab; renderMain(); const m = $("#main .page"); if (m) { const t = $(".mw-tabs"); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: "start" }); } },
+    "mw-tab": el => {
+      ui.mwTab = el.dataset.tab;
+      const cur = $(".mw-tab-body"), tmp = document.createElement("div"); tmp.innerHTML = viewMyWork();
+      const nb = tmp.querySelector(".mw-tab-body");
+      if (!cur || !nb) { renderMain(); return; }
+      $$(".mw-tabs button").forEach(b => { const on = b.dataset.tab === ui.mwTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+      cur.style.minHeight = cur.offsetHeight + "px";   // hold the height so the page doesn't jump while the new tab draws
+      cur.innerHTML = nb.innerHTML; cur.dataset.tab = ui.mwTab;
+      cur.classList.remove("mw-swap"); void cur.offsetWidth; cur.classList.add("mw-swap");
+      mountViz(cur); requestAnimationFrame(() => mountMyWork(cur));
+      setTimeout(() => { cur.style.minHeight = ""; }, 320);
+      const t = $(".mw-tabs"); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: "start", behavior: "smooth" });
+    },
     "mw-build": el => buildPersonalModel(el.dataset.t),
     "mw-process": el => {
       const p = (feedSnapshot().processes || [])[+el.dataset.i]; if (!p) return;
@@ -4787,7 +5677,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "open-agent": el => openAgent(el.dataset.id),
     "run-agent": el => runAgent(el.dataset.id),
     "share-open": el => openShare(el.dataset.kind, el.dataset.id),
-    "share-pick": el => { const sh = ui.share; if (!sh) return; const r = (sh.rows || []).find(x => x.key === el.dataset.key); if (!r) return; if (sh.sel.some(x => x.key === r.key)) sh.sel = sh.sel.filter(x => x.key !== r.key); else sh.sel.push(r); sh.q = ""; shareSearch(""); },
+    "share-pick": el => { const sh = ui.share; if (!sh) return; const r = (sh.rows || []).find(x => x.key === el.dataset.key); if (!r) return; if (sh.sel.some(x => x.key === r.key)) sh.sel = sh.sel.filter(x => x.key !== r.key); else if (sh.kind === "handover") sh.sel = [r]; else sh.sel.push(r); sh.q = ""; shareSearch(""); },
     "share-unpick": el => { const sh = ui.share; if (!sh) return; sh.sel = sh.sel.filter(x => x.key !== el.dataset.key); renderShare(); },
     "share-find": el => { const i = $("#layer [data-input=share-q]"); if (i) i.value = el.dataset.q; shareSearch(el.dataset.q); },
     "share-bank": () => { const sh = ui.share; const a = sh && S.agents.find(x => x.id === sh.id); if (!a) return; a.inBank = !a.inBank; touchAgent(a); closeModal(); ui.share = null; if (ui.view === "agent") renderEditorKeep(); toast(a.inBank ? "Shared with everyone in the Company bank" : "Removed from the Company bank"); },
@@ -4805,13 +5695,22 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       S.agents.unshift(a); save(); closeModal(); openAgent(a.id); toast(`${a.name} added to your agents`);
     },
     "meet-start": () => meetStart(),
+    "meet-side": () => { S.meetSideOff = !S.meetSideOff; save(); renderMainKeepScroll(); },
     "meet-stop": () => meetStop(),
     "meet-pause": () => meetPause(),
     "meet-source": el => { S.meetSource = el.dataset.k; save(); renderMain(); },
     "moment-jump": el => meetJump(el.dataset.id, +el.dataset.t),
     "prep-open": el => { ui.prepEventId = el.dataset.ev; ui.meetingId = null; ui.mtLive = false; ui.view = "meetings"; renderMainKeepScroll(); },
     "prep-ask": el => { const ev = ((ui.cal || {}).events || []).find(e => e.id === el.dataset.ev); if (!ev) return; const d = prepDoc(prepFor(ev)); newChat(); ui.attachments = [{ name: `Prep · ${ev.title}.md`, chars: d.length, text: d }]; refreshComposer(); const t = $('[data-composer="main"]'); if (t) { t.value = "What should I push for in this meeting, and what might come up?"; ui.draftText = t.value; autosize(t); t.focus(); } },
-    "meet-open": el => { const mt = meetingById(el.dataset.id); if (ui.rec && mt && mt.status === "recording") { ui.mtLive = true; ui.meetingId = null; } else { ui.mtLive = false; ui.meetingId = el.dataset.id; } ui.view = "meeting"; render(); },
+    "meet-open": el => { const mt = meetingById(el.dataset.id); if (ui.rec && mt && mt.status === "recording") { ui.mtLive = true; ui.meetingId = null; } else { ui.mtLive = false; if (ui.meetingId !== el.dataset.id) { ui.mtTab = "summary"; ui.mtChatOpen = null; } ui.meetingId = el.dataset.id; } ui.view = "meeting"; render(); },
+    "mt-tab": el => { ui.mtTab = el.dataset.t; $$(".mt-tabs [data-action=mt-tab]").forEach(b => { const on = b.dataset.t === ui.mtTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }); $$(".mt-tabpanel").forEach(p => { p.hidden = p.dataset.t !== ui.mtTab; }); const tp = $(`.mt-tabpanel[data-t="${ui.mtTab}"]`); if (tp) tp.scrollIntoView({ block: "start", behavior: "smooth" }); },
+    "mt-at": el => meetJump(el.dataset.id, +el.dataset.s),
+    "meet-resum": async el => {
+      const mt = meetingById(el.dataset.id); if (!mt || mt.shared || mt.status === "processing") return;
+      mt.status = "processing"; mt.step = "report"; if (ui.mtProg) delete ui.mtProg[mt.id]; meetProgStage(mt.id, "report"); save(); renderMainKeepScroll();
+      try { await meetReport(mt); mt.sheet = null; mt.status = "ready"; delete mt.error; meetDesignSheet(mt); } catch (e) { mt.status = "failed"; mt.error = e.message || String(e); }
+      mt.step = null; if (ui.mtProg) delete ui.mtProg[mt.id]; save(); renderMainKeepScroll();
+    },
     "meet-live": () => { ui.mtLive = true; ui.view = "meetings"; render(); },
     "mt-day": el => { ui.mtCal.day = el.dataset.d; $$("#mt-cal-track .mt-day.on").forEach(b => b.classList.remove("on")); $$(`#mt-cal-track .mt-day[data-key="${el.dataset.key}"]`).forEach(b => b.classList.add("on")); mtGoToDay(el.dataset.d); },
     "mt-cal-open": () => {
@@ -4824,23 +5723,36 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "meet-play": el => { if (String(el.dataset.id).startsWith("sh-")) return toast("The recording stays with the person who shared it"); meetPlay(el); },
     "meet-retry": el => meetProcess(el.dataset.id),
     "meet-task": el => { if (String(el.dataset.id).startsWith("sh-")) return; const mt = meetingById(el.dataset.id); if (!mt) return; mt.done = Object.assign({}, mt.done, { [el.dataset.i]: !(mt.done || {})[el.dataset.i] }); save(); renderMainKeepScroll(); },
+    "sp-me": el => A["sp-save"]({ dataset: { id: el.dataset.id, sp: el.dataset.sp }, spName: meName(), me: true }),
+    "sp-notme": el => { const mt = meetingById(el.dataset.id), s = mt && mt.speakers[el.dataset.sp]; if (!s) return; s.me = false; if (s.name === meName()) s.name = ""; s.auto = false; s.profileId = null; save(); renderMainKeepScroll(); openSpeaker(mt.id, el.dataset.sp); },
     "sp-save": el => {
       const mt = meetingById(el.dataset.id), sp = el.dataset.sp; if (!mt || !mt.speakers[sp]) return;
       const name = (el.spName != null ? el.spName : (($('[data-input="sp-name"]') || {}).value || "")).trim();
-      if (name && voiceCompanyOn() && S.voiceConsent == null) { const d = { id: el.dataset.id, sp }; voiceConsentModal(() => A["sp-save"]({ dataset: d, spName: name })); return; }   // asked once, before the first voice is kept
-      const s = mt.speakers[sp]; s.name = name; s.auto = false;
-      if (name && voiceOn() && !s.print) { const sv = s; speakerPrint(mt, sp).then(v => { if (v) { sv.print = v; const pr = saveVoice(mt, sp, name); if (pr) mapVoice(pr, mt.id); save(); } }); }
-      const prof = name ? saveVoice(mt, sp, name) : null;
-      if (prof) { const n = mapVoice(prof, mt.id); toast(n ? `Saved ${name}'s voice and named them in ${n} other meeting${n > 1 ? "s" : ""}` : `Saved ${name}'s voice. Barry will name them next time`); }
+      if (name && voiceCompanyOn() && (S.voiceConsent == null || (S.voiceConsent && S.voiceConsent.v < 2))) { const d = { id: el.dataset.id, sp }; voiceConsentModal(() => A["sp-save"]({ dataset: d, spName: name, me: el.me })); return; }   // asked before the first voice is kept, and again when what's kept changed
+      const s = mt.speakers[sp];
+      if (el.me) setMe(mt, sp, false); else if (s.me && name !== meName()) s.me = false;
+      s.name = name; s.auto = false; delete s.by; delete s.suggest;
+      const twin = name && liveSpeakers(mt).find(x => x !== sp && (el.me ? mt.speakers[x].me : (mt.speakers[x].name || "").toLowerCase() === name.toLowerCase()));
+      if (twin) { const keep = (mt.speakers[twin].seconds || 0) >= (s.seconds || 0) ? twin : sp, other = keep === twin ? sp : twin; mt.speakers[keep].name = name; mt.speakers[keep].auto = false; if (el.me) mt.speakers[keep].me = true; mergeSpeaker(mt, other, keep); }
+      const live = twin ? (mt.speakers[sp].mergedInto || sp) : sp;
+      const prof = name ? saveVoice(mt, live, name) : null;
+      if (prof) toast(twin ? `Merged: ${name} was split into two speakers` : el.me ? "Saved. Barry will recognise you in the next meetings" : voiceSampleOn() ? `Saved. Barry will recognise ${name} in the next meetings` : `Saved ${name}`);
       else if (!name) s.profileId = null;
       save(); closeModal(); renderMainKeepScroll();
       const next = spOrder(mt).find(x => !mt.speakers[x].name && x !== sp); if (next && name) setTimeout(() => openSpeaker(mt.id, next), 120);
     },
-    "voice-forget": el => { const v = (S.voices || []).find(x => x.id === el.dataset.id); if (!v || !confirm(`Forget ${v.name}'s voice? Barry deletes their voice signature from this Mac and from your meetings. Names and transcripts stay.`)) return; forgetVoices(x => x.id === v.id); toast(`Forgot ${v.name}'s voice`); },
-    "voice-forget-all": () => { if (!(S.voices || []).length && !(S.meetings || []).some(m => Object.values(m.speakers || {}).some(x => x.print))) { toast("No voices to forget"); return; } if (!confirm("Forget every voice? Barry deletes all voice signatures from this Mac. Names and transcripts stay.")) return; forgetVoices(() => true); toast("All voices forgotten"); },
-    "voice-consent-yes": () => { if (!$("#vc-ack") || !$("#vc-ack").checked) { toast("Tick the box to confirm people know"); return; } S.voiceConsent = { at: nowISO(), v: 1 }; save(); const k = ui.voiceAfter; ui.voiceAfter = null; closeModal(); toast("Voice memory is on"); if (k) k(); else if ($("#layer .set-win")) renderSettings(); },
+    "voice-forget": el => { const v = (S.voices || []).find(x => x.id === el.dataset.id); if (!v || !confirm(`Forget ${v.name}'s voice? Barry deletes their voice sample from this Mac. Names and transcripts stay.`)) return; forgetVoices(x => x.id === v.id); toast(`Forgot ${v.name}'s voice`); },
+    "voice-record-me": () => { if (!voiceSampleOn()) { S.voiceConsent = S.voiceConsent || null; voiceConsentModal(() => { openSettings("meetings"); voiceRecordMe(); }); return; } voiceRecordMe(); },
+    "voice-play": el => voicePlay(el.dataset.id),
+    "voice-upgrade": () => voiceConsentModal(() => openSettings("meetings")),
+    "voice-rename": el => { const v = (S.voices || []).find(x => x.id === el.dataset.id); if (!v) return; const n = (prompt("Name", v.name) || "").trim(); if (!n || n === v.name) return;
+      for (const m of S.meetings || []) for (const x of Object.values(m.speakers || {})) if (x.profileId === v.id && !x.me) x.name = n;
+      v.name = n; v.updatedAt = nowISO(); save(); renderSettings(); toast(`Renamed to ${n} in your meetings`); },
+    "voice-open-meeting": el => { closeModal(); A["meet-open"](el); },
+    "voice-forget-all": () => { if (!(S.voices || []).length && !(S.meetings || []).some(m => Object.values(m.speakers || {}).some(x => x.print))) { toast("No voices to forget"); return; } if (!confirm("Forget every voice? Barry deletes every voice sample from this Mac. Names and transcripts stay.")) return; forgetVoices(() => true); toast("All voices forgotten"); },
+    "voice-consent-yes": () => { if (!$("#vc-ack") || !$("#vc-ack").checked) { toast("Tick the box to confirm people know"); return; } S.voiceConsent = { at: nowISO(), v: 2 }; save(); const k = ui.voiceAfter; ui.voiceAfter = null; closeModal(); toast("Voice memory is on"); ensureVoiceSamples(); if (k) k(); else if ($("#layer .set-win")) renderSettings(); },
     "voice-consent-no": () => { S.voiceConsent = false; save(); const k = ui.voiceAfter; ui.voiceAfter = null; closeModal(); if (k) k(); },
-    "voice-toggle": () => { if (S.voiceConsent) { if (confirm("Turn off voice memory? Barry stops recognising voices and deletes every saved voice signature from this Mac. Names and transcripts stay.")) { S.voiceConsent = false; forgetVoices(() => true); } } else { S.voiceConsent = null; voiceConsentModal(() => openSettings("meetings")); return; } save(); renderSettings(); },
+    "voice-toggle": () => { if (S.voiceConsent) { if (confirm("Turn off voice memory? Barry stops recognising voices and deletes every saved voice sample from this Mac. Names and transcripts stay.")) { S.voiceConsent = false; forgetVoices(() => true); } } else { S.voiceConsent = null; voiceConsentModal(() => openSettings("meetings")); return; } save(); renderSettings(); },
     "meet-ask": el => { const mt = meetingById(el.dataset.id); if (!mt) return; newChat(); attachMeeting(mt); refreshComposer(); const t = $('[data-composer="main"]'); if (t) { t.value = "What did we decide, and who's doing what?"; autosize(t); t.focus(); } },
     "meet-automate": el => { const mt = meetingById(el.dataset.id); if (!mt) return; newChat(); attachMeeting(mt); setTimeout(() => sendMain("From this meeting, map the process we discussed as a workflow and score which steps an agent could take over. Then list the action items as a checklist."), 40); },
     "meet-export": async el => { const mt = meetingById(el.dataset.id); if (!mt) return; const doc = meetingDoc(mt); let r; try { r = await bridge.call("saveFile", { name: `${mt.title}.docx`, format: "docx", content: doc, html: md(doc) }); } catch (e) { r = { ok: false, message: String(e) }; } if (r && r.ok) toast("Saved"); else if (r && !r.cancelled) toast(`Couldn't save: ${r.message || "unknown error"}`); },
@@ -4864,10 +5776,10 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "meet-lang-go": async el => {
       const mt = meetingById(el.dataset.id); if (!mt) return; closeModal();
       mt.reportLangOverride = el.dataset.lang === mt.lang ? "same" : el.dataset.lang;
-      mt.status = "processing"; mt.step = "report"; save(); renderMainKeepScroll();
-      try { await meetReport(mt); mt.status = "ready"; mt.step = null; toast(`Report rewritten in ${langName(mt.reportLang || mt.lang)}`); }
+      mt.status = "processing"; mt.step = "report"; if (ui.mtProg) delete ui.mtProg[mt.id]; meetProgStage(mt.id, "report"); save(); renderMainKeepScroll();
+      try { await meetReport(mt); mt.sheet = null; mt.status = "ready"; mt.step = null; toast(`Report rewritten in ${langName(mt.reportLang || mt.lang)}`); meetDesignSheet(mt); }
       catch (e) { mt.status = "ready"; mt.step = null; toast("Couldn't rewrite the report. Try again"); }
-      save(); if (ui.meetingId === mt.id) renderMainKeepScroll();
+      if (ui.mtProg) delete ui.mtProg[mt.id]; save(); renderMainKeepScroll();
     },
     "set-theme": el => { S.settings.theme = el.dataset.v; save(); applyTheme(S.settings.theme); renderSettings(); },
     "meet-tag-add": el => {
@@ -4885,6 +5797,27 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "proc-unmap": el => { const l = (S.procMap || {})[el.dataset.name]; if (!l) return; l.splice(+el.dataset.i, 1); const c = l.length; save(); openProcCtx(el.dataset.name); if (!c) toast("Nothing is mapped to this process now"); },
     "proc-unmap-meeting": el => { const l = (S.procMap || {})[el.dataset.name]; if (!l) return; S.procMap[el.dataset.name] = l.filter(x => !(x.kind === "meeting" && x.id === el.dataset.id)); save(); renderMainKeepScroll(); },
     "proc-chat": el => { const n = el.dataset.name; closeModal(); newChat(); ui.draftProcess = n; refreshChips(); focusComposer(); },
+    "meet-reidentify": el => {
+      const mt = meetingById(el.dataset.id); if (!mt) return;
+      const mins = Math.max(1, Math.round((mt.durationSec || 0) / 60));
+      if (!confirm(`Re-identify the speakers in "${mt.title}"? Barry sends the recording to ElevenLabs again with your saved voice samples (about $${(mins / 60 * 0.4).toFixed(2)} for ${mins} min), then rewrites the notes. Names you typed in this meeting are replaced.`)) return;
+      mt.retryKeepsTranscript = false; mt.segments = null;
+      meetProcess(mt.id).finally(() => { delete mt.retryKeepsTranscript; save(); });
+      renderMainKeepScroll();
+    },
+    "meet-rerun": el => { const mt = meetingById(el.dataset.id); if (mt) meetRerun(mt).then(ok => toast(ok ? `${mt.title} re-analysed` : "Couldn't re-analyse it. The meeting shows what went wrong")); },
+    "meet-rerun-all": () => meetRerunAll(),
+    "mtc-send": el => mtcSend(el.dataset.id),
+    "mtc-ask": el => mtcSend(el.dataset.id, el.dataset.q),
+    "mtc-close": () => { const mt = meetingById(ui.mtChatOpen); ui.mtChatOpen = null; if (mt) mtcRepaint(mt); },
+    "mtc-clear": el => { const mt = meetingById(el.dataset.id); if (!mt) return; mt.chat = []; if (!mt.shared) save(); mtcRepaint(mt); },
+    "sheet-ai": el => { const mt = meetingById(el.dataset.id); if (mt && !ui.sheetBusy[mt.id]) meetDesignSheet(mt, true); },
+    "meet-dl": el => { const mt = meetingById(el.dataset.id); if (!mt) return; openMenu(el, [{ action: "meet-pdf", id: mt.id, icon: "file", label: "Summary sheet (PDF)" }, { action: "meet-export", id: mt.id, icon: "download", label: "Full notes (Word)" }]); },
+    "meet-pdf": async el => {
+      const mt = meetingById(el.dataset.id); if (!mt || !mt.report) { toast("There's no summary to save yet"); return; }
+      let r; try { r = await bridge.call("saveFile", { name: `${mt.title} – summary.pdf`, format: "pdf", html: meetPdfHTML(mt) }); } catch (e) { r = { ok: false, message: String(e) }; }
+      if (r && r.ok) toast(`Saved ${r.name || "the PDF"}`); else if (r && !r.cancelled) toast((r && r.message) || "Couldn't save the PDF");
+    },
     "meet-menu": el => {
       const mt = meetingById(el.dataset.id); if (!mt || mt.shared) return; const id = mt.id;
       openMenu(el, [
@@ -4892,6 +5825,8 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         mt.pinned ? { action: "meet-pin", id, icon: "pinOff", label: "Unpin" } : { action: "meet-pin", id, icon: "pin", label: "Pin" },
         { action: "meet-share", id, icon: "share", label: "Share" },
         ...(mt.report && !mt.empty ? [{ action: "meet-followup", id, icon: "mail", label: "Draft follow-up email" }, { action: "meet-lang", id, icon: "globe", label: "Report language…" }] : []),
+        ...(canRerun(mt) ? [{ action: "meet-rerun", id, icon: "refresh", label: "Rerun analysis" }] : []),
+        ...(canRerun(mt) && mt.source !== "upload" ? [{ action: "meet-reidentify", id, icon: "user", label: "Re-identify speakers" }] : []),
         { action: "meet-delete", id, icon: "trash", label: "Delete", danger: true },
       ]);
       // Keep the menu inside the window when it opens from the right-hand header.
@@ -4923,11 +5858,32 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       S.agents.unshift(a); save(); openAgent(a.id);
       setTimeout(() => { const n = $('[data-field="name"]'); if (n) { n.focus(); n.select(); } }, 30);
     },
-    "build-ai": openBuildWithAI,
+    "build-ai": () => openBuildWithAI(),
+    "handover-open": el => {
+      closeModal(); openShare("handover", "me");
+      const x = el.dataset.sid && ((ui.inbox && ui.inbox.items) || []).find(i => i.ShareId === el.dataset.sid);
+      if (x && ui.share) { const p = x.Payload || {}, to = p.to || {}; if (to.EmployeeId || to.Name) ui.share.sel = [{ kind: "person", key: "p:" + (to.EmployeeId || to.Name), id: to.EmployeeId, name: to.Name, sub: to.Team || "" }]; ui.share.lastDay = String(p.lastDay || "").slice(0, 10); ui.share.requestSid = x.ShareId; renderShare(); }
+    },
+    "ho-open": el => openPickup(el.dataset.sid),
+    "ho-pickup": el => pickUpHandover(el.dataset.sid),
+    "ho-later": el => { ui.hoLater = ui.hoLater || new Set(); ui.hoLater.add(el.dataset.sid); const hb = $("#ho-banners"); if (hb) hb.innerHTML = handoverBannersHTML(); },
+    "auto-build": el => {
+      const p = ((ui.patterns || {}).list || []).find(x => patKey(x) === el.dataset.k); if (!p) return;
+      const [a, b] = p.apps;
+      openBuildWithAI(`I go back and forth between ${appShort(a)} and ${appShort(b)} about ${p.perWeek} times a week, a few minutes each time. What I do there: `);
+      ui.buildFrom = { key: patKey(p), minutes: Math.max(1, Math.round(p.avgSeconds / 60)) };
+    },
+    "auto-off": el => { S.patternsOff[el.dataset.k] = nowISO(); save(); autoRepaint(); toast("Barry won't suggest that one again"); },
+    "ts-copy": () => {
+      const st = savedStats(); if (!st.runs) return;
+      const text = [`Time I saved with Barry agents`, `This month: ${fmtMin(st.month)} over ${st.monthRuns} run${st.monthRuns === 1 ? "" : "s"}`, `Since ${new Date(st.since).toLocaleDateString()}: ${fmtMin(st.total)} over ${st.runs} run${st.runs === 1 ? "" : "s"}`, "", "By agent:",
+        ...st.by.map(b => `- ${b.name}: ${fmtMin(b.minutes)} (${b.runs} run${b.runs === 1 ? "" : "s"}, about ${fmtMin(Math.round(b.minutes / b.runs))} each)`), "", "Estimated from how long each task takes by hand."].join("\n");
+      Promise.resolve(bridge.call("copy", { text })).catch(() => {}); toast("Copied. Paste it into your review or a message");
+    },
     "build-go": runBuildWithAI,
     "copy-agent": el => {
       const src = agentById(el.dataset.id); if (!src) return;
-      const a = newAgent(src, { source: "bank-copy", knowledge: (src.knowledge || []).slice(), model: src.model || null });
+      const a = newAgent(src, { source: "bank-copy", knowledge: (src.knowledge || []).slice(), model: src.model || null, triggers: src.triggers ? JSON.parse(JSON.stringify(src.triggers)) : undefined, builtin: src.builtin, sharedFrom: src.sharedFrom });
       S.agents.unshift(a); save(); toast(`${a.name} added to your agents`); openAgent(a.id);
     },
     "delete-agent": () => {
@@ -4945,6 +5901,15 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     "del-field": el => { const a = editableAgent(); if (!a) return; a.formFields.splice(+el.dataset.i, 1); touchAgent(a); renderEditorKeep(); },
     "attach-knowledge": () => pickFiles("knowledge"),
     "del-knowledge": el => { const a = editableAgent(); if (!a) return; a.knowledge.splice(+el.dataset.i, 1); touchAgent(a); renderEditorKeep(); },
+    "toggle-tool": el => {
+      const a = editableAgent(); if (!a) return;
+      const conn = allConnectors().filter(c => !c.soon && isConnected(c.id)).map(c => c.id), id = el.dataset.tool;
+      let list = Array.isArray(a.tools) ? a.tools.slice() : conn.slice();
+      list = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+      a.tools = list; touchAgent(a); el.classList.toggle("on");
+    },
+    "ag-trig-toggle": el => { const a = editableAgent(); if (!a) return; const tr = agTrig(a), k = el.dataset.k; tr[k].on = !tr[k].on; if (k === "schedule" && tr.schedule.on) a.lastScheduled = null; touchAgent(a); renderEditorKeep(); },
+    "agent-run-now": el => { const a = S.agents.find(x => x.id === el.dataset.id); if (!a) return; if (agentAutoRun(a, "manual")) { toast(`${a.name} is running. The result appears under Activity`); renderEditorKeep(); } },
     "toggle-cap": el => { const a = editableAgent(); if (!a) return; a.integrations = a.integrations || []; const id = el.dataset.cap; a.integrations = a.integrations.includes(id) ? a.integrations.filter(x => x !== id) : [...a.integrations, id]; touchAgent(a); el.classList.toggle("on"); },
     "add-starter": () => { const a = editableAgent(); if (!a) return; a.starters = a.starters || []; a.starters.push(""); touchAgent(a); renderEditorKeep(); const ins = $$("[data-starter]"); if (ins.length) ins[ins.length - 1].focus(); },
     "del-starter": el => { const a = editableAgent(); if (!a) return; a.starters.splice(+el.dataset.i, 1); touchAgent(a); renderEditorKeep(); },
@@ -5022,6 +5987,19 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
       if (!confirm(`Delete all ${S.chats.length} chats? This can't be undone.`)) return;
       S.chats = []; ui.chatId = null; save(); closeModal(); render(); toast("All chats deleted");
     },
+    // Back to a new account on this Mac: Monitor sign-out, local data and meeting recordings gone, then first-run setup.
+    // API keys stay in the Keychain (the company's admin manages them from the dashboard) and the theme is kept.
+    "reset-account": async () => {
+      if ((S.meetings || []).some(m => m.status === "recording" || m.status === "processing")) { toast("Finish the meeting that's recording first"); return; }
+      if (!confirm("Reset your account on this Mac?\n\nBarry signs you out of Barry Monitor and deletes your chats, agents, prompts, meetings, voices and profile from this Mac, then starts setup from the beginning. Your API keys stay in the Keychain.\n\nThis can't be undone.")) return;
+      for (const m of S.meetings || []) { try { bridge.call("meetingDelete", { id: m.id }); } catch {} }
+      try { if (ui.monitor && ui.monitor.signedIn) ui.monitor = await bridge.call("monitorSignOut", {}); } catch {}
+      const theme = S.settings.theme, fresh = load({});
+      for (const k of Object.keys(S)) delete S[k];
+      Object.assign(S, fresh); if (theme) S.settings.theme = theme;
+      Object.assign(ui, { view: "chat", chatId: null, agentId: null, meetingId: null, draftText: "", attachments: [], setTab: "general" });
+      save(); closeModal(); render(); toast("Your account was reset"); startOnboarding();
+    },
     "search-open": el => openChat(el.dataset.id),
     "pal-run": el => palRun(+el.dataset.i),
     "pal-scope": el => { ui.pal.scope = el.dataset.scope; ui.pal.idx = 0; palRender(); const i = $('#layer [data-input="search"]'); if (i) i.focus(); },
@@ -5045,7 +6023,21 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     info.style.flexBasis = bcSplitClamp(info, info.getBoundingClientRect().height + (e.key === "ArrowUp" ? -24 : 24)) + "px";
     S.bcSplit = parseInt(info.style.flexBasis) || 0; save();
   });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches || !e.target.matches('#onboard [data-ob="org"]')) return;
+    e.preventDefault(); const b = $('#onboard [data-action="ob-org-continue"]'); if (b) b.click();
+  });
   document.addEventListener("dblclick", e => { if (!e.target.closest("[data-bc-split]")) return; const info = $("#bc-info"); info.style.flexBasis = ""; S.bcSplit = 0; save(); });
+
+  // Move the window by its top bar (the web view can't do it on its own). Buttons and fields keep their clicks.
+  const WIN_DRAG = ".topbar, .brand, .side-top, [data-window-drag]";
+  const WIN_NODRAG = "button, a, input, textarea, select, label, [contenteditable], [data-action], [role=button], [role=tab], [draggable=true]";
+  document.addEventListener("mousedown", e => {
+    // Also: empty space in the menu (its top strip by the window buttons included) and the window's top 44px anywhere.
+    const zone = e.target.closest && (e.target.closest(WIN_DRAG) || e.target.id === "side" || e.target.matches(".side, .nav, .side-scroll") || e.clientY < 44);
+    if (!NATIVE || e.button !== 0 || !zone || e.target.closest(WIN_NODRAG) || e.target.closest("[data-pane-resize], [data-bc-split], .modal, .menu")) return;
+    e.preventDefault(); if (e.detail === 2) bridge.call("windowZoom"); else if (e.detail === 1) bridge.call("windowDrag");
+  });
 
   // Drag the preview panel's left edge to resize it.
   document.addEventListener("mousedown", e => {
@@ -5092,6 +6084,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     }
     const a = editableAgent();
     if (!a || ui.view !== "agent") return;
+    if (t.dataset.trig) { if (t.tagName !== "SELECT") agSetTrig(a, t); return; }
     if (t.dataset.field && t.dataset.field !== "model" && t.dataset.field !== "category") {
       a[t.dataset.field] = t.value; touchAgent(a);
       if (t.dataset.field === "name") {
@@ -5113,9 +6106,12 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     const t = e.target;
     if (t.dataset.input === "mcp-auth") { const f = $("#mcp-token-field"); if (f) f.classList.toggle("hidden", t.value !== "token"); const adv = $("#mcp-adv"); if (adv) adv.classList.toggle("hidden", t.value !== "oauth"); return; }
     if (t.dataset.input === "mcp-ack") { const b = $("#mcp-create"); if (b) b.disabled = !t.checked; return; }
+    if (t.dataset.input === "ho-inc") { if (ui.share && ui.share.inc) ui.share.inc[t.dataset.k] = t.checked; return; }
+    if (t.dataset.input === "ho-last") { if (ui.share) ui.share.lastDay = t.value; return; }
     if (t.dataset.input === "conn-enabled") { const st = S.connectors[t.dataset.id]; if (st) { st.enabled = t.checked; save(); } return; }
     if (t.dataset.input === "default-model") { const [p, ...rest] = t.value.split("|"); S.settings.defaultModel = { provider: p, id: rest.join("|") }; save(); toast("Default model updated"); return; }
     const a = editableAgent(); if (!a || ui.view !== "agent") return;
+    if (t.dataset.trig) { agSetTrig(a, t); if (t.tagName === "SELECT") renderEditorKeep(); return; }
     if (t.dataset.field === "model") { if (!t.value) a.model = null; else { const [p, ...rest] = t.value.split("|"); a.model = { provider: p, id: rest.join("|") }; } touchAgent(a); renderPreview(); }
     else if (t.dataset.field === "category") { a.category = t.value; touchAgent(a); }
     else if (t.dataset.ffedit != null && t.type === "checkbox") { a.formFields[+t.dataset.ffedit].multiline = t.checked; touchAgent(a); renderPreview(); }
@@ -5284,19 +6280,102 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
         ${t.kind === "call" ? `<button class="btn primary" data-action="task-call" data-id="${t.id}">${icon("phone")}Start call now</button>` : `<button class="btn primary" data-action="task-send" data-id="${t.id}" ${t.kind === "upload" && !(ui.taskUp[t.id] || {}).done ? "disabled" : ""}>${t.kind === "upload" ? "Submit" : "Send"}</button>`}</div>`}
     </article>`;
   }
+  // ── Tasks, compact: the voice call on top, then one line per task grouped by when it's due.
+  // Barry's tasks and your meeting action items share one list; a row opens in place.
+  const TK_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  function tkDue(label) {
+    const x = String(label || "").toLowerCase().trim(); if (!x) return null;
+    const day0 = d => { const y = new Date(d); y.setHours(0, 0, 0, 0); return y; }, now = day0(Date.now());
+    if (/^(today|днес)/.test(x)) return now;
+    if (/^(tomorrow|утре)/.test(x)) return new Date(now.getTime() + 864e5);
+    const m = x.match(/(\d{1,2})\s+([a-z]{3})/); if (!m || !(m[2] in TK_MON)) return null;
+    let d = new Date(now.getFullYear(), TK_MON[m[2]], +m[1]);
+    if (d - now > 200 * 864e5) d = new Date(now.getFullYear() - 1, TK_MON[m[2]], +m[1]);
+    if (now - d > 200 * 864e5) d = new Date(now.getFullYear() + 1, TK_MON[m[2]], +m[1]);
+    return d;
+  }
+  function tkWhen(d) {
+    if (!d) return "none";
+    const now = new Date(); now.setHours(0, 0, 0, 0); const diff = Math.round((d - now) / 864e5);
+    return diff < 0 ? "overdue" : diff === 0 ? "today" : diff <= 7 ? "week" : "later";
+  }
+  const TK_GROUPS = [["overdue", "Overdue"], ["today", "Today"], ["week", "This week"], ["later", "Later"], ["none", "No due date"]];
+  const TK_IC = { call: "phone", question: "help", upload: "upload", context: "file", meeting: "check" };
+  // Meeting action items in Tasks: off for now, kept for a later release.
+  const TK_MEETINGS = false;
+  function tkItems() {
+    const out = [];
+    for (const t of taskStore().tasks) {
+      const d = tkDue(t.due);
+      out.push({ key: "b:" + t.id, src: "barry", t, kind: t.kind, title: t.title, sub: `${t.procName || "Barry"}${t.step ? ` · ${t.step}` : ""}`, date: d, dueLabel: t.due || "",
+        voice: ["call", "question", "context"].includes(t.kind), done: t.status !== "open", mine: true });
+    }
+    if (TK_MEETINGS) for (const m of S.meetings || []) {
+      const rp = m.report; if (!rp || !(rp.tasks || []).length || m.shared) continue;
+      for (const g of ownerGroups(m, rp)) for (const { t, i } of g.items) {
+        const d = tkDue(t.due);
+        out.push({ key: `m:${m.id}:${i}`, src: "meeting", m, i, kind: "meeting", title: plainNames(m, t.text || ""), sub: `${m.title}${g.me ? "" : ` · ${g.name}`}`, date: d, dueLabel: t.due || "",
+          voice: false, done: !!(m.done || {})[i], mine: g.me, owner: g.name });
+      }
+    }
+    return out;
+  }
+  function tkDueHTML(x) {
+    if (x.done) return "";
+    const w = tkWhen(x.date), full = x.dueLabel ? `Due ${x.dueLabel}` : "";
+    const txt = w === "overdue" ? x.date.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : w === "today" ? "Today" : w === "week" ? x.date.toLocaleDateString(undefined, { weekday: "short" }) : w === "later" ? x.date.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : (x.dueLabel || "");
+    return txt ? `<span class="tkr-due ${w === "overdue" ? "late" : ""}" title="${esc(full)}">${esc(trunc(txt, 18))}</span>` : "<span></span>";
+  }
+  function tkRowHTML(x) {
+    const open = ui.tkOpen === x.key;
+    return `<div class="tkr ${x.done ? "done" : ""} ${open ? "open" : ""}" data-key="${esc(x.key)}">
+        <button class="tkr-main" data-action="tk-open" data-key="${esc(x.key)}" aria-expanded="${open}"><span class="tkr-ic">${icon(TK_IC[x.kind] || "check")}</span><span class="tkr-t"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>
+        ${x.voice && !x.done ? `<span class="tkr-mic" title="Barry can ask you this on a call">${icon("mic")}</span>` : "<span></span>"}${tkDueHTML(x)}</div>
+      ${open ? tkDetailHTML(x) : ""}`;
+  }
+  function tkDetailHTML(x) {
+    if (x.src === "barry") return `<div class="tkx">${taskCard(x.t)}</div>`;
+    const m = x.m, t = (m.report.tasks || [])[x.i] || {};
+    return `<div class="tkx tkx-m"><p>${icon("mic")}<span>From <b>${esc(m.title)}</b>, ${esc(new Date(m.startedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}${x.mine ? " · yours" : ` · ${esc(x.owner)}`}${t.due ? ` · due ${esc(t.due)}` : ""}</span></p>
+      <div class="tkx-acts"><button class="btn sm" data-action="meet-open" data-id="${m.id}">Open the meeting</button></div></div>`;
+  }
+  function tkVoiceHTML(items) {
+    const v = items.filter(x => x.voice && !x.done).sort((a, b) => (a.date || 9e15) - (b.date || 9e15));
+    if (!v.length) return `<div class="tkv" data-sig="none"><div class="orb tkv-orb" data-orb="idle" aria-hidden="true"></div><div class="tkv-t"><b>Talk to Barry</b><span>Nothing to answer right now. Call Barry to plan your day or ask anything.</span></div>
+      <div class="tkv-go"><button class="btn" data-action="tk-call-any">${icon("phone")}Call Barry</button></div></div>`;
+    const first = v[0].t, mins = v.reduce((n, x) => n + (x.t.kind === "call" ? (x.t.duration || 15) : 5), 0);
+    return `<div class="tkv" data-sig="${esc(v.map(x => x.t.id).join(","))}"><div class="orb tkv-orb" data-orb="thinking" aria-hidden="true"></div>
+      <div class="tkv-t"><b>Talk it through with Barry</b><span>${v.length} task${v.length === 1 ? "" : "s"} to do by voice · about ${mins} min, most urgent first</span>
+        <div class="tkv-chips">${v.slice(0, 4).map(x => `<button class="tkv-chip" data-action="task-call" data-id="${x.t.id}" title="Start a call about this">${esc(trunc(x.t.step || x.t.procName || x.title, 34))}</button>`).join("")}${v.length > 4 ? `<span class="tkv-more">+${v.length - 4}</span>` : ""}</div></div>
+      <div class="tkv-go"><button class="btn primary" data-action="task-call" data-id="${first.id}">${icon("phone")}Start call</button></div></div>`;
+  }
   function viewTasks() {
-    const all = taskStore().tasks, open = all.filter(t => t.status === "open"), done = all.filter(t => t.status !== "open");
-    const list = ui.tasksTab === "done" ? done : open, acts = meetActions(), actOpen = acts.reduce((n, g) => n + g.items.filter(x => !x.done).length, 0);
+    const all = tkItems(), f = TK_MEETINGS ? (ui.tkFilter || "all") : "all";
+    const pass = x => f === "barry" ? x.src === "barry" : f === "meeting" ? x.src === "meeting" : (x.src === "barry" || x.mine);
+    const count = fn => all.filter(x => !x.done && fn(x)).length;
+    const shown = all.filter(pass), open = shown.filter(x => !x.done), done = shown.filter(x => x.done);
+    const chips = [["all", "All", count(x => x.src === "barry" || x.mine)], ["barry", "From Barry", count(x => x.src === "barry")], ["meeting", "From meetings", count(x => x.src === "meeting")]];
+    const groups = TK_GROUPS.map(([k, label]) => [k, label, open.filter(x => tkWhen(x.date) === k).sort((a, b) => (a.date || 0) - (b.date || 0))]).filter(g => g[2].length);
     return `<div class="topbar">${expandBtn()}<span class="grow"></span></div>
-      <div class="page"><div class="page-inner tk-page">
-        <h1 class="headline">Tasks.<span>Barry needs your help to learn how the work really gets done.</span></h1>
-        <div class="page-actions"><div class="tabs">
-          <button class="${ui.tasksTab === "todo" ? "on" : ""}" data-action="tasks-tab" data-tab="todo">${icon("tasks")}To do <small>${open.length}</small></button>
-          ${hasService("meetings") ? `<button class="${ui.tasksTab === "meetings" ? "on" : ""}" data-action="tasks-tab" data-tab="meetings">${icon("mic")}From meetings <small>${actOpen}</small></button>` : ""}
-          <button class="${ui.tasksTab === "done" ? "on" : ""}" data-action="tasks-tab" data-tab="done">${icon("check")}Done <small>${done.length}</small></button></div></div>
+      <div class="page"><div class="page-inner tk-page tk2">
+        <div class="tk2-head"><h1>Tasks</h1><span class="grow"></span>${TK_MEETINGS ? `<div class="tk2-filters" role="tablist">${chips.map(([k, n, c]) => `<button role="tab" class="${f === k ? "on" : ""}" data-action="tk-filter" data-f="${k}">${n}<small>${c}</small></button>`).join("")}</div>` : ""}</div>
+        ${tkVoiceHTML(all)}
+        ${groups.length ? groups.map(([k, label, xs]) => `<div class="tk2-grp ${k === "overdue" ? "late" : ""}">${label}<small>${xs.length}</small></div><div class="tk2-list">${xs.map(tkRowHTML).join("")}</div>`).join("")
+          : `<div class="tk-empty">${icon("check")}<b>You're all caught up</b><span>${f === "meeting" ? "Action items from your meetings land here." : "Barry lets you know when it needs your help."}</span></div>`}
+        ${done.length ? `<button class="tk2-grp tk2-donebtn" data-action="tk-done-toggle" aria-expanded="${!!ui.tkDoneOpen}">${icon(ui.tkDoneOpen ? "chevronDown" : "chevronRight")}Done<small>${done.length}</small></button>
+          ${ui.tkDoneOpen ? `<div class="tk2-list">${done.slice(0, 40).map(tkRowHTML).join("")}</div>` : ""}` : ""}
         <p class="tk-note">${icon("info")}Barry asks because it saw you do this work. What you send goes to your company's knowledge base, so agents and colleagues can follow it. It's never used to score you.</p>
-        <div class="tk-grid">${ui.tasksTab === "meetings" ? meetActionsHTML(acts) : list.length ? list.map(taskCard).join("") : `<div class="tk-empty">${icon("check")}<b>${ui.tasksTab === "done" ? "Nothing sent yet" : "You're all caught up"}</b><span>${ui.tasksTab === "done" ? "Tasks you complete appear here." : "Barry will let you know when it needs your help."}</span></div>`}</div>
       </div></div>`;
+  }
+  // Redraw the list in place: same scroll position, and the orb keeps running when the strip didn't change.
+  function tkRedraw() {
+    const cur = $(".tk2"); if (ui.view !== "tasks" || !cur) { renderMainKeepScroll(); return; }
+    const page = cur.closest(".page"), y = page ? page.scrollTop : 0;
+    const tmp = document.createElement("div"); tmp.innerHTML = viewTasks(); const nu = tmp.querySelector(".tk2"); if (!nu) { renderMainKeepScroll(); return; }
+    const oldV = cur.querySelector(".tkv"), newV = nu.querySelector(".tkv");
+    if (oldV && newV && oldV.dataset.sig === newV.dataset.sig) newV.replaceWith(oldV);
+    cur.replaceWith(nu); if (page) page.scrollTop = y;
+    $$(".tk2 textarea.autosize").forEach(autosize); mountOrbs();
   }
   // Pick a file: the native picker in the app, a normal file input in a browser preview.
   // Action items from every meeting report, newest meeting first.
@@ -5405,12 +6484,7 @@ Return ONLY {"title":"short specific title, max 8 words","overview":"a short sum
     t.status = "done"; taskSave(st); delete ui.taskFiles[id]; delete ui.taskUp[id]; if (ui.taskDraft) delete ui.taskDraft[id];
     toast(t.kind === "upload" ? `Submitted. ${t.doc || "The document"} goes to the knowledge base` : "Sent. Thank you, that goes to the knowledge base");
     taskBadge();
-    if (ui.view === "tasks") {
-      taskRedraw(id); const card = document.getElementById("task-" + id); if (card) card.classList.add("just-done");
-      const all = taskStore().tasks, tabs = $$(".tk-page .tabs button small");
-      if (tabs[0]) tabs[0].textContent = all.filter(x => x.status === "open").length;
-      if (tabs[1]) tabs[1].textContent = all.filter(x => x.status !== "open").length;
-    } else render();
+    if (ui.view === "tasks") { if (ui.tkOpen === "b:" + id) ui.tkOpen = null; tkRedraw(); } else render();
   }
   function taskDecline(id) {
     const st = taskStore(), t = st.tasks.find(x => x.id === id); if (!t) return;
@@ -5501,6 +6575,8 @@ void main() {
     return 1 + (OVER - 1) * Math.pow(1 - oClamp(se / settle), 2);
   }
   // host: an element with class "orb"; it holds the launch dot, the cloud surface and the spinner.
+  const ORB_ONCE = new Set();
+  const orbSeenOnce = host => { const k = host.dataset && host.dataset.orbOnce; if (!k) return false; if (ORB_ONCE.has(k)) return true; ORB_ONCE.add(k); return false; };
   function makeOrb(host, initial = "idle") {
     const D0 = host.clientWidth || 200, M = ORB.motion, G = ORB.geometry;
     host.innerHTML = `<span class="orb-launch" style="background:${ORB.colors.launch}"></span><canvas class="orb-surface"></canvas><span class="orb-spin" style="border-color:${ORB.colors.spinner} ${ORB.colors.spinner} rgba(251,91,78,.24) rgba(251,91,78,.24)"></span>`;
@@ -5509,7 +6585,7 @@ void main() {
     if (!renderer) canvas.style.background = `linear-gradient(180deg, ${ORB.colors.deep} 2%, ${ORB.colors.upper} 32%, ${ORB.colors.highlight} 52%, ${ORB.colors.lower} 84%)`;
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const o = { state: initial, volume: 0, alive: true };
-    let prev = initial, entrance = visibleState(initial) ? performance.now() : undefined, vol = 0, audio = 1, opacity = visibleState(initial) ? 1 : 0, exitScale = 1, spinOp = initial === "connecting" ? 1 : 0, flow = 0, last = performance.now();
+    let prev = initial, entrance = visibleState(initial) && !orbSeenOnce(host) ? performance.now() : undefined, vol = 0, audio = 1, opacity = visibleState(initial) ? 1 : 0, exitScale = 1, spinOp = initial === "connecting" ? 1 : 0, flow = 0, last = performance.now();
     const frame = now => {
       if (!o.alive || !host.isConnected) { o.alive = false; if (renderer) renderer.destroy(); return; }
       const dt = Math.min((now - last) / 1000, 0.05); last = now;
@@ -5889,6 +6965,10 @@ void main() {
   document.addEventListener("keydown", e => { if (e.target.id === "bc-in" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
   Object.assign(A, {
     "tasks-tab": el => { ui.tasksTab = el.dataset.tab; renderMain(); },
+    "tk-filter": el => { ui.tkFilter = el.dataset.f; ui.tkOpen = null; tkRedraw(); },
+    "tk-open": el => { ui.tkOpen = ui.tkOpen === el.dataset.key ? null : el.dataset.key; tkRedraw(); },
+    "tk-done-toggle": () => { ui.tkDoneOpen = !ui.tkDoneOpen; tkRedraw(); },
+    "tk-call-any": () => openBarryCall(null, "voice"),
     "task-pick": el => taskPick(el.dataset.id),
     "task-send": el => taskSend(el.dataset.id),
     "task-decline": el => taskDecline(el.dataset.id),
@@ -5905,6 +6985,20 @@ void main() {
 
   // ───────────────────────── boot
   setTimeout(() => { prepTick(); setInterval(prepTick, 60000); }, 4000);
+  setTimeout(() => { agentTick(); setInterval(agentTick, 30000); }, 6000);
+  setTimeout(() => loadPatterns(), 2500);
+  setTimeout(() => ensureVoiceSamples(), 4000);   // samples for voices named before samples existed
+  setTimeout(() => loadInbox(true), 3000);
+  document.addEventListener("keydown", e => {
+    const t = e.target; if (!t || !t.dataset || t.dataset.input !== "mtc-q") return;
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); const bar = t.closest("[data-mtc]"); if (bar) mtcSend(bar.dataset.mtc); }
+    else if (e.key === "Escape" && ui.mtChatOpen) { const mt = meetingById(ui.mtChatOpen); ui.mtChatOpen = null; if (mt) mtcRepaint(mt); }
+  });
+  document.addEventListener("focusin", e => {
+    const t = e.target; if (!t || !t.dataset || t.dataset.input !== "mtc-q") return;
+    const bar = t.closest("[data-mtc]"), mt = bar && meetingById(bar.dataset.mtc);
+    if (mt && ui.mtChatOpen !== mt.id) { ui.mtChatOpen = mt.id; mtcRepaint(mt); const i = $('[data-input="mtc-q"]'); if (i) i.focus(); }
+  });
   window.barry = { _event: onEvent, _monitor: st => { const was = JSON.stringify((ui.monitor || {}).services); ui.monitor = st; refreshMonitorUI(); if (JSON.stringify(st.services) !== was) render(); if (st.signedIn) flushShareOutbox(); }, _meet: ev => meetEvent(ev),
     // The menu bar's meeting controls (main.swift): stop and pause go through the same path as the in-app buttons.
     _meetTray: (a, payload) => { if (a === "start") { if (!ui.rec && hasService("meetings")) meetStart({ event: payload && payload.event, system: true }); return; } if (!ui.rec) return; if (a === "stop") meetStop(); else if (a === "pause") meetPause(); else if (a === "show") { ui.mtLive = true; ui.view = "meetings"; render(); } },
@@ -5914,7 +7008,7 @@ void main() {
   render();
   setTimeout(taskNotify, 900);
   mountLauncher();
-  Promise.resolve(bridge.call("monitorStatus", {})).then(st => { if (st && st.state) { ui.monitor = st; refreshMonitorUI(); } }).catch(() => {});
+  Promise.resolve(bridge.call("monitorStatus", {})).then(st => { if (st && st.state) { ui.monitor = st; refreshMonitorUI(); if (orgLogo()) renderMainKeepScroll(); } }).catch(() => {}); // the company logo arrives with the status
   focusComposer();
   loadModels();
 })();
